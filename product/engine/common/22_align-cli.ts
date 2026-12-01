@@ -39,6 +39,22 @@ function readOptionValues(args: readonly string[], name: string, fallback: reado
 	return values.length > 0 ? values : fallback;
 }
 
+/** The first operand is a literal path. Additional paths stop at the next option. */
+function splitFileOptions(args: readonly string[]) {
+	const files   : string[] = [] ;
+	const options : string[] = [] ;
+	for (let index = 0; index < args.length; index += 1) {
+		if (args[index] !== "--file") {
+			options.push(args[index]!);
+			continue;
+		}
+		if (index + 1 >= args.length) continue;
+		files.push(args[++index]!);
+		while (index + 1 < args.length && !args[index + 1]!.startsWith("--")) files.push(args[++index]!);
+	}
+	return { files, options };
+}
+
 function readNumberOptions(args: readonly string[], name: string, fallback: readonly number[]): readonly number[] {
 	const values = readOptionValues(args, name, []).map(Number).filter(value => Number.isFinite(value));
 	return values.length > 0 ? values : fallback;
@@ -65,17 +81,18 @@ interface CliOptions {
 }
 
 function readCliOptions(args: readonly string[], overrides: { readonly groupsOnly?: boolean }): CliOptions {
-	const groupsOnly = readBoolOption(args, "--groups", overrides.groupsOnly) ;
-	const writeFlag  = readBoolOption(args, "--write" , false               ) ;
+	const { files, options } = splitFileOptions(args);
+	const groupsOnly = readBoolOption(options, "--groups", overrides.groupsOnly) ;
+	const writeFlag  = readBoolOption(options, "--write" , false               ) ;
 
 	return {
-		files      : readOptionValues (args, "--file"    , []        ) ,
-		minRows    : readNumberOption (args, "--min-rows", 3         ) ,
-		wide       : readWidePolicy(args)                              ,
-		explain    : readNumberOptions(args, "--explain" , []        ) ,
-		groupsOnly : groupsOnly                                        ,
-		json       : readBoolOption   (args, "--json"    , false     ) ,
-		write      : writeFlag && !groupsOnly                          ,
+		files,
+		minRows    : readNumberOption (options, "--min-rows", 3         ) ,
+		wide       : readWidePolicy(options)                              ,
+		explain    : readNumberOptions(options, "--explain" , []        ) ,
+		groupsOnly : groupsOnly                                           ,
+		json       : readBoolOption   (options, "--json"    , false     ) ,
+		write      : writeFlag && !groupsOnly                             ,
 	};
 }
 

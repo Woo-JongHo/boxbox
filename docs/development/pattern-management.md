@@ -84,6 +84,16 @@ It is not a new approved rule or coverage for every expression. Its regression a
 [issue 015](issue-library/records/BBX-20261022-015-python-assignment-envelope.json). The 45 advisory catalog cases keep
 their existing design-only labels.
 
+### Current bounded follow-up: Python mixed initialization rows
+
+One AST-confirmed statement suite may compare plain and annotated simple-name initializations when every right-hand
+side is either a zero-argument name call or a nonempty flat dictionary with string keys and scalar values. The outer
+projection preserves the complete target, including any subscript or union annotation, and the complete right-hand
+side; it owns only the existing outer equals sign. It activates only for a contiguous run containing both plain and
+annotated rows. Homogeneous plain or annotated runs, nested values, non-name calls and other assignment targets retain
+their existing behavior. Its exact `initialization-target > equal > initialization-value` identity is a tested
+candidate, not a public approval, and cannot inherit approval from either detailed assignment identity.
+
 ### Policy and evidence ownership
 
 - Engine code: syntax interpretation, safe source ranges, bounded operations, column calculation and safety checks.
