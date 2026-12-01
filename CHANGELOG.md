@@ -5,6 +5,20 @@ All notable changes to this project are documented here. The format follows
 installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
 documentation when preparing a GitHub release.
 
+## [0.2.10] - 2026-12-02
+
+### Added
+
+- Python source checks recognize a table of plain and annotated assignments that initialize local values with zero-argument calls or flat, string-keyed dictionaries. This finds the four related assignments in Requests' `help.py`. See [#80](https://github.com/Woo-JongHo/boxbox/pull/80).
+- Python source checks recognize simple annotated class fields separated by directly attached `#:` documentation, including multiline documentation blocks. This finds the four fields of pytest's `ParamArgKey`. See [#82](https://github.com/Woo-JongHo/boxbox/pull/82).
+
+Both groups have distinct approval keys. Align skips them until an applicable write approval exists.
+
+### Fixed
+
+- The Python alignment runner now checks every path supplied after `--file`. Previously a 37-file Requests corpus run could report success after inspecting only the first file. See [#80](https://github.com/Woo-JongHo/boxbox/pull/80).
+- Check explains when an approved convention applies to a different file scope. Align continues to skip that group in the current file. See [#68](https://github.com/Woo-JongHo/boxbox/issues/68).
+
 ## [0.2.9] - 2026-11-22
 
 ### Added
