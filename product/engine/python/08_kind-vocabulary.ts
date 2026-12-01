@@ -35,6 +35,7 @@ const variants: readonly [kind: PythonColumnSet["kind"], variant: string, column
 	["assignments", "attribute", ["attribute", "equal", "value"]],
 	["assignments", "chained", ["chain-target", "equal", "value"]],
 	["assignments", "opaque-expression", ["name", "equal", "assignment-value"]],
+	["assignments", "mixed-initialization", ["initialization-target", "equal", "initialization-value"]],
 	["assignments", "scalar-call", ["name", "equal", "call:*", "open(", "cell", "comma", "arg", "close)"], CALL_REPETITION],
 	["assignments", "set-call", ["name", "equal", "call:*", "open(", "open{", "cell", "comma", "arg", "close}", "close)"], CALL_REPETITION],
 	["assignments", "list-call", ["name", "equal", "call:*", "open(", "open[", "cell", "comma", "arg", "close]", "close)"], CALL_REPETITION],
@@ -67,32 +68,34 @@ export const PYTHON_COLUMN_SETS: readonly PythonColumnSet[] = variants.map(([kin
 
 /** Every current Python profile axis; call:* denotes the existing normalized callee identity. */
 export const PYTHON_AXIS_NOTES: Readonly<Record<string, string>> = {
-	from               : "Existing from keyword of a whole-line, non-parenthesized import-from statement."                               ,
-	module             : "Opaque relative or dotted module spelling, confirmed by AST and original tokens."                              ,
-	import             : "Existing import keyword of the same import-from statement."                                                    ,
-	names              : "Opaque imported names and aliases; their internal commas and spaces are preserved."                            ,
-	if                 : "Existing if keyword of a whole-line guard with one valued return and no else."                                 ,
-	condition          : "Opaque single-line condition through its final token, including original parentheses."                         ,
-	return             : "Existing return keyword; bare returns and extra statements are outside the bounded shape."                     ,
-	name               : "Start of a simple assignment, field, parameter or keyword name."                                               ,
-	attribute          : "Start of an attribute assignment target; distinct from a simple name."                                         ,
-	"chain-target"     : "Start of a chained assignment target; distinct from a simple name."                                            ,
-	key                : "Start of the original quoted dictionary key."                                                                  ,
-	colon              : "Existing annotation or mapping colon."                                                                         ,
-	type               : "Start of the opaque annotation cell, preserving its original bytes."                                           ,
-	equal              : "Existing Python assignment or default-value equals sign."                                                      ,
-	value              : "Start of a value cell, including an opaque return expression in guard rows."                                   ,
-	"assignment-value" : "Opaque bounded outer expression; has a different approval identity from value."                                ,
-	comma              : "Existing separator comma; repeated for each comparable bundle argument."                                       ,
-	"call:*"           : "Normalized callee identity of a detailed assigned-call table; concrete callees remain distinct when grouping." ,
-	cell               : "First scalar cell within a bundle or positional call."                                                         ,
-	arg                : "Each later scalar cell; the comma and arg axes repeat for additional cells."                                   ,
-	"open["            : "Existing opening list bracket."                                                                                ,
-	"open("            : "Existing opening tuple or call parenthesis."                                                                   ,
-	"open{"            : "Existing opening set bundle brace inside a call."                                                              ,
-	"close]"           : "Existing closing list bracket, retaining any original trailer comma."                                          ,
-	"close)"           : "Existing closing tuple or call parenthesis, retaining any original trailer comma."                             ,
-	"close}"           : "Existing closing set bundle brace inside a call."                                                              ,
+	from                    : "Existing from keyword of a whole-line, non-parenthesized import-from statement."                               ,
+	module                  : "Opaque relative or dotted module spelling, confirmed by AST and original tokens."                              ,
+	import                  : "Existing import keyword of the same import-from statement."                                                    ,
+	names                   : "Opaque imported names and aliases; their internal commas and spaces are preserved."                            ,
+	if                      : "Existing if keyword of a whole-line guard with one valued return and no else."                                 ,
+	condition               : "Opaque single-line condition through its final token, including original parentheses."                         ,
+	return                  : "Existing return keyword; bare returns and extra statements are outside the bounded shape."                     ,
+	name                    : "Start of a simple assignment, field, parameter or keyword name."                                               ,
+	attribute               : "Start of an attribute assignment target; distinct from a simple name."                                         ,
+	"chain-target"          : "Start of a chained assignment target; distinct from a simple name."                                            ,
+	key                     : "Start of the original quoted dictionary key."                                                                  ,
+	colon                   : "Existing annotation or mapping colon."                                                                         ,
+	type                    : "Start of the opaque annotation cell, preserving its original bytes."                                           ,
+	equal                   : "Existing Python assignment or default-value equals sign."                                                      ,
+	value                   : "Start of a value cell, including an opaque return expression in guard rows."                                   ,
+	"assignment-value"      : "Opaque bounded outer expression; has a different approval identity from value."                                ,
+	"initialization-target" : "Whole simple-name target, including an AST-confirmed annotation in a mixed initialization run."                ,
+	"initialization-value"  : "Opaque zero-argument name call or nonempty flat string-key scalar dictionary initialization."                  ,
+	comma                   : "Existing separator comma; repeated for each comparable bundle argument."                                       ,
+	"call:*"                : "Normalized callee identity of a detailed assigned-call table; concrete callees remain distinct when grouping." ,
+	cell                    : "First scalar cell within a bundle or positional call."                                                         ,
+	arg                     : "Each later scalar cell; the comma and arg axes repeat for additional cells."                                   ,
+	"open["                 : "Existing opening list bracket."                                                                                ,
+	"open("                 : "Existing opening tuple or call parenthesis."                                                                   ,
+	"open{"                 : "Existing opening set bundle brace inside a call."                                                              ,
+	"close]"                : "Existing closing list bracket, retaining any original trailer comma."                                          ,
+	"close)"                : "Existing closing tuple or call parenthesis, retaining any original trailer comma."                             ,
+	"close}"                : "Existing closing set bundle brace inside a call."                                                              ,
 };
 
 /** Explicit coverage limits are separate from implemented authoring column sets. */
@@ -149,6 +152,11 @@ export function describePythonGroup(rows: readonly PythonRow[], rowIndexes: read
 			if (exact(axes, ["name", "equal", "value", "comma"])) semanticKind = "keyword-arguments";
 			break;
 		case "statement": {
+			if (exact(axes, ["initialization-target", "equal", "initialization-value"])) {
+				semanticKind = "assignments";
+
+				break;
+			}
 			const annotation = exact(axes, ["name", "colon", "type"]) || exact(axes, ["name", "colon", "type", "equal", "value"]) ;
 			const target     = ["name", "attribute", "chain-target"].includes(axes[0] ?? "") && axes[1] === "equal"               ;
 			const value      = axes.length === 3 && ["value", "assignment-value"].includes(axes[2]!)                              ;
