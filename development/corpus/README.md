@@ -56,3 +56,14 @@ while IFS= read -r -d '' path; do
 done < <(git -C "$requests" ls-files -z -- '*.py')
 (cd "$requests" && bun "$engine" --json --file "${files[@]}")
 ```
+
+## pytest annotated class fields
+
+The [pytest observation](observations/pytest-f0b067d1.json) covers `ParamArgKey` in the pinned `src/_pytest/fixtures.py`. Its four annotated fields have attached `#:` documentation, including a two-line block. Run this source check from the BoxBox root after fetching the corpus.
+
+```bash
+entry="$PWD/product/packages/cli/entry.ts"
+(cd "$HOME/.cache/boxbox/corpus/pytest" && bun "$entry" check --source --file src/_pytest/fixtures.py --json)
+```
+
+The upstream fixture-ordering tests `test_module_parametrized_ordering` and `test_class_scope_parametrization_ordering` passed on the pinned source and on a copy with the internal aligner's edits applied.

@@ -215,6 +215,64 @@ test("ambiguous or incompatible source evidence stays unknown and independent cl
 	expect(describePythonGroup(rows, [99], ["name", "colon", "type"])                             ).toEqual({ semanticKind: "unknown" }                           ) ;
 });
 
+test("attached #: blocks form a distinct documented class-field table without inheriting approval", () => {
+	const input  = "class ParamArgKey:\n    #: The argument name.\n    argname: str\n    #: The parameter index.\n    param_index: int\n    #: The scoped fixture path.\n    #: This block has two lines.\n    scoped_item_path: Path | None\n    #: The requested scope.\n    scope: Scope\n" ;
+	const result = align(input)                                                                                                                                                                                                                                                                ;
+	const group  = result.details[0]!                                                                                                                                                                                                                                                          ;
+	expect(result.details                                       ).toHaveLength (1                                                                                                                                                   ) ;
+	expect(group                                                ).toMatchObject({ semanticKind: "documented-class-fields", sourceContext: "ClassDef", rows: 4, rowLines: [3, 5, 8, 10], axes: ["name", "colon", "documented-type"] }) ;
+	expect(group.startLine                                      ).toBe         (3                                                                                                                                                   ) ;
+	expect(group.endLine                                        ).toBe         (10                                                                                                                                                  ) ;
+	expect(result.output.replace(/[ \t]/gu, "")                 ).toBe         (input.replace(/[ \t]/gu, "")                                                                                                                        ) ;
+	expect(result.output.match(/^\s*#:.+$/gmu)                  ).toEqual      (input.match(/^\s*#:.+$/gmu)                                                                                                                         ) ;
+	expect(comparePythonStructure(input, result.output).status  ).toBe         ("ok"                                                                                                                                                ) ;
+	expect(align(result.output).output                          ).toBe         (result.output                                                                                                                                       ) ;
+	expect(lookupKeyOf("python", undefined, "table", group.axes)).toBe         ("v1|python|-|table|name>colon>documented-type"                                                                                                      ) ;
+});
+
+test("documented and undocumented fields keep separate identities and documented pairs stay suggestions", () => {
+	const input  = "class Mixed:\n    #: one\n    first: int\n    #: two\n    second_name: int\n    plain: int\n    other_plain: int\n    final_plain: int\n" ;
+	const result = align(input)                                                                                                                               ;
+	expect(result.pairs.map(group => [group.semanticKind, group.rows, group.signature])).toEqual([
+		["documented-class-fields", 2, "    |name>colon>documented-type"],
+	]);
+	expect(result.details.map(group => [group.semanticKind, group.rows, group.axes])).toEqual([
+		["class-fields", 3, ["name", "colon", "type"]],
+	]);
+	expect(result.output.split("\n").slice(1, 5)).toEqual(input.split("\n").slice(1, 5));
+});
+
+test.each(["\n", "\r\n"])("one leading field comment preserves the existing contiguous class-field identity with %j", ending => {
+	const input  = "class Existing:\n    #: only first  \n    x: int\n    long_name: str\n    y: int\n".replaceAll("\n", ending) ;
+	const result = align(input)                                                                                                  ;
+	expect(result.details                ).toHaveLength (1                                                                         ) ;
+	expect(result.details[0]             ).toMatchObject({ semanticKind: "class-fields", rows: 3, axes: ["name", "colon", "type"] }) ;
+	expect(result.output.split(ending)[1]).toBe         ("    #: only first  "                                                     ) ;
+});
+
+test("documented class fields preserve CRLF detection, comment bytes and fixed point", () => {
+	const input  = "class Documented:\r\n    #: one  \r\n    first: int\r\n    #: two\r\n    second_name: str\r\n    #: three\r\n    third: bytes\r\n" ;
+	const result = align(input)                                                                                                                        ;
+	expect(result.details[0]                  ).toMatchObject({ semanticKind: "documented-class-fields", rows: 3, rowLines: [3, 5, 7] }) ;
+	expect(result.output.match(/^\s*#:.+$/gmu)).toEqual      (input.match(/^\s*#:.+$/gmu)                                              ) ;
+	expect(result.output.split("\r\n")        ).toHaveLength (input.split("\r\n").length                                               ) ;
+	expect(align(result.output).output        ).toBe         (result.output                                                            ) ;
+});
+
+test.each([
+	["ordinary prose", "    # prose\n"],
+	["blank line", "    #: detached\n\n"],
+	["misindented", "#: detached\n"],
+	["trailing comment", "    #: attached\n    middle: int  # trailing\n"],
+	["decorator and method", "    @staticmethod\n    def boundary(): pass\n"],
+	["multiline field", "    #: attached\n    middle: (\n        int\n    )\n"],
+])("%s remains a documented class-field boundary", (_name, boundary) => {
+	const input  = `class Boundary:\n    #: one\n    first: int\n${boundary}    #: two\n    second_name: int\n    #: three\n    third: int\n` ;
+	const result = align(input)                                                                                                               ;
+	expect(result.details.filter(group => group.semanticKind === "documented-class-fields")).toEqual([]);
+	expect(result.output).toBe(input);
+});
+
 test.each(["\n", "\r\n"])("nested dictionary values retain the unique complete outer owner with %j", ending => {
 	const input  = 'values = {\n    "alpha": 1,\n    "long_name": 22,\n    "rest": {"HttpOnly": None},\n}\n'.replaceAll("\n", ending) ;
 	const result = align(input)                                                                                                       ;
