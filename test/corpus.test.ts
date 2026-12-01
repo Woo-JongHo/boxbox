@@ -38,10 +38,11 @@ describe("pinned corpus", () => {
 		}
 	});
 
-	test("the four TypeScript and four Python candidates from the plan are pinned", () => {
+	test("the TypeScript and Python corpus sources are pinned", () => {
 		const sources = readSources("manifest.json"            ) ;
 		const ids     = sources.map(source => String(source.id)) ;
-		expect(ids.sort()).toEqual(["django", "fastapi", "prisma", "pydantic", "requests", "trpc", "vscode", "zod"]);
+		expect(ids.sort()).toEqual(["django", "fastapi", "prisma", "pydantic", "pytest", "requests", "trpc", "vscode", "zod"]);
+		expect(sources.find(source => source.id === "pytest")?.paths).toEqual(["src/_pytest/fixtures.py"]);
 	});
 
 	test("local-only sources are gitignored and, when present, validate like manifest sources", () => {
