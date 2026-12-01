@@ -157,3 +157,10 @@ Implementation uses [Bun's SQLite module](https://bun.com/docs/runtime/sqlite); 
 The bounded runtime policy experiment and recorded installed/native/CI checks passed within their documented scopes.
 Public rule decisions, authenticated Claude/current-Windows host journeys and the REL10 artifact lifecycle matrix
 remain open in [the execution plan](plan.md).
+
+## Python documented class fields
+
+Python source analysis may compare parser-owned, single-line `name: type` class fields across directly preceding,
+same-indent blocks of whole-line `#:` documentation. Blank lines, ordinary or detached comments, scope changes,
+decorators, multiline fields and trailing comments remain boundaries. The detector uses a distinct `documented-type`
+axis so existing class-field approvals cannot authorize writes across documentation.

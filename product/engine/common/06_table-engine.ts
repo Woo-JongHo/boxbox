@@ -448,7 +448,12 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 		// Leftover spaces before a comment are replaced by the computed gap on reassembly, so strip them from the code part.
 		const code       = comment !== null ? line.slice(0, codeEnd).replace(/\s+$/u, "") : line.slice(0, codeEnd)             ;
 		const maskedCode = comment !== null ? maskedLine.slice(0, codeEnd).replace(/\s+$/u, "") : maskedLine.slice(0, codeEnd) ;
-		if (maskedCode.trim() === "") return;
+		if (maskedCode.trim() === "") {
+			const region = prepared?.transparent(index, maskedCode);
+			if (region !== null && region !== undefined) transparent.set(index, region);
+
+			return;
+		}
 		const row = prepared ? prepared.row(index, code, maskedCode) : (() => {
 			const profile = aligner.profile(code, maskedCode);
 			return profile ? { profile, region: null } : null;

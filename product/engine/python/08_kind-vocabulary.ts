@@ -6,6 +6,7 @@ export type PythonSemanticKind =
 	| "assignments"
 	| "annotated-assignments"
 	| "class-fields"
+	| "documented-class-fields"
 	| "dict-rows"
 	| "keyword-arguments"
 	| "parameters"
@@ -44,6 +45,7 @@ const variants: readonly [kind: PythonColumnSet["kind"], variant: string, column
 	["annotated-assignments", "initialized", ["name", "colon", "type", "equal", "value"]],
 	["class-fields", "declared", ["name", "colon", "type"]],
 	["class-fields", "initialized", ["name", "colon", "type", "equal", "value"]],
+	["documented-class-fields", "declared", ["name", "colon", "documented-type"]],
 	["dict-rows", "entries", ["key", "colon", "value", "comma"]],
 	["keyword-arguments", "values", ["name", "equal", "value", "comma"]],
 	["parameters", "annotated", ["name", "colon", "type", "comma"]],
@@ -81,6 +83,7 @@ export const PYTHON_AXIS_NOTES: Readonly<Record<string, string>> = {
 	key                     : "Start of the original quoted dictionary key."                                                                  ,
 	colon                   : "Existing annotation or mapping colon."                                                                         ,
 	type                    : "Start of the opaque annotation cell, preserving its original bytes."                                           ,
+	"documented-type"       : "Opaque annotation on a simple class field with an immediately attached same-indent whole-line #: block."       ,
 	equal                   : "Existing Python assignment or default-value equals sign."                                                      ,
 	value                   : "Start of a value cell, including an opaque return expression in guard rows."                                   ,
 	"assignment-value"      : "Opaque bounded outer expression; has a different approval identity from value."                                ,
@@ -157,12 +160,14 @@ export function describePythonGroup(rows: readonly PythonRow[], rowIndexes: read
 
 				break;
 			}
+			const documented = exact(axes, ["name", "colon", "documented-type"])                                                  ;
 			const annotation = exact(axes, ["name", "colon", "type"]) || exact(axes, ["name", "colon", "type", "equal", "value"]) ;
 			const target     = ["name", "attribute", "chain-target"].includes(axes[0] ?? "") && axes[1] === "equal"               ;
 			const value      = axes.length === 3 && ["value", "assignment-value"].includes(axes[2]!)                              ;
 			const call       = axes[2]?.startsWith("call:") && axes[3] === "open(" && axes.at(-1) === "close)"                    ;
 
-			if (annotation) semanticKind = sourceContext === "ClassDef" ? "class-fields" : "annotated-assignments";
+			if (documented && sourceContext === "ClassDef") semanticKind = "documented-class-fields";
+			else if (annotation) semanticKind = sourceContext === "ClassDef" ? "class-fields" : "annotated-assignments";
 			else if (target && (value || call)) semanticKind = "assignments";
 			break;
 		}
