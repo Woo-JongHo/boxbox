@@ -53,6 +53,7 @@ import      {
               PipelineError                                            ,
               approvalRecovery                                         ,
               diagnosticLine                                           ,
+              errorRecovery                                            ,
               mergeRecovery                                            ,
               operationRecovery                                        ,
               renderRecovery                                           ,
@@ -781,7 +782,7 @@ async function checkReport(parsed: ParsedFileCommand, root: string): Promise<{ r
 		const result  = await runFormatPipeline({ ...context, root, file: parsed.file, language: parsed.language, formatter, dryRun: true }) ;
 		return { report: canonicalReport(source, result, null), exitCode: result.canonicalChanged ? 1 : 0 };
 	} catch (error) {
-		return { report: canonicalReport(source, null, messageOf(error), error instanceof PipelineError ? error.recovery : operationRecovery(parsed.file, "tool", messageOf(error))), exitCode: 2 };
+		return { report: canonicalReport(source, null, messageOf(error), errorRecovery(parsed.file, error)), exitCode: 2 };
 	}
 }
 
@@ -1014,7 +1015,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 	} catch (error) {
 		const skippedGroups = error instanceof AlignmentSelectionError ? error.skippedGroups : undefined;
 		const recovery = skippedGroups ? skippedRecovery(parsed.file, skippedGroups)
-			: error instanceof PipelineError ? error.recovery : operationRecovery(parsed.file, "tool", messageOf(error));
+			: errorRecovery(parsed.file, error);
 		throw new CliError(errorCode, `${command} refused: ${messageOf(error)}`, skippedGroups, recovery);
 	}
 }

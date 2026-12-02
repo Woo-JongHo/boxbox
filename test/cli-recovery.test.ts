@@ -138,3 +138,16 @@ test("hook alignment honors a nested rejection even when the session root has ex
 	await expect(alignApprovedHook(root, "app/sample.ts")).rejects.toThrow("approval denied");
 	expect(readFileSync(file, "utf8")).toBe(control);
 }, 60_000);
+
+test("Format reports a source-preservation refusal as safety and leaves original bytes intact", () => {
+	const root   = workspace  ()                        ;
+	const file   = join       (root, "source.py"      ) ;
+	const source = Buffer.from("a = 1\rb = 2\rc = 3\r") ;
+	writeFileSync(file, source);
+	writeFileSync(join(root, ".boxbox/config.json"), '{"schemaVersion":2,"languages":["python"]}');
+
+	const run = invoke(root, ["format", "--file", "source.py", "--json"]);
+	expect(run.exitCode                                              ).toBe         (2                                                        ) ;
+	expect(JSON.parse(run.stdout.toString()).error.recovery.issues[0]).toMatchObject({ file: "source.py", category: "safety", owner: "agent" }) ;
+	expect(readFileSync(file)                                        ).toEqual      (source                                                   ) ;
+}, 60_000);

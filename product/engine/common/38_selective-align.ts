@@ -6,7 +6,8 @@ import      {
               approvalRecovery           ,
               boundedRecovery            ,
               operationRecovery          ,
-              PipelineError
+              PipelineError              ,
+              PipelineSafetyError
                                          } from "@/common/39_recovery.ts"              ;
 import      { evaluateApproval           } from "@/common/18_approval-gate.ts"           ;
 import      { structuredOptions          } from "@/common/15_project-config.ts"          ;
@@ -115,7 +116,7 @@ function applyPlans(source: string, plans: readonly TablePlan[]): string {
 	const chunks: string[] = [] ;
 
 	for (const edit of edits) {
-		if (cursor > edit.start) throw new Error("selected alignment edits overlap");
+		if (cursor > edit.start) throw new PipelineSafetyError("selected alignment edits overlap");
 
 		chunks.push(source.slice(cursor, edit.start), edit.text);
 		cursor = edit.end;
@@ -131,7 +132,7 @@ function verifyOwnedLines(before: string, after: string, language: PublicLanguag
 
 	for (let index = 0; index < left.length; index += 1) {
 		if (left[index] === right[index]) continue;
-		if (!selected.some(({ group }) => containsLine(group, index + 1))) throw new Error(`alignment changed a line outside the approved selection: L${index + 1}`);
+		if (!selected.some(({ group }) => containsLine(group, index + 1))) throw new PipelineSafetyError(`alignment changed a line outside the approved selection: L${index + 1}`);
 	}
 }
 
@@ -216,11 +217,11 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 
 		if (options.language === "typescript") {
 			const layout = await compareTypeScriptLayout(options.root, working, current, candidate);
-			if (layout.status !== "preserved") throw new Error(`layout preservation failed: ${layout.reason}`);
+			if (layout.status !== "preserved") throw new PipelineSafetyError(`layout preservation failed: ${layout.reason}`);
 		}
 		if (options.language === "python") {
 			const structure = comparePythonStructure(current, candidate);
-			if (structure.status !== "ok") throw new Error(`Python AST preservation failed: ${structure.delta.join(", ")}`);
+			if (structure.status !== "ok") throw new PipelineSafetyError(`Python AST preservation failed: ${structure.delta.join(", ")}`);
 		}
 
 		writeFileSync(working, candidate);
@@ -232,7 +233,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 			const same = verified.filter(plan => identity(plan.group) === id) ;
 			const plan = same[0]                                              ;
 			if (!plan || same.length !== 1 || plan.group.state === "REFUSE" || plan.group.state === "SUGGEST" || plan.vertical || conflicts(plan, verified)) {
-				throw new Error(`alignment selection changed at L${initial.group.startLine}-${initial.group.endLine}`);
+				throw new PipelineSafetyError(`alignment selection changed at L${initial.group.startLine}-${initial.group.endLine}`);
 			}
 			selected[index] = plan;
 		}
@@ -245,9 +246,9 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 			const approval = proofFor(group);
 			return approval.status === "approved" && approval.writable;
 		});
-		if (nextEligible) throw new Error("alignment introduced a newly eligible group");
+		if (nextEligible) throw new PipelineSafetyError("alignment introduced a newly eligible group");
 	}
 
-	if (selected.some(plan => plan.edits.length > 0)) throw new Error("alignment did not reach a byte fixed point");
+	if (selected.some(plan => plan.edits.length > 0)) throw new PipelineSafetyError("alignment did not reach a byte fixed point");
 	return { approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalTypeScriptSource };
 }

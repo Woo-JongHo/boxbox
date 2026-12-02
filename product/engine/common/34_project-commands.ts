@@ -6,7 +6,7 @@ import      { runFormatPipeline                     } from "@/common/21_format-p
 import type { FormatPipelineOptions                 } from "@/common/21_format-pipeline.ts" ;
 import type { EffectiveConfig, PublicLanguage       } from "@/common/15_project-config.ts"  ;
 
-import      { PipelineError, operationRecovery      } from "@/common/39_recovery.ts"        ;
+import      { errorRecovery                         } from "@/common/39_recovery.ts"        ;
 import type { RecoveryReport                        } from "@/common/39_recovery.ts"        ;
 
 export type ProjectExitCode = 0 | 1 | 2;
@@ -161,7 +161,7 @@ export async function runProjectCommand(options: ProjectCommandOptions): Promise
 			results.push({ ...target, ...inspected, error: null });
 			if (inspected.exitCode > exitCode) exitCode = inspected.exitCode;
 		} catch (error) {
-			results.push({ ...target, exitCode: 2, result: null, error: error instanceof Error ? error.message : String(error), recovery: error instanceof PipelineError ? error.recovery : operationRecovery(target.file, "tool", error instanceof Error ? error.message : String(error)) });
+			results.push({ ...target, exitCode: 2, result: null, error: error instanceof Error ? error.message : String(error), recovery: errorRecovery(target.file, error) });
 			exitCode = 2;
 		}
 	}

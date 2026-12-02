@@ -99,12 +99,12 @@ export function resultRecovery(result: FileResult, file = result.file): Recovery
 }
 
 export function diagnosticLine(message: string): number {
-	const line = Number(/^(?:\+ )?(\d+):/u.exec(message)?.[1] ?? /\bline (\d+)\b/iu.exec(message)?.[1]);
+	const line = Number(/^(?:\+ )?(\d+):/u.exec(message)?.[1] ?? /\b(?:line |L)(\d+)\b/iu.exec(message)?.[1]);
 	return Number.isSafeInteger(line) && line > 0 ? line : 1;
 }
 
 export function operationRecovery(file: string, category: "syntax" | "safety" | "tool" | "unsupported", reason: string): RecoveryReport {
-	const line = category === "syntax" ? diagnosticLine(reason) : 1;
+	const line = category === "syntax" || category === "safety" ? diagnosticLine(reason) : 1;
 	return boundedRecovery([{
 		file, startLine: line, endLine: line, kind: "operation", category, reason, owner: category === "tool" || category === "unsupported" ? "maintainer" : "agent",
 		next: category === "unsupported" ? "Retain the source or review this coverage with the maintainer." : category === "tool" ? "Inspect the tool/runtime failure and retry only after its cause is understood; preserve source bytes and approval requirements." : "Repair the reported source or safety precondition within the authorized scope, then rerun Check and preview without bypassing the gate.",
@@ -118,6 +118,15 @@ export class PipelineError extends Error {
 		super(`${message}${recovery.issues.length ? `; ${renderRecovery(recovery)}` : ""}`);
 		this.recovery = recovery;
 	}
+}
+
+/** A failed preservation or scope check, before its caller attaches the public file path. */
+export class PipelineSafetyError extends Error {}
+
+export function errorRecovery(file: string, error: unknown): RecoveryReport {
+	if (error instanceof PipelineError) return error.recovery;
+	const category = error instanceof PipelineSafetyError ? "safety" : "tool";
+	return operationRecovery(file, category, error instanceof Error ? error.message : String(error));
 }
 
 /** A writer failure remains actionable even if a tool returns no usable JSON report. */
