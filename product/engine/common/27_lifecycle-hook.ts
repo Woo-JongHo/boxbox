@@ -307,12 +307,16 @@ function findingsOnRows(group: ResultGroup, ranges: readonly Range[]): boolean {
 }
 
 function syntaxLabel(syntax: SyntaxValidation | undefined, isNew: boolean, ranges: readonly Range[], result: FileResult): string | undefined {
-	if (!syntax                  ) return isNew && result.groups.some(group => group.kind === "syntax") ? "syntax diagnostics" : undefined;
+	if (!syntax) {
+		const refusal = result.groups.find(group => group.kind === "syntax");
+		if (!refusal?.reason) return refusal && isNew ? "syntax diagnostics" : undefined;
+		syntax = { status: "invalid", tool: result.parse.tool, diagnostics: refusal.reason.split("; ") };
+	}
 	if (syntax.status === "valid") return undefined;
 	if (syntax.status === "error") return "parser error";
 	const lines   = syntax.diagnostics.map   (value => /^(\d+):/u.exec(value)?.[1] ?? /\bline\s+(\d+)\b/iu.exec(value)?.[1]                ) ;
 	const touched = lines             .filter(line => line && ranges.some(({ start, end }) => Number(line) >= start && Number(line) <= end)) ;
-	if (touched.length) return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
+	if (touched.length)            return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
 	return isNew ? "syntax error" : undefined;
 }
 

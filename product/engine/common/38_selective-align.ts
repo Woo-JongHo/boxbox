@@ -2,6 +2,12 @@ import      { readFileSync, writeFileSync } from "node:fs";
 
 import      { assertAlignmentOnly        } from "@/common/10_alignment-only.ts"        ;
 import      { comparePythonStructure     } from "@/common/08_parse-check.ts"            ;
+import      {
+              approvalRecovery           ,
+              boundedRecovery            ,
+              operationRecovery          ,
+              PipelineError
+                                         } from "@/common/39_recovery.ts"              ;
 import      { evaluateApproval           } from "@/common/18_approval-gate.ts"           ;
 import      { structuredOptions          } from "@/common/15_project-config.ts"          ;
 import      { toTableGroup               } from "@/common/22_align-cli.ts"                ;
@@ -133,9 +139,9 @@ function description(group: SkippedAlignmentGroup): string {
 	return `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`;
 }
 
-async function requireValidSyntax(options: FormatPipelineOptions, working: string): Promise<void> {
+async function requireValidSyntax(options: FormatPipelineOptions, working: string, display: string): Promise<void> {
 	const syntax = await validateSyntax({ root: options.root, file: working, language: options.language });
-	if (syntax.status !== "valid") throw new Error(`input does not parse (${syntax.tool}): ${syntax.diagnostics.join(", ")}`);
+	if (syntax.status !== "valid") throw new PipelineError(`input does not parse (${syntax.tool}): ${syntax.diagnostics.join(", ")}`, operationRecovery(display, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 }
 
 /** Applies only the original approved groups and proves that their identities survive each pass. */
@@ -143,7 +149,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 
-	await requireValidSyntax(options, working);
+	await requireValidSyntax(options, working, display);
 
 	const plans                                   = await plansFor(options, working, text) ;
 	const selection                               = new Map<string, TablePlan>()           ;
@@ -186,7 +192,11 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	}
 
 	if (approvals.size === 0) {
-		if (skippedGroups.length === 0) throw new Error("no verified approval rule applies to this file");
+		if (skippedGroups.length === 0) {
+			const reason  = "no verified approval rule applies to this file"                                          ;
+			const missing = plans.map(({ group }) => approvalRecovery(display, group, keyOf(group), proofFor(group))) ;
+			throw new PipelineError(reason, missing.length ? boundedRecovery(missing) : operationRecovery(display, "unsupported", reason));
+		}
 		const first   = skippedGroups[0]!                                                        ;
 		const visible = skippedGroups.slice(0, 5).map(description)                               ;
 		const rest    = skippedGroups.length - visible.length                                    ;
@@ -216,7 +226,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 		writeFileSync(working, candidate);
 		current = candidate;
 
-		await requireValidSyntax(options, working);
+		await requireValidSyntax(options, working, display);
 		const verified = await plansFor(options, working, candidate);
 		for (const [index, [id, initial]] of [...selection].entries()) {
 			const same = verified.filter(plan => identity(plan.group) === id) ;

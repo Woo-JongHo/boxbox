@@ -18,7 +18,14 @@ import      { runAlignCli                                     } from "@/common/2
 import      { alignApproved                                  } from "@/common/38_selective-align.ts"     ;
 import type { SkippedAlignmentGroup                          } from "@/common/38_selective-align.ts"     ;
 import      { assertAlignmentOnly                             } from "@/common/10_alignment-only.ts"       ;
-import      { typeScriptWriteFailure                          } from "@/common/39_recovery.ts"             ;
+import      {
+              PipelineError                                 ,
+              approvalRecovery                              ,
+              boundedRecovery                               ,
+              operationRecovery                             ,
+              resultRecovery                                ,
+              typeScriptWriteFailure
+                                                              } from "@/common/39_recovery.ts"             ;
 import      {
               analyzeStructured                             ,
               preservesStructured                           ,
@@ -85,15 +92,15 @@ function readStructuredUtf8(file: string): string {
 /** What the pipeline needs from each language: its current groups, a parse gate for formatter output, and the engine's own write. */
 interface LanguageEngine {
 	readonly check : (root: string, file: string) => Promise<FileResult>            ;
-	readonly parse : (root: string, file: string) => Promise<void>                  ;
+	readonly parse : (root: string, file: string, display: string) => Promise<void> ;
 	readonly write : (root: string, file: string, display: string) => Promise<void> ;
 }
 
 const structuredEngine = (language: "json" | "yaml"): LanguageEngine => ({
 	check : async (root, file) => analyzeStructured(readStructuredUtf8(file), language, file, structuredOptions(root)).result,
-	parse : async (_root, file) => {
+	parse : async (_root, file, display) => {
 		const diagnostics = structuredDiagnostics(readStructuredUtf8(file), language);
-		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
+		if (diagnostics.length > 0) throw new PipelineError(`formatter output does not parse: ${diagnostics.join(",")}`, operationRecovery(display, "syntax", diagnostics.join(",")));
 	},
 	write : async (root, file, display) => {
 		const before   = readStructuredUtf8(file                                           ) ;
@@ -109,9 +116,9 @@ const pythonEngine: LanguageEngine = {
 		const result = runAlignCli(PYTHON_ALIGNER, ["--file", file, "--json", ...wideCharacterArguments(root)]);
 		return (JSON.parse(result.report) as ResultEnvelope).results[0]!;
 	},
-	parse : async (_root, file) => {
+	parse : async (_root, file, display) => {
 		const parsed = compareParse("python", "pass\n", readFileSync(file, "utf8"));
-		if (parsed.status !== "ok") throw new Error(`formatter output does not parse: ${parsed.delta.join(",")}`);
+		if (parsed.status !== "ok") throw new PipelineError(`formatter output does not parse: ${parsed.delta.join(",")}`, operationRecovery(display, "syntax", parsed.delta.join(",")));
 	},
 	write : async (root, file) => {
 		const result = runAlignCli(PYTHON_ALIGNER, ["--file", file, "--write", "--json", ...wideCharacterArguments(root)]);
@@ -125,9 +132,9 @@ const typescriptEngine: LanguageEngine = {
 		await runTypeScriptAlign(["--file", file, "--json"], { root, emit: value => { report = value; } });
 		return (JSON.parse(report) as ResultEnvelope).results[0]!;
 	},
-	parse : async (root, file) => {
+	parse : async (root, file, display) => {
 		const diagnostics = await syntacticDiagnostics(root, file, readFileSync(file, "utf8"));
-		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
+		if (diagnostics.length > 0) throw new PipelineError(`formatter output does not parse: ${diagnostics.join(",")}`, operationRecovery(display, "syntax", diagnostics.join(",")));
 	},
 	write : async (root, file, display) => {
 		let report = ""                                                                                                            ;
@@ -148,21 +155,26 @@ function approvedGroups(result: FileResult, registry: ApprovalRegistry, resolveD
 	const refused    = result.groups.filter(group => group.state === "REFUSE")                            ;
 	if (refused.length) {
 		const findings = refused.slice(0, 5).map(group => `L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? "safety refusal"}`);
-		throw new Error(`BoxBox safety refusal prevents formatting (${findings.join("; ")})`);
+		throw new PipelineError(`BoxBox safety refusal prevents formatting (${findings.join("; ")})`, resultRecovery({ ...result, groups: refused }, originalPath));
 	}
-	if (candidates.length === 0) throw new Error("no verified approval rule applies to this file");
+	if (candidates.length === 0) {
+		const recovery = resultRecovery(result, originalPath)             ;
+		const reason   = "no verified approval rule applies to this file" ;
+		throw new PipelineError(reason, recovery.issues.length ? recovery : operationRecovery(originalPath, "unsupported", reason));
+	}
 	const approvals = candidates.map((group: ResultGroup) => evaluateApproval(registry, {
 		key  : lookupKeyOf(result.language, group.context, group.kind, group.axes) ,
 		file : originalPath                                                        ,
 	}, resolveDocument));
 	const denied = approvals.flatMap((approval, index) => approval.writable && approval.status === "approved"
 		? []
-		: [{ group: candidates[index]!, reason: approval.reasons.join(", ") }]);
+		: [{ group: candidates[index]!, approval, reason: approval.reasons.join(", ") }]);
 
 	if (denied.length > 0) {
-		const findings  = denied.slice(0, 5).map(({ group, reason }) => `L${group.startLine}-${group.endLine} ${group.kind}: ${reason}`) ;
-		const remaining = denied.length - findings.length                                                                                ;
-		throw new Error(`approval denied: ${denied[0]!.reason} (${findings.join("; ")}${remaining ? `; +${remaining} groups` : ""})`);
+		const findings  = denied.slice(0, 5).map(({ group, reason }) => `L${group.startLine}-${group.endLine} ${group.kind}: ${reason}`)                                            ;
+		const remaining = denied.length - findings.length                                                                                                                           ;
+		const recovery  = denied.map(({ group, approval }) => approvalRecovery(originalPath, group, lookupKeyOf(result.language, group.context, group.kind, group.axes), approval)) ;
+		throw new PipelineError(`approval denied: ${denied[0]!.reason} (${findings.join("; ")}${remaining ? `; +${remaining} groups` : ""})`, boundedRecovery(recovery));
 	}
 	return [...new Set(approvals.map(approval => approval.conventionId!))].sort();
 }
@@ -179,7 +191,7 @@ async function cycle(options: FormatPipelineOptions, working: string, display: s
 		if (resolveFormatterExecutable(options.formatter.command, options.root).fingerprint !== executable.fingerprint) throw new Error("formatter executable changed during operation");
 	}
 	const afterFormatter = readFileSync(working);
-	await ENGINES[options.language].parse(options.root, working);
+	await ENGINES[options.language].parse(options.root, working, display);
 	const checked   = await ENGINES[options.language].check(options.root, working)                ;
 	const approvals = approvedGroups(checked, options.registry, options.resolveDocument, display) ;
 	await ENGINES[options.language].write(options.root, working, display);
@@ -229,7 +241,7 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 		}
 		if (options.alignmentOnly) await alignApproved(options, working, display);
 		else await cycle(options, working, display);
-		if (!readFileSync(working).equals(firstOutput)) throw new Error("format pipeline did not reach a byte fixed point");
+		if (!readFileSync(working).equals(firstOutput)) throw new PipelineError("format pipeline did not reach a byte fixed point", operationRecovery(display, "safety", "The verified pipeline output is not stable"));
 		if (options.provenance && options.provenance() !== initialProvenance) throw new Error("configuration or approval provenance changed before commit");
 		if (options.dryRun) writeFileSync(working, initial);
 	}, {
