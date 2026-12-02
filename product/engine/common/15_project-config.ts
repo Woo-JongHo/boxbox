@@ -3,8 +3,8 @@ import      { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } fr
 import      { homedir                                                       } from "node:os"     ;
 import      { dirname, isAbsolute, join, parse, relative, resolve, sep      } from "node:path"   ;
 
-export const PROJECT_CONFIG_SCHEMA_VERSION = 2                                                 ;
-export const PUBLIC_LANGUAGES              = ["typescript", "python", "json", "yaml"] as const ;
+export const PROJECT_CONFIG_SCHEMA_VERSION = 2                                                        ;
+export const PUBLIC_LANGUAGES              = ["typescript", "python", "json", "yaml", "css"] as const ;
 export const USER_DATABASE_FILES           = [
 	{ name : "conventions" , filename : "conventions.jsonl" },
 	{ name : "examples"    , filename : "examples.jsonl"    },

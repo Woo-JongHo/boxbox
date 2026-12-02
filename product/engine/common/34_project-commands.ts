@@ -52,6 +52,7 @@ const LANGUAGES: Readonly<Record<string, PublicLanguage>> = {
 	".json" : "json"       ,
 	".yaml" : "yaml"       ,
 	".yml"  : "yaml"       ,
+	".css"  : "css"        ,
 };
 
 /** macOS exposes these fixed system aliases for the same physical directories. */

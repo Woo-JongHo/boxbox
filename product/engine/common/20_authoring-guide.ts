@@ -9,6 +9,7 @@ import      {
               PYTHON_AXIS_NOTES                ,
               PYTHON_UNSUPPORTED_KINDS
                                                  } from "@/python/08_kind-vocabulary.ts" ;
+import cssLayout from "../../rules/base/css-layout.json" with { type: "json" };
 
 /** Pre-authoring examples are scoped advice, never proof about a file's contents or permission to write it. */
 export function authoringGuide(
@@ -108,4 +109,12 @@ export function pythonColumnSetGuide(approvedKeys: readonly string[]) {
 		return { ...set, key, approved: approved.has(key) };
 	});
 	return { columnSets, axisNotes: PYTHON_AXIS_NOTES, unsupportedKinds: PYTHON_UNSUPPORTED_KINDS };
+}
+
+/** CSS declaration vocabulary is available to Guide before any preset convention is approved. */
+export function cssColumnSetGuide(approvedKeys: readonly string[]) {
+	const axes  = cssLayout.kinds["css-declaration"].gap                                                            ;
+	const keys  = new Set(["rule", "atrule"].map(context => lookupKeyOf("css", context, "css-declaration", axes)))  ;
+	const notes = { colon: "The declaration property delimiter; only horizontal whitespace before it may change." } ;
+	return columnSetGuide(cssLayout.kinds, notes, approvedKeys.filter(key => keys.has(key)));
 }

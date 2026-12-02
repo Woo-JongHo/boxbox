@@ -3,6 +3,7 @@ import      { PYTHON_SYNTAX       } from "@/python/03_profile.ts"               
 import      { changedLines        } from "@/common/09_preservation.ts"           ;
 import type { PublicLanguage      } from "@/common/15_project-config.ts"         ;
 import      { preservesStructured } from "@/structured/00_index.ts"              ;
+import      { preservesCss        } from "@/css/00_index.ts"                     ;
 
 /** Align changes only spaces and tabs between existing tokens, never the file's physical layout. */
 export function assertAlignmentOnly(before: Buffer, after: Buffer, language: PublicLanguage): void {
@@ -33,6 +34,7 @@ export function assertAlignmentOnly(before: Buffer, after: Buffer, language: Pub
 		python     : () => changedLines(original, candidate, PYTHON_SYNTAX).length === 0 ,
 		json       : () => preservesStructured(original, candidate, "json")              ,
 		yaml       : () => preservesStructured(original, candidate, "yaml")              ,
+		css        : () => preservesCss(original, candidate)                             ,
 	}[language];
 	const preserved = preservedBy();
 

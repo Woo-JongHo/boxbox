@@ -25,7 +25,7 @@ import      { buildMonitorReport, writeMonitorReport                     } from 
 import      { runMode                                                    } from "@/common/35_mode.ts"                ;
 import      { runStatusline                                              } from "@/common/36_statusline.ts"          ;
 import      { runUpdate                                                  } from "@/common/37_update.ts"              ;
-import      { authoringGuide, columnSetGuide, pythonColumnSetGuide       } from "@/common/20_authoring-guide.ts"     ;
+import      { authoringGuide, columnSetGuide, cssColumnSetGuide, pythonColumnSetGuide } from "@/common/20_authoring-guide.ts"     ;
 import      { axisExpectation, baseAxis                                  } from "@/common/05_axis-expectations.ts"   ;
 import      { validateSyntax                                             } from "@/common/11_syntax-validation.ts"   ;
 import type { SyntaxValidation                                           } from "@/common/11_syntax-validation.ts"   ;
@@ -43,6 +43,7 @@ import      { PYTHON_ALIGNER                                             } from 
 import      { PYTHON_AXIS_NOTES                                          } from "@/python/08_kind-vocabulary.ts"     ;
 import      { normalizeAxis                                              } from "@/common/02_signature.ts"           ;
 import      { analyzeStructured                                          } from "@/structured/00_index.ts"           ;
+import      { analyzeCss                                                 } from "@/css/00_index.ts"                  ;
 import      { runTypeScriptAlign                                         } from "@/typescript/12_align.ts"           ;
 import      { AXIS_NOTES, KIND_AXES                                      } from "@/typescript/13_grid-kinds.ts"      ;
 
@@ -53,10 +54,10 @@ export const CLI_VERSION = "0.2.10";
 const HELP = `Usage: boxbox <command> [options]
 
 Commands:
-  check   (--file <path> | --directory <path>)... [--source] [--language typescript|python|json|yaml] [--expect-axis <axis>]... [--json]
-  align   --file <path> [--language typescript|python|json|yaml] [--dry-run] [--json]
-  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml] [--dry-run] [--json]
-  guide   --file <path> [--language typescript|python|json|yaml] [--authoring [--brief]] [--json]
+  check   (--file <path> | --directory <path>)... [--source] [--language typescript|python|json|yaml|css] [--expect-axis <axis>]... [--json]
+  align   --file <path> [--language typescript|python|json|yaml|css] [--dry-run] [--json]
+  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css] [--dry-run] [--json]
+  guide   --file <path> [--language typescript|python|json|yaml|css] [--authoring [--brief]] [--json]
   init    [--json]
   doctor  [--json]
   mode [auto|off|check|align|refactor] [--global] [--json]
@@ -75,7 +76,7 @@ Options:
   --help       Show this help
   --version    Show the development metadata version
 
-align and guide accept exactly one TypeScript, Python, JSON or YAML file. check and format also accept
+align and guide accept exactly one TypeScript, Python, JSON, YAML or CSS file. check and format also accept
 repeated --file selections and bounded --directory traversal. Batch formats are atomic per file, and
 report completed writes when another file fails. format writes only when
 complete human-approval proof passes the fixed-point safety pipeline. An optional configured
@@ -214,6 +215,7 @@ function inferredLanguage(file: string): PublicLanguage | undefined {
 	if (extension === ".py"                          ) return "python";
 	if (extension === ".json"                        ) return "json";
 	if (extension === ".yaml" || extension === ".yml") return "yaml";
+	if (extension === ".css"                         ) return "css";
 	return undefined;
 }
 
@@ -266,6 +268,7 @@ function parseFileCommand(args: readonly string[], allowDryRun: boolean, root: s
 					&& value !== "python"
 					&& value !== "json"
 					&& value !== "yaml"
+					&& value !== "css"
 				)
 					throw new CliError("UNSUPPORTED_LANGUAGE", `unsupported language: ${value}`);
 				language = value;
@@ -471,6 +474,7 @@ async function inspectFile(parsed: ParsedFileCommand, root: string, knownSyntax?
 	if (parsed.language === "json" || parsed.language === "yaml") {
 		return analyzeStructured(readFileSync(resolve(root, parsed.file), "utf8"), parsed.language, parsed.file, structuredOptions(root)).result;
 	}
+	if (parsed.language === "css") return analyzeCss(readFileSync(resolve(root, parsed.file), "utf8"), parsed.file).result;
 	let report = "";
 	await runTypeScriptAlign(["--file", parsed.file, "--json"], { root, emit: value => { report = value; } });
 	return (JSON.parse(report) as ResultEnvelope).results[0]!;
@@ -542,7 +546,7 @@ function doctorReport(root: string) {
 	}
 	const limitations = [
 		"format readiness is finally decided per file by exact approval proof",
-		"only one explicit TypeScript, Python, JSON or YAML file is accepted",
+		"only one explicit TypeScript, Python, JSON, YAML or CSS file is accepted",
 		"installation and hook registration do not prove native host event delivery"
 	] ;
 	const pythonRequired   = config.languages?.includes("python") ?? true           ;
@@ -753,6 +757,7 @@ function printCheck(report: CheckReport): void {
 	console.log(`check file=${result.file} status=${outcome} coverage=${report.coverage} approval=${approval} groups=${result.summary.groups} misaligned=${result.summary.misaligned} refused=${result.summary.refused} suggested=${result.summary.suggested} unsupported=${result.unsupported?.length ?? 0}`);
 	for (const unsupported of result.unsupported ?? []) console.log(`unsupported line=${unsupported.line}: ${unsupported.reason}`);
 	for (const group of result.groups) if (group.semanticKind) console.log(`group ${group.semanticKind} kind=${group.kind} lines=${group.startLine}-${group.endLine} rows=${group.rows} state=${group.state}`);
+	for (const group of result.groups) if (group.separators?.length) console.log(`group ${group.kind} separators=${group.separators.map(separator => `L${separator.line}:C${separator.column}`).join(",")}`);
 	for (const group of result.groups) if (group.state === "SUGGEST" && group.reason) console.log(`suggest ${group.kind} line=${group.startLine} rows=${group.rows}: ${group.reason}`);
 	console.log(`syntax status=${syntax.status} tool=${syntax.tool} diagnostics=${syntax.diagnostics.length}`);
 	for (const diagnostic of syntax.diagnostics) console.log(`syntax: ${diagnostic}`);
@@ -860,6 +865,7 @@ async function guide(parsed: ParsedFileCommand, root: string): Promise<number> {
 		const approvedKeys = advice.rules.map(rule => rule.key);
 		const sets = parsed.language === "typescript" ? columnSetGuide(KIND_AXES, AXIS_NOTES, approvedKeys)
 			: parsed.language === "python" ? pythonColumnSetGuide(approvedKeys)
+			: parsed.language === "css" ? cssColumnSetGuide(approvedKeys)
 			: { columnSets: [], axisNotes: {} };
 		const output = {
 			schemaVersion: 1, tool: "boxbox", command: "guide", basis: "authoring", ok: advice.rules.length > 0,

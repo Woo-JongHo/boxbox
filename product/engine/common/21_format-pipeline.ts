@@ -18,6 +18,7 @@ import      { runAlignCli                                     } from "@/common/2
 import      { alignApproved                                  } from "@/common/38_selective-align.ts"     ;
 import type { SkippedAlignmentGroup                          } from "@/common/38_selective-align.ts"     ;
 import      { assertAlignmentOnly                             } from "@/common/10_alignment-only.ts"       ;
+import      { analyzeCss, cssDiagnostics, preservesCss        } from "@/css/00_index.ts"                   ;
 import      {
               analyzeStructured                             ,
               preservesStructured                           ,
@@ -74,10 +75,10 @@ function targetOf(root: string, file: string): { readonly absolute: string; read
 	return { absolute, display };
 }
 
-function readStructuredUtf8(file: string): string {
+function readUtf8(file: string): string {
 	const raw  = readFileSync(file  ) ;
 	const text = raw.toString("utf8") ;
-	if (!Buffer.from(text, "utf8").equals(raw)) throw new Error("structured input is not valid UTF-8");
+	if (!Buffer.from(text, "utf8").equals(raw)) throw new Error("input is not valid UTF-8");
 	return text;
 }
 
@@ -89,14 +90,14 @@ interface LanguageEngine {
 }
 
 const structuredEngine = (language: "json" | "yaml"): LanguageEngine => ({
-	check : async (root, file) => analyzeStructured(readStructuredUtf8(file), language, file, structuredOptions(root)).result,
+	check : async (root, file) => analyzeStructured(readUtf8(file), language, file, structuredOptions(root)).result,
 	parse : async (_root, file) => {
-		const diagnostics = structuredDiagnostics(readStructuredUtf8(file), language);
+		const diagnostics = structuredDiagnostics(readUtf8(file), language);
 		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
 	},
 	write : async (root, file) => {
-		const before   = readStructuredUtf8(file                                           ) ;
-		const analyzed = analyzeStructured (before, language, file, structuredOptions(root)) ;
+		const before   = readUtf8         (file                                           ) ;
+		const analyzed = analyzeStructured(before, language, file, structuredOptions(root)) ;
 		if (analyzed.result.summary.refused > 0) throw new Error(`BoxBox alignment failed: ${analyzed.refusals.map(refusal => refusal.reason).join(",")}`);
 		if (!preservesStructured(before, analyzed.output, language)) throw new Error("BoxBox alignment failed: structured preservation refusal");
 		if (analyzed.output !== before) writeFileSync(file, analyzed.output);
@@ -140,11 +141,27 @@ const typescriptEngine: LanguageEngine = {
 	},
 };
 
+const cssEngine: LanguageEngine = {
+	check : async (_root, file) => analyzeCss(readUtf8(file), file).result,
+	parse : async (_root, file) => {
+		const diagnostics = cssDiagnostics(readUtf8(file));
+		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
+	},
+	write : async (_root, file) => {
+		const before   = readUtf8  (file        ) ;
+		const analyzed = analyzeCss(before, file) ;
+		if (analyzed.result.summary.refused > 0) throw new Error("BoxBox alignment failed: CSS safety refusal");
+		if (!preservesCss(before, analyzed.output)) throw new Error("BoxBox alignment failed: CSS preservation refusal");
+		if (analyzed.output !== before) writeFileSync(file, analyzed.output);
+	},
+};
+
 const ENGINES: Readonly<Record<PublicLanguage, LanguageEngine>> = {
 	typescript : typescriptEngine         ,
 	python     : pythonEngine             ,
 	json       : structuredEngine("json") ,
 	yaml       : structuredEngine("yaml") ,
+	css        : cssEngine                ,
 };
 
 function approvedGroups(result: FileResult, registry: ApprovalRegistry, resolveDocument: DocumentResolver, originalPath: string): readonly string[] {
@@ -172,7 +189,7 @@ function approvedGroups(result: FileResult, registry: ApprovalRegistry, resolveD
 }
 
 async function cycle(options: FormatPipelineOptions, working: string, display: string): Promise<{ readonly formatter: PipelineProcessResult | null; readonly formatterChanged: boolean; readonly boxboxChanged: boolean; readonly approvals: readonly string[] }> {
-	if (options.language === "json" || options.language === "yaml") readStructuredUtf8(working);
+	if (options.language === "json" || options.language === "yaml" || options.language === "css") readUtf8(working);
 	const beforeFormatter                       = readFileSync(working) ;
 	let formatter: PipelineProcessResult | null = null                  ;
 	if (options.formatter) {

@@ -4,6 +4,7 @@ import      { resolve                                       } from "node:path"  
 import      { syntaxDiagnostics                             } from "@/common/08_parse-check.ts"          ;
 import type { PublicLanguage                                } from "@/common/15_project-config.ts"       ;
 import      { structuredDiagnostics                         } from "@/structured/00_index.ts"            ;
+import      { cssDiagnostics                                } from "@/css/00_index.ts"                   ;
 import      { syntacticDiagnostics as typeScriptDiagnostics } from "@/typescript/15_load-source-file.ts" ;
 
 export type SyntaxValidationStatus = "valid" | "invalid" | "error";
@@ -35,6 +36,7 @@ export async function validateSyntax(input: SyntaxValidationInput, dependencies:
 		python     : { tool: "python3"   , diagnose: (source: string) => syntaxDiagnostics("python", source).diagnostics     } ,
 		json       : { tool: "JSON.parse", diagnose: (source: string) => structuredDiagnostics(source, "json")              }  ,
 		yaml       : { tool: "yaml@2.9.1", diagnose: (source: string) => structuredDiagnostics(source, "yaml")              }  ,
+		css        : { tool: "postcss@8.5.34", diagnose: (source: string) => cssDiagnostics(source)                          } ,
 	}[input.language];
 	try {
 		const raw    = readFileSync(absolute) ;
