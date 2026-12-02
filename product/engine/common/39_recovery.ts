@@ -1,5 +1,6 @@
 import type { ApprovalResult          } from "@/common/18_approval-gate.ts" ;
-import type { FileResult, ResultGroup } from "@/common/24_result-json.ts"   ;
+import type { FileResult, ResultGroup } from "@/common/24_result-json.ts"     ;
+import type { SkippedAlignmentGroup   } from "@/common/38_selective-align.ts"  ;
 
 export type RecoveryCategory = "alignment" | "approval" | "structural-prerequisite" | "safety" | "syntax" | "unsupported" | "tool";
 
@@ -61,6 +62,22 @@ export function groupRecovery(file: string, group: ResultGroup): RecoveryIssue |
 	return undefined;
 }
 
+export function skippedRecovery(file: string, groups: readonly SkippedAlignmentGroup[]): RecoveryReport {
+	return boundedRecovery(groups.map(({ kind, category, key, startLine, endLine, reasons }) => {
+		const reason   = reasons.join(", ")                              ;
+		const location = { file, kind, key, startLine, endLine, reason } ;
+		if (category === "approval") return {
+			...location, category, owner: "human",
+			next: "Obtain exact human approval before automatic alignment. Continue independently authorized Write/Refactor and verify the result.",
+		};
+		if (category === "structural") return {
+			...location, category: "structural-prerequisite", owner: "agent",
+			next: "Change the row structure only within independently authorized Write/Refactor, verify the result, then preview Align.",
+		};
+		return { ...location, category: "safety", owner: "agent", next: "Review the skipped range within the authorized scope and rerun Check before previewing Align." };
+	}));
+}
+
 export function approvalRecovery(file: string, group: ResultGroup, key: string, approval: ApprovalResult): RecoveryIssue {
 	return {
 		file, startLine: group.startLine, endLine: group.endLine, kind: group.kind, key,
@@ -81,10 +98,16 @@ export function resultRecovery(result: FileResult, file = result.file): Recovery
 	return boundedRecovery(issues);
 }
 
-export function operationRecovery(file: string, category: "syntax" | "safety" | "tool", reason: string): RecoveryReport {
+export function diagnosticLine(message: string): number {
+	const line = Number(/^(?:\+ )?(\d+):/u.exec(message)?.[1] ?? /\b(?:line |L)(\d+)\b/iu.exec(message)?.[1]);
+	return Number.isSafeInteger(line) && line > 0 ? line : 1;
+}
+
+export function operationRecovery(file: string, category: "syntax" | "safety" | "tool" | "unsupported", reason: string): RecoveryReport {
+	const line = category === "syntax" || category === "safety" ? diagnosticLine(reason) : 1;
 	return boundedRecovery([{
-		file, startLine: 1, endLine: 1, kind: "operation", category, reason, owner: category === "tool" ? "maintainer" : "agent",
-		next: category === "tool" ? "Inspect the tool/runtime failure and retry only after its cause is understood; preserve source bytes and approval requirements." : "Repair the reported source or safety precondition within the authorized scope, then rerun Check and preview without bypassing the gate.",
+		file, startLine: line, endLine: line, kind: "operation", category, reason, owner: category === "tool" || category === "unsupported" ? "maintainer" : "agent",
+		next: category === "unsupported" ? "Retain the source or review this coverage with the maintainer." : category === "tool" ? "Inspect the tool/runtime failure and retry only after its cause is understood; preserve source bytes and approval requirements." : "Repair the reported source or safety precondition within the authorized scope, then rerun Check and preview without bypassing the gate.",
 	}]);
 }
 
@@ -95,6 +118,15 @@ export class PipelineError extends Error {
 		super(`${message}${recovery.issues.length ? `; ${renderRecovery(recovery)}` : ""}`);
 		this.recovery = recovery;
 	}
+}
+
+/** A failed preservation or scope check, before its caller attaches the public file path. */
+export class PipelineSafetyError extends Error {}
+
+export function errorRecovery(file: string, error: unknown): RecoveryReport {
+	if (error instanceof PipelineError) return error.recovery;
+	const category = error instanceof PipelineSafetyError ? "safety" : "tool";
+	return operationRecovery(file, category, error instanceof Error ? error.message : String(error));
 }
 
 /** A writer failure remains actionable even if a tool returns no usable JSON report. */

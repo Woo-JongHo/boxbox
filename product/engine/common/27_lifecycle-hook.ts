@@ -35,7 +35,7 @@ export interface LifecycleHookOptions {
 	readonly version?: string;
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
-	readonly inspectionContext?: (root: string) => string | null | Promise<string | null>;
+	readonly inspectionContext?: (root: string, files: readonly string[]) => string | null | Promise<string | null>;
 	readonly align?: (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }>;
 }
 
@@ -329,12 +329,16 @@ function findingsOnRows(group: ResultGroup, ranges: readonly Range[]): boolean {
 }
 
 function syntaxLabel(syntax: SyntaxValidation | undefined, isNew: boolean, ranges: readonly Range[], result: FileResult): string | undefined {
-	if (!syntax                  ) return isNew && result.groups.some(group => group.kind === "syntax") ? "syntax diagnostics" : undefined;
+	if (!syntax) {
+		const refusal = result.groups.find(group => group.kind === "syntax");
+		if (!refusal?.reason) return refusal && isNew ? "syntax diagnostics" : undefined;
+		syntax = { status: "invalid", tool: result.parse.tool, diagnostics: refusal.reason.split("; ") };
+	}
 	if (syntax.status === "valid") return undefined;
 	if (syntax.status === "error") return "parser error";
 	const lines   = syntax.diagnostics.map   (value => /^(\d+):/u.exec(value)?.[1] ?? /\bline\s+(\d+)\b/iu.exec(value)?.[1]                ) ;
 	const touched = lines             .filter(line => line && ranges.some(({ start, end }) => Number(line) >= start && Number(line) <= end)) ;
-	if (touched.length) return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
+	if (touched.length)            return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
 	return isNew ? "syntax error" : undefined;
 }
 
@@ -461,24 +465,25 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		const before = baselineHashes(JSON.parse(readFileSync(baseline, "utf8"))) ;
 		const after  = snapshot      (root, "", {}, [], exclusions              ) ;
 
-		const files                                                = changed(before, after)                                                      ;
-		const checked     : { file: string; result: FileResult }[] = []                                                                          ;
-		const unsupported : string[]                               = []                                                                          ;
-		const deleted                                              = files.filter(file => !after[file])                                          ;
-		const syntaxByFile                                         = new Map<string, SyntaxValidation>()                                         ;
-		const observations                                         = new Map<string, { context: string | null; observed: ObservedInspection }>() ;
-		const inspectionStarted                                    = performance.now()                                                           ;
-		let inspected                                              = 0                                                                           ;
-		let reused                                                 = 0                                                                           ;
-		let cacheMisses                                            = 0                                                                           ;
+		const files                                                = changed(before, after)                                                                       ;
+		const checked     : { file: string; result: FileResult }[] = []                                                                                           ;
+		const unsupported : string[]                               = []                                                                                           ;
+		const deleted                                              = files.filter(file => !after[file])                                                           ;
+		const syntaxByFile                                         = new Map<string, SyntaxValidation>()                                                          ;
+		const observations                                         = new Map<string, { context: string | null; observed: ObservedInspection; cached: boolean }>() ;
+		const inspectionStarted                                    = performance.now()                                                                            ;
+		let inspected                                              = 0                                                                                            ;
+		let reused                                                 = 0                                                                                            ;
+		let cacheMisses                                            = 0                                                                                            ;
+		const cacheable                                            = (file: string): boolean => /\.(?:[cm]?tsx?|json|ya?ml)$/iu.test(file)                        ;
+		const cacheFiles                                           = mode === "post" ? files.filter(file => after[file] && cacheable(file)) : []                  ;
 		const contextOf = async (): Promise<string | null> => {
 			try {
-				const identity = await options.inspectionContext?.(root);
+				const identity = await options.inspectionContext?.(root, cacheFiles);
 				return typeof identity === "string" && identity.length > 0 ? identity : null;
 			} catch { return null; }
 		};
-		const cacheable      = (file: string): boolean => /\.(?:[cm]?tsx?|json|ya?ml)$/iu.test(file)                            ;
-		const initialContext = mode === "post" && files.some(file => after[file] && cacheable(file)) ? await contextOf() : null ;
+		const initialContext = cacheFiles.length ? await contextOf() : null ;
 
 		const inspectResult = async (file: string): Promise<FileResult> => {
 			inspected++;
@@ -496,7 +501,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			const observed = cached ?? (context === null
 				? { result: await inspectResult(file), dependencies: [], stable: false }
 				: await observeInspection(() => inspectResult(file)));
-			observations.set(file, { context, observed });
+			observations.set(file, { context, observed, cached: cached !== null });
 			return observed.result;
 		};
 
@@ -539,13 +544,15 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment");
 		}
 
-		const ownedAlignmentPaths = new Set(aligned.map(item => realpathSync(resolve(root, item.file))));
-		const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
-			.filter(dependency => !inspectionDependenciesCurrent([dependency]));
-		if (aligned.length > 0 && invalidated.length > 0 && invalidated.every(dependency =>
-			dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
-			for (const item of checked) item.result = await inspectCurrent(item.file, false);
-			if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+		if (aligned.length) {
+			const ownedAlignmentPaths = new Set(aligned.map(item => realpathSync(resolve(root, item.file))));
+			const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
+				.filter(dependency => !inspectionDependenciesCurrent([dependency]));
+			if (invalidated.length > 0 && invalidated.every(dependency =>
+				dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
+				for (const item of checked) item.result = await inspectCurrent(item.file, false);
+				if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+			}
 		}
 
 		for (const item of observations.values()) {
@@ -553,7 +560,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		}
 		if (initialContext !== null && await contextOf() !== initialContext) throw new Error("Inspection context changed during check");
 		if (mode === "post") for (const [file, item] of observations) {
-			if (item.context !== null && currentFileHash(root, file) === after[file]) {
+			if (!item.cached && item.context !== null && currentFileHash(root, file) === after[file]) {
 				const key = inspectionCacheKey(root, file, setting, after[file]!, item.context);
 				writeInspectionCache(directory, file, key, item.observed);
 			}
