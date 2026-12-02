@@ -173,21 +173,15 @@ conversation.
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
    group stays unchanged by alignment.
-2. Read `guide --json` for applicable approved rules. With no approved rule for a fixable exact key, prepare one
-   file-scoped approval request with `approval-preview --file ... --key ... --json`, containing the
-   project-relative target and current source hash, exact key, file scope, affected line ranges,
-   fixed before/after and preservation examples, and the proposal digest. Ask with the host's visible question tool
-   using exactly `Approve` and `Keep preview`. Tool acceptance is not proof that the user saw it: unless the host exposes
-   an official observable visible-delivery result, immediately present the same identified request and choices in the
-   conversation and state that native live-card delivery could not be confirmed. Bind the reply to the exact digest
-   and the one-time correlation ID shown by that active prompt, then discard the correlation after one choice;
-   missing, stale, replayed, rejected or mismatched replies do not authorize a write. Do not align by hand, auto-approve
-   the rule, create a response on the user's behalf or use a raw writer. The digest is correlation metadata, never human
-   proof or evidence of response authorship. After the reply, regenerate the preview from current bytes and require the
-   same digest. The CLI is preview-only and does not accept a response or authorize application.
-3. For Check, report findings. For Align preview, run `align --dry-run --json`. After explicit digest-bound approval,
-   validate the existing rule proof, then run that dry-run and `align --json`; the handoff never replaces parser,
-   preservation or fixed-point checks. Summarize applied and skipped groups and continue with other authorized files.
+2. Read `guide --json` for applicable approved rules. For a file-scoped approval request, call the installed
+   `request_alignment_approval` tool with the project-relative file and exact key. The native host supplies its workspace. Show the target, affected lines, examples and the offered choices. Wait for the
+   host to return the user's choice. An accepted tool call without a choice establishes no decision.
+3. If the form is unavailable or unanswered, or the tool is unavailable, call `approval-preview --file ... --key ... --session ... --json` with the SessionStart
+   key to open a conversation request. Compare any returned native digest, then show the current proposal and both exact reply lines. The user sends one line, `BoxBox Approve <correlation> <digest>` or
+   `BoxBox Keep preview <correlation> <digest>`. Never submit a reply, simulate a hook or create proof on the user's
+   behalf. With no active host session, use read-only `approval-preview --file ... --key ... --json` and report
+   the missing interactive setup. Only the host response for the active request runs its proof-checked Align preview
+   and application. Report its applied and skipped groups. If proof, scope or source changed, report the refusal.
 4. After application, rerun `check --source --json`, reconcile user-requested boundaries with the final returned axes, and report
    missing coverage alongside the remaining `misaligned` count. Zero detected groups
    or zero misalignment does not prove that unsupported code follows the requested style. Report only validations actually run.

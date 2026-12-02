@@ -297,6 +297,9 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(String(run(node, [launcher, "--version"], { env }).stdout).trim()).toBe       (VERSION) ;
 		expect(configuration.node                                               ).toBe       (node   ) ;
 		expect(configuration.cli                                                ).toStartWith(root   ) ;
+		const mcp = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
+		expect(mcp.mcpServers.boxbox).toEqual({ command: node, args: [configuration.cli, "approval-mcp"] });
+		if (host === "codex") expect(JSON.parse(readFileSync(join(plugin, ".codex-plugin/plugin.json"), "utf8")).mcpServers).toBe("./.mcp.json");
 		const documents = ["skills/boxbox/SKILL.md", ...(host === "claude" ? ["agents/readability-inspector.md"] : [])];
 		for (const document of documents) {
 			const text = readFileSync(join(plugin, document), "utf8");

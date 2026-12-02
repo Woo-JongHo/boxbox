@@ -7,6 +7,9 @@
 		"PostToolUse": [
 			{ "matcher": "^(Write|Edit|MultiEdit|apply_patch|Bash)$", "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook post", "timeout": 120 } ] }
 		],
+		"UserPromptSubmit": [
+			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook approval", "timeout": 120 } ] }
+		],
 		"Stop": [
 			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook stop", "timeout": 120 } ] }
 		]

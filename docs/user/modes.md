@@ -87,17 +87,21 @@ The same flag works with repeated files or a directory selection; it does not ap
 Check distinguishes a missing convention from a verified approval of the exact rule for a different file scope.
 Align skips that group until an applicable approval is available for the current file.
 
-For a fixable exact key, an agent may generate a file-scoped `approval-preview` with the target and current source hash,
-rule key, affected groups,
-fixed and preservation examples, a proposal digest and a one-time prompt correlation ID. `Approve` and `Keep preview`
-are the only choices. The correlation is discarded after one response. Host tool
-acceptance alone does not establish that a native card was visible; when visible delivery cannot be observed, the agent
-must repeat the same identified choices in the conversation and disclose that limitation. A missing, rejected, stale,
-replayed or digest-mismatched response cannot authorize a write. Approval still runs the existing rule-proof, Align
-dry-run, parser, preservation and fixed-point checks before application, which reports applied and skipped groups.
-The digest is correlation metadata, not human-approval proof or evidence of who authored a response. The CLI never
-accepts the response or authorizes application. The agent regenerates the preview from current bytes after the reply;
-a changed digest is stale, and only the existing human proof plus Align gates can authorize the write.
+For a fixable exact key, `approval-preview --file <file> --key <key> --json` returns the current source hash,
+file scope, affected groups, before/after and preservation examples. To open a request, the npm-installed host tool
+`request_alignment_approval` uses the local workspace reported by the connected host to send a form with **Approve** and **Keep preview**.
+When a form or a single local workspace is unavailable, the agent opens the same proposal in the conversation
+with a fresh correlation ID and shows its choices. The launcher opens that flow with `approval-preview --file <file> --key <key> --session <session-key> --json`.
+The session key comes from the trusted SessionStart hook. The fallback requires the trusted UserPromptSubmit hook
+and host plugin data outside the workspace.
+
+Send the exact reply shown for your choice. It starts with `BoxBox Approve` or `BoxBox Keep preview` and includes the
+one-time correlation ID and proposal digest. A new request replaces the previous one in that session. Requests expire
+after 15 minutes. A matching choice consumes the request once, including when the proof or source check refuses
+application. Approval checks the current project, source and exact key, independently validates applicable human
+rule proof, then runs a dry run and the guarded Align writer on the proposed groups. The result lists applied and
+skipped groups. This action grants no new convention. The raw marketplace plugin can use the conversation path
+when a current engine is configured. Without an active session the CLI only previews.
 
 Align preserves physical line structure, indentation and non-layout content. It does not reorder statements, rename
 symbols, extract functions, wrap lines or execute an external formatter. If an engine proposal requires one of those

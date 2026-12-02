@@ -109,8 +109,8 @@ describe("plugin distribution contract", () => {
 	test("hooks call only the shim inside the plugin, and the shim requires an explicit local engine", () => {
 		const hooks    = JSON.parse(read("plugin/hooks/hooks.json")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> } ;
 		const commands = Object.values(hooks.hooks).flat().flatMap(entry => entry.hooks.map(hook => hook.command))                              ;
-		expect(commands.length).toBe(3);
-		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|post|stop)$/u);
+		expect(commands.length).toBe(4);
+		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|post|stop|approval)$/u);
 		expect(read("plugin/scripts/boxbox")).toContain('exec node "$BOXBOX_CLI" "$@"');
 		expect(read("plugin/scripts/boxbox")).not.toContain("exec npx");
 	});

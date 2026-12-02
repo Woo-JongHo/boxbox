@@ -120,6 +120,52 @@ test("approval preview derives an exact fixable proposal from current safe sourc
 	expect(invoke(root, ["approval-preview", "--file", "table.py", "--key", approvedKey, "--json"], environment).status).toBe(2);
 }, 15_000);
 
+test("a host user reply consumes only its current exact proposal and aligns with independent proof", () => {
+	const root     = workspace()                                                                                                                                                                        ;
+	const data     = workspace()                                                                                                                                                                        ;
+	const env      = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") }                                      ;
+	const hook     = (mode: string, input: object) => JSON.parse(invokeWithInput(root, ["hook", mode], { session_id: "host-pilot", cwd: root, ...input }, env).stdout)                                  ;
+	const start    = hook("session", { hook_event_name: "SessionStart" }).hookSpecificOutput.additionalContext                                                                                          ;
+	const session  = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start)![1]!                                                                                                         ;
+	const target   = join(root, "sample.ts")                                                                                                                                                            ;
+	const values   = "const a=1;\nconst longerName=2;\nconst mid=3;\n"                                                                                                                                  ;
+	const calls    = "const one=fn(1);\nconst wider=fn(22);\nconst m=fn(333);\n"                                                                                                                        ;
+	const source   = values + "\n" + calls                                                                                                                                                              ;
+	const key      = "v1|typescript|SourceFile|declaration-values|equals>semicolon"                                                                                                                     ;
+	const open     = () => JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", key, "--session", session, "--json"], env).stdout).delivery.request                             ;
+	const submit   = (prompt: string, sessionId = "host-pilot") => hook("approval", { hook_event_name: "UserPromptSubmit", session_id: sessionId, prompt }).hookSpecificOutput?.additionalContext ?? "" ;
+	const response = (request: { correlation: string; digest: string }, choice = "Approve") => `BoxBox ${choice} ${request.correlation} ${request.digest}`                                              ;
+	writeFileSync(target, source);
+
+	const denied = open();
+	expect(submit(response(denied), "other-session")).toContain("No matching active BoxBox session") ;
+	expect(submit(response(denied, "Keep preview")) ).toContain("Kept the preview"                 ) ;
+	expect(submit(response(denied))                 ).toContain("No active BoxBox approval request") ;
+	expect(readFileSync(target, "utf8")             ).toBe     (source                             ) ;
+	const superseded = open() ;
+	const stale      = open() ;
+	expect(submit(response(superseded))).toContain("does not match");
+	writeFileSync(target, source + "\n");
+	expect(submit(response(stale))).toContain("proposal changed");
+	expect(readFileSync(target, "utf8")).toBe(source + "\n");
+
+	const current = open();
+	expect(submit(`Please quote: ${response(current)}`)).toBe("");
+	expect(submit(response({ ...current, digest: "sha256:" + "0".repeat(64) }))).toContain("does not match");
+	const result = JSON.parse(submit(response(current)));
+	expect(result                      )    .toMatchObject({ written: true, fixedPoint: true, correlation: current.correlation, digest: current.digest, appliedGroups: [{ kind: "declaration-values" }], skippedGroups: [{ category: "outside-request" }] }) ;
+	expect(readFileSync(target, "utf8"))    .toContain    (calls                                                                                                                                                                                           ) ;
+	expect(readFileSync(target, "utf8")).not.toContain    (values                                                                                                                                                                                          ) ;
+	expect(submit(response(current))   )    .toContain    ("No active BoxBox approval request"                                                                                                                                                             ) ;
+
+	const missing = "interface Missing {\n a: string;\n longer: number;\n mid: boolean;\n}\n";
+	writeFileSync(target, missing);
+	const deniedKey = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"                                                                                 ;
+	const request   = JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", deniedKey, "--session", session, "--json"], env).stdout).delivery.request ;
+	expect(submit(response(request))).toContain("approval denied");
+	expect(readFileSync(target, "utf8")).toBe(missing);
+}, 60_000);
+
 function pythonFixture(root: string): string {
 	const path = join(root, "table.py");
 	writeFileSync(path, "short = 1\nlong_name = 2\nx = 3\n");
