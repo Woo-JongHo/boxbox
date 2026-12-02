@@ -19,6 +19,7 @@ import      { alignApproved                                  } from "@/common/38
 import type { SkippedAlignmentGroup                          } from "@/common/38_selective-align.ts"     ;
 import      { assertAlignmentOnly                             } from "@/common/10_alignment-only.ts"       ;
 import      { analyzeCss, cssDiagnostics, preservesCss        } from "@/css/00_index.ts"                   ;
+import      { typeScriptWriteFailure                          } from "@/common/39_recovery.ts"             ;
 import      {
               analyzeStructured                             ,
               preservesStructured                           ,
@@ -84,9 +85,9 @@ function readUtf8(file: string): string {
 
 /** What the pipeline needs from each language: its current groups, a parse gate for formatter output, and the engine's own write. */
 interface LanguageEngine {
-	readonly check : (root: string, file: string) => Promise<FileResult> ;
-	readonly parse : (root: string, file: string) => Promise<void>       ;
-	readonly write : (root: string, file: string) => Promise<void>       ;
+	readonly check : (root: string, file: string) => Promise<FileResult>            ;
+	readonly parse : (root: string, file: string) => Promise<void>                  ;
+	readonly write : (root: string, file: string, display: string) => Promise<void> ;
 }
 
 const structuredEngine = (language: "json" | "yaml"): LanguageEngine => ({
@@ -95,7 +96,7 @@ const structuredEngine = (language: "json" | "yaml"): LanguageEngine => ({
 		const diagnostics = structuredDiagnostics(readUtf8(file), language);
 		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
 	},
-	write : async (root, file) => {
+	write : async (root, file, display) => {
 		const before   = readUtf8         (file                                           ) ;
 		const analyzed = analyzeStructured(before, language, file, structuredOptions(root)) ;
 		if (analyzed.result.summary.refused > 0) throw new Error(`BoxBox alignment failed: ${analyzed.refusals.map(refusal => refusal.reason).join(",")}`);
@@ -129,15 +130,10 @@ const typescriptEngine: LanguageEngine = {
 		const diagnostics = await syntacticDiagnostics(root, file, readFileSync(file, "utf8"));
 		if (diagnostics.length > 0) throw new Error(`formatter output does not parse: ${diagnostics.join(",")}`);
 	},
-	write : async (root, file) => {
+	write : async (root, file, display) => {
 		let report = ""                                                                                                            ;
 		const code = await runTypeScriptAlign(["--file", file, "--write", "--json"], { root, emit: value => { report = value; } }) ;
-		if (code !== 0) {
-			const groups = (JSON.parse(report) as ResultEnvelope).results[0]?.groups ?? [];
-			const findings = groups.filter(group => group.state === "SUGGEST" || group.state === "REFUSE")
-				.map(group => `L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? group.state}`);
-			throw new Error(`BoxBox alignment failed with exit code ${code}${findings.length ? ` (${findings.slice(0, 5).join("; ")})` : ""}`);
-		}
+		if (code !== 0) throw typeScriptWriteFailure(report, display, code);
 	},
 };
 
@@ -203,7 +199,7 @@ async function cycle(options: FormatPipelineOptions, working: string, display: s
 	await ENGINES[options.language].parse(options.root, working);
 	const checked   = await ENGINES[options.language].check(options.root, working)                ;
 	const approvals = approvedGroups(checked, options.registry, options.resolveDocument, display) ;
-	await ENGINES[options.language].write(options.root, working);
+	await ENGINES[options.language].write(options.root, working, display);
 	return {
 		formatter                                                        ,
 		formatterChanged : !beforeFormatter.equals(afterFormatter)       ,
@@ -232,14 +228,14 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 				throw new Error("Unsupported Python source encoding or line endings");
 			}
 		}
-		if (options.alignmentOnly) {
-			const aligned = await alignApproved(options, working, display);
+		const aligned = options.alignmentOnly ? await alignApproved(options, working, display) : undefined;
+		if (aligned) {
 			skippedGroups = aligned.skippedGroups;
 			first = { formatter: null, formatterChanged: false, approvals: aligned.approvals, boxboxChanged: aligned.boxboxChanged };
 		} else first = await cycle(options, working, display);
 		const firstOutput = readFileSync(working);
 		canonicalChanged = !firstOutput.equals(initial);
-		if (options.alignmentOnly) assertAlignmentOnly(initial, firstOutput, options.language);
+		if (aligned) assertAlignmentOnly(initial, firstOutput, options.language, aligned.originalTypeScriptSource);
 		if (options.alignmentOnly && options.dryRun) {
 			const originalLines  = initial.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u)     ;
 			const candidateLines = firstOutput.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u) ;
