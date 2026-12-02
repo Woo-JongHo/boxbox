@@ -50,7 +50,17 @@ import      { AXIS_NOTES, KIND_AXES                                      } from 
 
 import      { guardedRun, guardStatus                                    } from "@/common/25_guarded-run.ts"         ;
 import      { inspectionRuntimeIdentity                                  } from "@/common/41_inspection-context.ts"  ;
-import      { PipelineError                                               } from "@/common/39_recovery.ts"           ;
+import      {
+              PipelineError                                            ,
+              approvalRecovery                                         ,
+              diagnosticLine                                           ,
+              errorRecovery                                            ,
+              mergeRecovery                                            ,
+              operationRecovery                                        ,
+              renderRecovery                                           ,
+              resultRecovery                                           ,
+              skippedRecovery
+                                                                         } from "@/common/39_recovery.ts"           ;
 import type { RecoveryReport                                              } from "@/common/39_recovery.ts"           ;
 
 export const CLI_VERSION = "0.2.10";
@@ -150,7 +160,11 @@ function fail(command: string, json: boolean, error: unknown): number {
 	if (json) {
 		const envelope: CliErrorEnvelope = { schemaVersion: 1, tool: "boxbox", command, ok: false, error: { code: known.code, message: known.message, ...(known.skippedGroups ? { skippedGroups: known.skippedGroups } : {}), ...(known.recovery ? { recovery: known.recovery } : {}) } };
 		emitJson(envelope);
-	} else console.error(`boxbox ${command}: ${known.message}`);
+	} else {
+		console.error(`boxbox ${command}: ${known.message}`);
+		const details = known.recovery && renderRecovery(known.recovery);
+		if (details && !known.message.includes(details)) console.error(details);
+	}
 	return 2;
 }
 
@@ -459,17 +473,21 @@ export function preparedPipelineContext(root: string, expectedConfigFingerprint?
 }
 
 /** A missing dependency identity disables reuse; approval proof is reread at both hook boundaries. */
-function hookInspectionContext(root: string): string | null {
+function hookInspectionContext(root: string, files: readonly string[]): string | null {
 	const runtime = inspectionRuntimeIdentity();
 	if (runtime === null) return null;
-	return createHash("sha256").update(runtime).update("\0").update(approvalContext(root).fingerprint).digest("hex");
+	const projects = new Set(files.map(file => fileProjectScope(root, ["--file", file]).root)) ;
+	const hash     = createHash("sha256").update(runtime)                                      ;
+	for (const project of [...projects].sort()) hash.update(JSON.stringify([project, approvalContext(project).fingerprint]));
+	return hash.digest("hex");
 }
 
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
 export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number }> {
-	const project = assertRoot      (root                           ) ;
-	const parsed  = parseFileCommand(["--file", file], true, project) ;
-	const config  = resolveConfig   (project                        ) ;
+	const scope   = fileProjectScope(assertRoot(root), ["--file", file]) ;
+	const project = scope.root                                           ;
+	const parsed  = parseFileCommand(scope.args, true, project)          ;
+	const config  = resolveConfig(project)                               ;
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const context = preparedPipelineContext(project, config.fingerprint) ;
 	const target  = insideRoot             (project, parsed.file       ) ;
@@ -490,7 +508,10 @@ export async function alignApprovedHook(root: string, file: string): Promise<{ r
 }
 
 function syntaxRefusal(parsed: ParsedFileCommand, syntax: SyntaxValidation): FileResult {
-	const groups = [{ kind: "syntax", startLine: 1, endLine: 1, rows: 0, axes: [], state: "REFUSE" as const, edits: 0 }];
+	const kind   = syntax.status === "error" ? "syntax-validation-error" : "syntax"                                          ;
+	const reason = syntax.diagnostics.join("; ")                                                                             ;
+	const line   = syntax.status === "invalid" ? diagnosticLine(reason) : 1                                                  ;
+	const groups = [{ kind, reason, startLine: line, endLine: line, rows: 0, axes: [], state: "REFUSE" as const, edits: 0 }] ;
 	return { file: parsed.file, language: parsed.language, mode: "check", summary: { groups: 1, misaligned: 0, edits: 0, refused: 1, suggested: 0 }, groups, parse: { status: "skipped", tool: syntax.tool } };
 }
 
@@ -686,6 +707,14 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 		}])).values()];
 		const approvedFixableGroups = groups.filter((group, index) => eligible[index]!.state === "FIXABLE" && group.result.status === "approved" && group.result.writable).length ;
 		const reasons               = [...new Set(groups.flatMap(group => group.result.reasons))]                                                                                 ;
+		const recovery = syntax.status !== "valid" ? operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")) : mergeRecovery([
+			resultRecovery({ ...result, groups: result.groups.filter(group => group.state !== "PASS" && group.state !== "FIXABLE") }),
+			...groups.map((entry, index) => {
+				const group = eligible[index]!;
+				if (entry.result.status !== "approved" || !entry.result.writable) return { issues: [approvalRecovery(parsed.file, group, entry.query.key, entry.result)], omitted: 0 };
+				return resultRecovery({ ...result, groups: [group], unsupported: [] });
+			}),
+		]);
 		if (syntax.status !== "valid") reasons.push(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
 		for (const group of result.groups) if (group.state === "REFUSE") {
 			reasons.push(`L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? "BoxBox safety refusal prevents formatting"}`);
@@ -698,6 +727,7 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 			fixableGroups                           ,
 			approvedFixableGroups                   ,
 			approvalFacts                           ,
+			recovery                                ,
 			reasons                                 ,
 			next             : "align --dry-run verifies horizontal whitespace only; format --dry-run includes the configured formatter. Both verify parser, preservation and fixed point before writing"
 		};
@@ -707,9 +737,10 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 			approvalEligible : false     ,
 			verification     : "not-run" ,
 			fixableGroups                ,
-			approvedFixableGroups : 0                  ,
-			approvalFacts         : []                 ,
-			reasons               : [messageOf(error)] ,
+			approvedFixableGroups : 0                                                        ,
+			approvalFacts         : []                                                       ,
+			reasons               : [messageOf(error)]                                       ,
+			recovery              : operationRecovery(parsed.file, "tool", messageOf(error)) ,
 			next                  : "repair approval data before formatting"
 		};
 	}
@@ -747,15 +778,16 @@ interface CanonicalCheck {
 	readonly verification : "passed" | "failed" | "not-run" ;
 	readonly result       : FormatPipelineResult | null     ;
 	readonly error        : string | null                   ;
+	readonly recovery?    : RecoveryReport                  ;
 }
 
 type SourceCheck = Awaited<ReturnType<typeof inspectCheck>>;
 type CheckReport = SourceCheck["report"] & { readonly basis?: "source"; readonly canonical?: CanonicalCheck };
 
-function canonicalReport(source: SourceCheck, result: FormatPipelineResult | null, error: string | null): CheckReport {
+function canonicalReport(source: SourceCheck, result: FormatPipelineResult | null, error: string | null, recovery?: RecoveryReport): CheckReport {
 	return {
 		...source.report, basis: "source",
-		canonical: { basis: "formatter-then-boxbox", verification: result ? "passed" : source.report.syntax.status === "valid" ? "failed" : "not-run", result, error },
+		canonical: { basis: "formatter-then-boxbox", verification: result ? "passed" : source.report.syntax.status === "valid" ? "failed" : "not-run", result, error, ...(recovery ? { recovery } : {}) },
 	};
 }
 
@@ -766,13 +798,13 @@ async function checkReport(parsed: ParsedFileCommand, root: string): Promise<{ r
 	const config    = resolveConfig(root)                          ;
 	const formatter = config.effective.formatters[parsed.language] ;
 	if (!formatter)                              return source;
-	if (source.report.syntax.status !== "valid") return { report: canonicalReport(source, null, `syntax ${source.report.syntax.status}`), exitCode: 2 };
+	if (source.report.syntax.status !== "valid") return { report: canonicalReport(source, null, `syntax ${source.report.syntax.status}`, source.report.formatReadiness.recovery), exitCode: 2 };
 	try {
 		const context = preparedPipelineContext(root, config.fingerprint)                                                                    ;
 		const result  = await runFormatPipeline({ ...context, root, file: parsed.file, language: parsed.language, formatter, dryRun: true }) ;
 		return { report: canonicalReport(source, result, null), exitCode: result.canonicalChanged ? 1 : 0 };
 	} catch (error) {
-		return { report: canonicalReport(source, null, messageOf(error)), exitCode: 2 };
+		return { report: canonicalReport(source, null, messageOf(error), errorRecovery(parsed.file, error)), exitCode: 2 };
 	}
 }
 
@@ -810,6 +842,8 @@ function printCheck(report: CheckReport): void {
 		for (const reason of fact.reasons) explained.add(reason);
 	}
 	for (const reason of readiness.reasons) if (!explained.has(reason)) console.log(`format: ${reason}`);
+	const recovery = renderRecovery(readiness.recovery);
+	if (recovery) console.log(recovery);
 	console.log(readiness.next);
 	if (expectation) {
 		console.log(`expect-axis requested=${expectation.requested.join(",")} covered=${expectation.covered.map(entry => `${entry.axis}x${entry.groups}`).join(",")} missing=${expectation.missing.join(",")} unknown=${expectation.unknown.join(",")}`);
@@ -847,13 +881,13 @@ async function projectCommand(files: readonly ParsedFileCommand[], command: "che
 				sources.set(target.file, source);
 				syntax = source.report.syntax;
 			} else syntax = await validateSyntax({ root, file: parsed.file, language: parsed.language });
-			if (syntax.status !== "valid") throw new Error(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
+			if (syntax.status !== "valid") throw new PipelineError(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`, operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 			return context;
 		},
 	});
 	const results = computed.results.map(entry => {
 		const source = sources.get(entry.file);
-		return source ? { ...entry, result: canonicalReport(source, entry.result as FormatPipelineResult | null, entry.error) } : entry;
+		return source ? { ...entry, result: canonicalReport(source, entry.result as FormatPipelineResult | null, entry.error, entry.recovery) } : entry;
 	});
 	const warnings = command === "format" ? detectFormatters(root).filter(formatter => files.some(file => formatterAffects(formatter, file.language) && !formatterConfigured(formatter, config.effective.formatters[file.language]))).map(formatterWarning) : [] ;
 	const output   = { schemaVersion: 1, tool: "boxbox", ok: computed.exitCode === 0, dryRun: command === "check" || files[0]!.dryRun, ...computed, results, warnings }                                                                                          ;
@@ -968,7 +1002,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 	if (context.registry.conventions.length === 0) throw new CliError(errorCode, `${command} refused: approval registry is empty`);
 	if (!alignmentOnly && formatter) {
 		const syntax = await validateSyntax({ root, file: parsed.file, language: parsed.language });
-		if (syntax.status !== "valid") throw new CliError(errorCode, `format refused: syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
+		if (syntax.status !== "valid") throw new CliError(errorCode, `format refused: syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`, undefined, operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 	}
 	const warnings = detectFormatters(root).filter(detected => formatterAffects(detected, parsed.language) && !formatterConfigured(detected, formatter)).map(formatterWarning);
 	try {
@@ -985,6 +1019,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 		});
 		const output = { schemaVersion: 1, tool: "boxbox", command, ok: true, dryRun: parsed.dryRun, formatEligible: true, ...result, warnings,
 			...(alignmentOnly ? { mode: "align", horizontalWhitespaceOnly: true } : {}),
+			...(result.skippedGroups?.length ? { recovery: skippedRecovery(parsed.file, result.skippedGroups) } : {}),
 		};
 		if (parsed.json) emitJson(output);
 		else {
@@ -993,6 +1028,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 				const groups   = result.skippedGroups                                                                                                ;
 				const examples = groups.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`) ;
 				console.log(`skipped ${groups.length} group(s). ${examples.join("; ")}`);
+				if (output.recovery) console.log(renderRecovery(output.recovery));
 			}
 			for (const edit of result.alignmentEdits ?? []) console.log(`line ${edit.line}\n- ${edit.before}\n+ ${edit.after}`);
 			for (const warning of warnings) console.log(`warning: ${warning}`);
@@ -1000,7 +1036,9 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 		return 0;
 	} catch (error) {
 		const skippedGroups = error instanceof AlignmentSelectionError ? error.skippedGroups : undefined;
-		throw new CliError(errorCode, `${command} refused: ${messageOf(error)}`, skippedGroups, error instanceof PipelineError ? error.recovery : undefined);
+		const recovery = skippedGroups ? skippedRecovery(parsed.file, skippedGroups)
+			: errorRecovery(parsed.file, error);
+		throw new CliError(errorCode, `${command} refused: ${messageOf(error)}`, skippedGroups, recovery);
 	}
 }
 
