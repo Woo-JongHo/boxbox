@@ -1,0 +1,7 @@
+{
+	"schemaVersion": 1,
+	"language": "css",
+	"forms": [
+		{ "kind": "css-declaration", "pattern": "MAP" }
+	]
+}

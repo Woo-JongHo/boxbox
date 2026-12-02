@@ -127,7 +127,8 @@ function stringsOf(value: unknown): readonly string[] {
 function hookFormatters(text: string): readonly (readonly [FormatterName, boolean])[] {
 	let document: unknown;
 	try {
-		document = parseYaml(text);
+		// Empty leading lines cannot contain hook configuration and each costs a YAML parser token.
+		document = parseYaml(text.replace(/^[\r\n]+/u, ""));
 	} catch {
 		return [];
 	}

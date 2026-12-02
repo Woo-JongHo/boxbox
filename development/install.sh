@@ -31,23 +31,52 @@ install_dependencies() {
 	else (cd "$PLUGIN_ROOT" && npm install); fi
 }
 
-# Prints the root dependency names after verifying that their installed versions match package.json.
-dependency_names() {
+# Prints the installed paths of the root dependency closure after verifying pinned direct versions.
+# Paths stay relative to node_modules so nested package resolutions are preserved in copied skills.
+dependency_paths() {
 	node -e '
 		const fs = require("node:fs");
 		const path = require("node:path");
 		const root = process.argv[1];
 		const manifest = require(path.join(root, "package.json"));
+		const modules = path.join(root, "node_modules");
+		const seen = new Set();
+		const pending = [];
+		const resolvePackage = (name, issuer) => {
+			let directory = issuer;
+			while (directory.startsWith(root)) {
+				const candidate = path.join(directory, "node_modules", name);
+				if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+				const parent = path.dirname(directory);
+				if (parent === directory) break;
+				directory = parent;
+			}
+			const candidate = path.join(modules, name);
+			if (fs.existsSync(path.join(candidate, "package.json"))) return candidate;
+			throw new Error(`${name}: installed package is missing`);
+		};
 		for (const [name, expected] of Object.entries(manifest.dependencies ?? {})) {
-			const installed = JSON.parse(fs.readFileSync(path.join(root, "node_modules", name, "package.json"), "utf8"));
+			const directory = resolvePackage(name, root);
+			const installed = JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
 			if (installed.version !== expected) throw new Error(`${name}: expected ${expected}, found ${installed.version}`);
-			console.log(name);
+			pending.push(directory);
 		}
+		while (pending.length > 0) {
+			const directory = pending.shift();
+			if (seen.has(directory)) continue;
+			seen.add(directory);
+			const installed = JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
+			for (const name of Object.keys(installed.dependencies ?? {})) pending.push(resolvePackage(name, directory));
+			for (const name of Object.keys(installed.optionalDependencies ?? {})) {
+				try { pending.push(resolvePackage(name, directory)); } catch {}
+			}
+		}
+		for (const directory of [...seen].sort()) console.log(path.relative(modules, directory));
 	' "$PLUGIN_ROOT"
 }
 
 preflight_skill_dependencies() {
-	DEPENDENCY_NAMES="$(dependency_names)" || {
+	DEPENDENCY_PATHS="$(dependency_paths)" || {
 		echo "Cannot create a self-contained copy: pinned runtime dependencies are not installed. Rerun without --skip-deps."
 		return 1
 	}
@@ -133,10 +162,10 @@ place() {
 copy_skill_dependencies() {
 	local skill="$1"
 	local typescript_platform="$PLUGIN_ROOT/node_modules/@typescript"
-	local dependency
-	for dependency in $DEPENDENCY_NAMES; do
-		mkdir -p "$(dirname "$skill/node_modules/$dependency")"
-		cp -RL "$PLUGIN_ROOT/node_modules/$dependency" "$skill/node_modules/$dependency"
+	local dependency_path
+	for dependency_path in $DEPENDENCY_PATHS; do
+		mkdir -p "$(dirname "$skill/node_modules/$dependency_path")"
+		cp -RL "$PLUGIN_ROOT/node_modules/$dependency_path" "$skill/node_modules/$dependency_path"
 	done
 	mkdir -p "$skill/node_modules/@typescript"
 	cp -RL "$typescript_platform"/typescript-* "$skill/node_modules/@typescript/"

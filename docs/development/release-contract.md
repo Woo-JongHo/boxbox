@@ -2,7 +2,8 @@
 
 2026-10-04 · baseline for continuous development. It does not mean a completed release or an approved public channel.
 The user expanded the first public target on 2026-10-21 to TypeScript, Python, JSON and YAML + the engine CLI and
-the agent plugin. The implementation baseline now covers all four languages. JSON/YAML read-only inspection and
+the agent plugin. The unreleased checkout's native CSS declaration inspection and approval-gated alignment extend that development baseline to five languages; this does not rewrite the support evidence of an already published release.
+JSON/YAML read-only inspection and
 approval-gated structured writes are implemented and verified; their default preset rules and examples remain
 unapproved. [FORMAT1](plan.md#planned-scope-expansion--format1-json-and-yaml) records the scope and remaining gates.
 
@@ -10,8 +11,8 @@ unapproved. [FORMAT1](plan.md#planned-scope-expansion--format1-json-and-yaml) re
 
 | Item | Implementation baseline | Real support verdict |
 |---|---|---|
-| Languages | TypeScript, Python, JSON, YAML | all four enter Check, Guide, Align and Format through the shared CLI; installed public-artifact tests cover their current boundaries |
-| Default write approvals | TypeScript, Python | the recommended preset contains five approved rules and ten examples; JSON/YAML writes require a complete separately supplied approval proof and otherwise refuse. Issue #26's additional TypeScript detection and authoring guidance does not add approved rules or widen automatic fixes |
+| Languages | TypeScript, Python, JSON, YAML, CSS | all five enter Check, Guide, Align and Format through the shared CLI; CSS is bounded to PostCSS-classified adjacent single-line declarations |
+| Default write approvals | TypeScript, Python | the recommended preset contains five approved rules and ten examples; JSON/YAML/CSS writes require a complete separately supplied applicable approval proof and otherwise refuse. Issue #26's additional TypeScript detection and authoring guidance does not add approved rules or widen automatic fixes |
 | Runtime | Node >=22.22.3 with npm | measured Node 22.22.3 on macOS/WSL and 24.12.0 on native Windows; Bun stays a development and build tool |
 | OS | macOS, native Windows and Linux/WSL candidate verification | clean CI `ebfe6a…` passed six host lifecycle cells; Linux/Windows hosted smoke passed and hosted macOS smoke is queued |
 | Hosts | Codex and Claude Code | `boxbox-plugin@0.2.8` has clean isolated published-registry installation for both hosts, native macOS and Windows engine journeys, and Windows Claude exec-form hook acceptance; authenticated Claude inference still has a separate evidence gate |

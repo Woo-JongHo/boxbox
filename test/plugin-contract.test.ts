@@ -8,7 +8,7 @@ import      { pluginDrift, stampMarketplaceVersions } from "../development/tools
 const ROOT                    = resolve(import.meta.dir, "..")                                                               ;
 const read                    = (path: string): string => readFileSync(resolve(ROOT, path), "utf8")                          ;
 const parseJson               = (path: string): Record<string, unknown> => JSON.parse(read(path)) as Record<string, unknown> ;
-const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, JSON, and YAML"                                                         ;
+const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, JSON, YAML, and CSS"                                                    ;
 
 describe("plugin distribution contract", () => {
 	test("marketplace version stamping preserves authored JSON layout and unrelated content", () => {
@@ -80,7 +80,7 @@ describe("plugin distribution contract", () => {
 		expect(existsSync(resolve(ROOT, "development/codex/readability-inspector.toml"))   )    .toBe(true) ;
 	});
 
-	test("the development skill and the shipped plugin introduce the same four public languages", () => {
+	test("the development skill and the shipped plugin introduce the same five public languages", () => {
 		for (const description of [String(parseJson("package.json").description), read("development/skills/boxbox/SKILL.md").split("---", 3)[1] ?? ""]) {
 			expect(description).toContain(LANGUAGE_DISCOVERY_TEXT);
 		}
@@ -90,7 +90,7 @@ describe("plugin distribution contract", () => {
 			String((parseJson(".claude-plugin/marketplace.json").plugins as Array<Record<string, unknown>>)[0]!.description),
 			read("plugin/skills/boxbox/SKILL.md").split("---", 3)[1] ?? "",
 		];
-		for (const description of published) for (const language of ["TypeScript", "Python", "JSON", "YAML"]) expect(description).toContain(language);
+		for (const description of published) for (const language of ["TypeScript", "Python", "JSON", "YAML", "CSS"]) expect(description).toContain(language);
 	});
 
 	test("the plugin folder does not drift from the single source", () => {
@@ -109,8 +109,8 @@ describe("plugin distribution contract", () => {
 	test("hooks call only the shim inside the plugin, and the shim requires an explicit local engine", () => {
 		const hooks    = JSON.parse(read("plugin/hooks/hooks.json")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> } ;
 		const commands = Object.values(hooks.hooks).flat().flatMap(entry => entry.hooks.map(hook => hook.command))                              ;
-		expect(commands.length).toBe(3);
-		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|post|stop)$/u);
+		expect(commands.length).toBe(4);
+		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|post|stop|approval)$/u);
 		expect(read("plugin/scripts/boxbox")).toContain('exec node "$BOXBOX_CLI" "$@"');
 		expect(read("plugin/scripts/boxbox")).not.toContain("exec npx");
 	});

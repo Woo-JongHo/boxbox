@@ -33,8 +33,9 @@ type Workflow = "author" | "align" | "quiet";
 
 export interface LifecycleHookOptions {
 	readonly version?: string;
+	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
-	readonly inspectionContext?: (root: string) => string | null | Promise<string | null>;
+	readonly inspectionContext?: (root: string, files: readonly string[]) => string | null | Promise<string | null>;
 	readonly align?: (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }>;
 }
 
@@ -51,6 +52,7 @@ const HOOK_EVENTS: readonly (readonly [event: string, mode: string])[] = [
 	["SessionStart", "session"],
 	["PostToolUse" , "post"   ],
 	["Stop"        , "stop"   ],
+	["UserPromptSubmit", "approval"],
 ];
 
 
@@ -213,6 +215,26 @@ function sessionKey(id: string): string {
 	return data ? `${id}.${Buffer.from(resolve(data)).toString("base64url")}` : id;
 }
 
+/** Look up an existing host session. Never put pending consent in project-controlled state. */
+export function activeApprovalSession(start: string, key: string): { root: string; directory: string } {
+	const parts = /^([a-f0-9]{64})\.([a-zA-Z0-9_-]+)$/u.exec(key);
+	if (!parts) throw new Error("Approval requires a SessionStart key with host plugin data");
+	const data = Buffer.from(parts[2]!, "base64url").toString("utf8");
+	if (!isAbsolute(data)) throw new Error("Invalid approval session directory");
+
+	const root = sessionRoot(realpathSync(start), parts[1]!, data);
+	if (resolveMode(root) === "off") throw new Error("Approval session is disabled in mode off");
+	const outside = relative(root, realpathSync(data));
+	if (!(outside === ".." || outside.startsWith(`..${sep}`) || isAbsolute(outside))) throw new Error("Approval data must be outside the workspace");
+	const baseline = baselinePath(root, parts[1]!, data);
+	if (!existsSync(baseline)) throw new Error("No matching active BoxBox session");
+	const directory = stateDirectory(root, parts[1]!, data) ;
+	const status    = lstatSync     (baseline             ) ;
+	if (!status.isFile() || status.isSymbolicLink()) throw new Error("Unsafe approval session baseline");
+
+	return { root, directory };
+}
+
 export function runHookWorkflow(args: readonly string[], start: string): number {
 	const [key, workflow] = args;
 	const parts = /^([a-f0-9]{64})(?:\.([a-zA-Z0-9_-]+))?$/u.exec(key ?? "");
@@ -307,12 +329,16 @@ function findingsOnRows(group: ResultGroup, ranges: readonly Range[]): boolean {
 }
 
 function syntaxLabel(syntax: SyntaxValidation | undefined, isNew: boolean, ranges: readonly Range[], result: FileResult): string | undefined {
-	if (!syntax                  ) return isNew && result.groups.some(group => group.kind === "syntax") ? "syntax diagnostics" : undefined;
+	if (!syntax) {
+		const refusal = result.groups.find(group => group.kind === "syntax");
+		if (!refusal?.reason) return refusal && isNew ? "syntax diagnostics" : undefined;
+		syntax = { status: "invalid", tool: result.parse.tool, diagnostics: refusal.reason.split("; ") };
+	}
 	if (syntax.status === "valid") return undefined;
 	if (syntax.status === "error") return "parser error";
 	const lines   = syntax.diagnostics.map   (value => /^(\d+):/u.exec(value)?.[1] ?? /\bline\s+(\d+)\b/iu.exec(value)?.[1]                ) ;
 	const touched = lines             .filter(line => line && ranges.some(({ start, end }) => Number(line) >= start && Number(line) <= end)) ;
-	if (touched.length) return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
+	if (touched.length)            return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
 	return isNew ? "syntax error" : undefined;
 }
 
@@ -362,7 +388,7 @@ function alignmentMessage(aligned: LifecycleReceiptV2["aligned"]): string {
 export async function lifecycleHook(args: readonly string[], inspect: Inspection, options: LifecycleHookOptions = {}): Promise<number> {
 	const mode  = args[0]                                            ;
 	const event = HOOK_EVENTS.find(([, name]) => name === mode)?.[0] ;
-	if (event === undefined) throw new Error("Expected session|post|stop");
+	if (event === undefined) throw new Error("Expected session|post|stop|approval");
 
 	const given                                       = args.length > 1 ? rootOf(args.slice(1)) : undefined ;
 	const aligned : { file: string; edits: number }[] = []                                                  ;
@@ -371,6 +397,10 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 
 	try {
 		const input = JSON.parse(readFileSync(0, "utf8"));
+		if (mode === "approval" && (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string" || !input.prompt.startsWith("BoxBox "))) {
+			console.log("{}");
+			return 0;
+		}
 		if (!input.session_id) throw new Error("Missing session_id");
 
 		// Claude keeps its session project fixed while payload cwd follows cd and worktree changes.
@@ -386,6 +416,12 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 				? { hookSpecificOutput: { hookEventName: event, additionalContext: `[boxbox] ${MODE_LINES.off}` } }
 				: {}));
 
+			return 0;
+		}
+
+		if (mode === "approval") {
+			const detail = await options.approvalReply?.(root, sessionKey(id), input.prompt);
+			console.log(JSON.stringify(detail ? { hookSpecificOutput: { hookEventName: event, additionalContext: detail } } : {}));
 			return 0;
 		}
 
@@ -407,6 +443,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			const lines = [
 				`[boxbox] ${MODE_LINES[setting]}`,
 				`Results are recorded in ${directory}.`,
+				...(pluginData() ? [`For a requested BoxBox approval, the active session key is ${sessionKey(id)}.`] : []),
 				...(setting === "auto" ? [`Use the BoxBox launcher with hooks workflow ${sessionKey(id)} followed by author, align, or quiet. Start Write with guide --authoring --brief.`] : []),
 				...(update ? [update.context] : []),
 			];
@@ -428,24 +465,25 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		const before = baselineHashes(JSON.parse(readFileSync(baseline, "utf8"))) ;
 		const after  = snapshot      (root, "", {}, [], exclusions              ) ;
 
-		const files                                                = changed(before, after)                                                      ;
-		const checked     : { file: string; result: FileResult }[] = []                                                                          ;
-		const unsupported : string[]                               = []                                                                          ;
-		const deleted                                              = files.filter(file => !after[file])                                          ;
-		const syntaxByFile                                         = new Map<string, SyntaxValidation>()                                         ;
-		const observations                                         = new Map<string, { context: string | null; observed: ObservedInspection }>() ;
-		const inspectionStarted                                    = performance.now()                                                           ;
-		let inspected                                              = 0                                                                           ;
-		let reused                                                 = 0                                                                           ;
-		let cacheMisses                                            = 0                                                                           ;
+		const files                                                = changed(before, after)                                                                       ;
+		const checked     : { file: string; result: FileResult }[] = []                                                                                           ;
+		const unsupported : string[]                               = []                                                                                           ;
+		const deleted                                              = files.filter(file => !after[file])                                                           ;
+		const syntaxByFile                                         = new Map<string, SyntaxValidation>()                                                          ;
+		const observations                                         = new Map<string, { context: string | null; observed: ObservedInspection; cached: boolean }>() ;
+		const inspectionStarted                                    = performance.now()                                                                            ;
+		let inspected                                              = 0                                                                                            ;
+		let reused                                                 = 0                                                                                            ;
+		let cacheMisses                                            = 0                                                                                            ;
+		const cacheable                                            = (file: string): boolean => /\.(?:[cm]?tsx?|json|ya?ml)$/iu.test(file)                        ;
+		const cacheFiles                                           = mode === "post" ? files.filter(file => after[file] && cacheable(file)) : []                  ;
 		const contextOf = async (): Promise<string | null> => {
 			try {
-				const identity = await options.inspectionContext?.(root);
+				const identity = await options.inspectionContext?.(root, cacheFiles);
 				return typeof identity === "string" && identity.length > 0 ? identity : null;
 			} catch { return null; }
 		};
-		const cacheable      = (file: string): boolean => /\.(?:[cm]?tsx?|json|ya?ml)$/iu.test(file)                            ;
-		const initialContext = mode === "post" && files.some(file => after[file] && cacheable(file)) ? await contextOf() : null ;
+		const initialContext = cacheFiles.length ? await contextOf() : null ;
 
 		const inspectResult = async (file: string): Promise<FileResult> => {
 			inspected++;
@@ -463,7 +501,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			const observed = cached ?? (context === null
 				? { result: await inspectResult(file), dependencies: [], stable: false }
 				: await observeInspection(() => inspectResult(file)));
-			observations.set(file, { context, observed });
+			observations.set(file, { context, observed, cached: cached !== null });
 			return observed.result;
 		};
 
@@ -506,13 +544,15 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment");
 		}
 
-		const ownedAlignmentPaths = new Set(aligned.map(item => realpathSync(resolve(root, item.file))));
-		const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
-			.filter(dependency => !inspectionDependenciesCurrent([dependency]));
-		if (aligned.length > 0 && invalidated.length > 0 && invalidated.every(dependency =>
-			dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
-			for (const item of checked) item.result = await inspectCurrent(item.file, false);
-			if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+		if (aligned.length) {
+			const ownedAlignmentPaths = new Set(aligned.map(item => realpathSync(resolve(root, item.file))));
+			const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
+				.filter(dependency => !inspectionDependenciesCurrent([dependency]));
+			if (invalidated.length > 0 && invalidated.every(dependency =>
+				dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
+				for (const item of checked) item.result = await inspectCurrent(item.file, false);
+				if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+			}
 		}
 
 		for (const item of observations.values()) {
@@ -520,7 +560,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		}
 		if (initialContext !== null && await contextOf() !== initialContext) throw new Error("Inspection context changed during check");
 		if (mode === "post") for (const [file, item] of observations) {
-			if (item.context !== null && currentFileHash(root, file) === after[file]) {
+			if (!item.cached && item.context !== null && currentFileHash(root, file) === after[file]) {
 				const key = inspectionCacheKey(root, file, setting, after[file]!, item.context);
 				writeInspectionCache(directory, file, key, item.observed);
 			}
@@ -608,6 +648,11 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			hookSpecificOutput: { hookEventName: event, additionalContext: reason },
 		}));
 	} catch (error) {
+		if (mode === "approval") {
+			const message = error instanceof Error ? error.message : String(error);
+			console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: `[boxbox] Approval request refused: ${message}` } }));
+			return 0;
+		}
 		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}${alignmentMessage(aligned)}`;
 		// Explicit modes report infrastructure failures and any alignment completed before the error.
 		const silent = mode !== "session" && setting === "auto" && (workflow === "quiet" || mode === "stop");

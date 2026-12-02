@@ -1,5 +1,5 @@
 import      { ruleData                                                   } from "@/05_rule-data.ts"                  ;
-import      { lifecycleHook, installHooks, runHookWorkflow                                } from "@/common/27_lifecycle-hook.ts"      ;
+import      { activeApprovalSession, lifecycleHook, installHooks, runHookWorkflow                                } from "@/common/27_lifecycle-hook.ts"      ;
 import      { createHash                                                 } from "node:crypto"                        ;
 import      { spawnSync                                                  } from "node:child_process"                 ;
 import      { existsSync, lstatSync, readFileSync, realpathSync          } from "node:fs"                            ;
@@ -19,14 +19,16 @@ import      { runFormatPipeline                                          } from 
 import type { FormatPipelineResult                                       } from "@/common/21_format-pipeline.ts"     ;
 import      { AlignmentSelectionError, prepareAlignmentProposal         } from "@/common/38_selective-align.ts"     ;
 import type { SkippedAlignmentGroup                                      } from "@/common/38_selective-align.ts"     ;
-import      { approvalDelivery, approvalRequest                          } from "@/common/42_approval-handoff.ts"    ;
+import      { approvalDelivery, approvalReply, approvalRequest, consumeApproval, registerApproval                          } from "@/common/42_approval-handoff.ts"    ;
+import type { ApprovalChoice, ApprovalRequest } from "@/common/42_approval-handoff.ts";
+import { runApprovalMcp } from "@/common/43_approval-mcp.ts";
 import      { projectPath, runProjectCommand, selectProjectTargets                    } from "@/common/34_project-commands.ts"    ;
 import type { ProjectExitCode, ProjectPipelineContext                    } from "@/common/34_project-commands.ts"    ;
 import      { buildMonitorReport, writeMonitorReport                     } from "@/common/31_monitor.ts"             ;
 import      { runMode                                                    } from "@/common/35_mode.ts"                ;
 import      { runStatusline                                              } from "@/common/36_statusline.ts"          ;
 import      { runUpdate                                                  } from "@/common/37_update.ts"              ;
-import      { authoringGuide, columnSetGuide, pythonColumnSetGuide       } from "@/common/20_authoring-guide.ts"     ;
+import      { authoringGuide, columnSetGuide, cssColumnSetGuide, pythonColumnSetGuide } from "@/common/20_authoring-guide.ts"     ;
 import      { axisExpectation, baseAxis                                  } from "@/common/05_axis-expectations.ts"   ;
 import      { validateSyntax                                             } from "@/common/11_syntax-validation.ts"   ;
 import type { SyntaxValidation                                           } from "@/common/11_syntax-validation.ts"   ;
@@ -44,13 +46,24 @@ import      { PYTHON_ALIGNER                                             } from 
 import      { PYTHON_AXIS_NOTES                                          } from "@/python/08_kind-vocabulary.ts"     ;
 import      { normalizeAxis                                              } from "@/common/02_signature.ts"           ;
 import      { analyzeStructured                                          } from "@/structured/00_index.ts"           ;
+import      { analyzeCss                                                 } from "@/css/00_index.ts"                  ;
 import      { runTypeScriptAlign                                         } from "@/typescript/12_align.ts"           ;
 import      { withTypeScriptInspection                                   } from "@/typescript/15_load-source-file.ts" ;
 import      { AXIS_NOTES, KIND_AXES                                      } from "@/typescript/13_grid-kinds.ts"      ;
 
 import      { guardedRun, guardStatus                                    } from "@/common/25_guarded-run.ts"         ;
 import      { inspectionRuntimeIdentity                                  } from "@/common/41_inspection-context.ts"  ;
-import      { PipelineError                                               } from "@/common/39_recovery.ts"           ;
+import      {
+              PipelineError                                            ,
+              approvalRecovery                                         ,
+              diagnosticLine                                           ,
+              errorRecovery                                            ,
+              mergeRecovery                                            ,
+              operationRecovery                                        ,
+              renderRecovery                                           ,
+              resultRecovery                                           ,
+              skippedRecovery
+                                                                         } from "@/common/39_recovery.ts"           ;
 import type { RecoveryReport                                              } from "@/common/39_recovery.ts"           ;
 
 export const CLI_VERSION = "0.2.11";
@@ -58,11 +71,11 @@ export const CLI_VERSION = "0.2.11";
 const HELP = `Usage: boxbox <command> [options]
 
 Commands:
-  check   (--file <path> | --directory <path>)... [--source] [--language typescript|python|json|yaml] [--expect-axis <axis>]... [--json]
-  align   --file <path> [--language typescript|python|json|yaml] [--dry-run] [--json]
-  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml] [--dry-run] [--json]
-  guide   --file <path> [--language typescript|python|json|yaml] [--authoring [--brief]] [--json]
-  approval-preview --file <path> --key <exact-rule-key> [--language typescript|python|json|yaml] [--json]
+  check   (--file <path> | --directory <path>)... [--source] [--language typescript|python|json|yaml|css] [--expect-axis <axis>]... [--json]
+  align   --file <path> [--language typescript|python|json|yaml|css] [--dry-run] [--json]
+  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css] [--dry-run] [--json]
+  guide   --file <path> [--language typescript|python|json|yaml|css] [--authoring [--brief]] [--json]
+  approval-preview --file <path> --key <exact-rule-key> [--session <session-key>] [--language typescript|python|json|yaml|css] [--json]
   init    [--json]
   doctor  [--json]
   mode [auto|off|check|align|refactor] [--global] [--json]
@@ -81,7 +94,7 @@ Options:
   --help       Show this help
   --version    Show the development metadata version
 
-align and guide accept exactly one TypeScript, Python, JSON or YAML file. check and format also accept
+align and guide accept exactly one TypeScript, Python, JSON, YAML or CSS file. check and format also accept
 repeated --file selections and bounded --directory traversal. Batch formats are atomic per file, and
 report completed writes when another file fails. format writes only when
 complete human-approval proof passes the fixed-point safety pipeline. An optional configured
@@ -96,23 +109,95 @@ check --expect-axis reports which requested axes the detected groups cover, miss
 monitor always writes one local HTML page inside absolute CLAUDE_PLUGIN_DATA or PLUGIN_DATA, including with --json.
 Write and Refactor are agent skill workflows, not automatic CLI rewrites.`;
 
-async function approvalPreview(args: readonly string[], root: string): Promise<number> {
-	const keyAt = args.indexOf("--key");
-	if (keyAt < 0 || !args[keyAt + 1] || args[keyAt + 1]!.startsWith("--")) throw new CliError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
-	const key      = args[keyAt + 1]!                                                          ;
-	const fileArgs = args.filter((_argument, index) => index !== keyAt && index !== keyAt + 1) ;
-
-	const parsed = parseFileCommand(fileArgs, false, root) ;
-	const config = resolveConfig   (root                 ) ;
+async function alignmentRequest(root: string, parsed: ParsedFileCommand, key: string, includeApproved: boolean) {
+	const config = resolveConfig(root);
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
-
-	const context  = preparedPipelineContext(root, config.fingerprint)                                                                                                                                                        ;
-	const proposal = await prepareAlignmentProposal({ ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true, dryRun: true }, resolve(root, parsed.file), parsed.file.split(sep).join("/"), key) ;
+	const context  = preparedPipelineContext(root, config.fingerprint)                                                  ;
+	const display  = parsed.file.split(sep).join("/")                                                                   ;
+	const options  = { ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true }            ;
+	const proposal = await prepareAlignmentProposal(options, resolve(root, parsed.file), display, key, includeApproved) ;
 	context.provenance?.();
+	const request = approvalRequest({
+		projectRoot         : root                ,
+		projectRelativeFile : display             ,
+		targetSha256        : proposal.sourceHash ,
+		ruleKey             : proposal.key        ,
+		fileScope           : display             ,
+		groups              : proposal.groups     ,
+		examples            : proposal.examples   ,
+	});
 
-	const request  = approvalRequest ({ projectRelativeFile: parsed.file.split(sep).join("/"), targetSha256: proposal.sourceHash, ruleKey: proposal.key, fileScope: parsed.file.split(sep).join("/"), groups: proposal.groups, examples: proposal.examples }) ;
-	const delivery = approvalDelivery(request, { interactiveControls: false, requestAccepted: false, visibleConfirmed: false }                                                                                                                              ) ;
-	emitJson({ schemaVersion: 1, tool: "boxbox", command: "approval-preview", ok: true, delivery, authorization: false, limitation: "Preview only: the CLI cannot observe native live-prompt visibility or accept approval. After a user reply, regenerate from current bytes and require the same digest plus existing human proof before Align." });
+	return { request, proposal, options };
+}
+
+async function nativeApprovalRequest(root: string, file: string, key: string): Promise<ApprovalRequest> {
+	const workspace = realpathSync    (assertRoot(root)             ) ;
+	const scope     = fileProjectScope(workspace, ["--file", file]  ) ;
+	const parsed    = parseFileCommand(scope.args, false, scope.root) ;
+	return (await alignmentRequest(scope.root, parsed, key, true)).request;
+}
+
+interface ApprovalTarget {
+	readonly project     : string ;
+	readonly file        : string ;
+	readonly key         : string ;
+	readonly correlation : string ;
+	readonly digest      : string ;
+}
+
+async function applyHostChoice(workspace: string, target: ApprovalTarget, choice: ApprovalChoice): Promise<string> {
+	if (choice === "keep-preview") return "[boxbox] Kept the preview. No file was written.";
+	if (choice !== "approve") throw new Error("Unknown BoxBox approval choice");
+	const file   = relative        (workspace, resolve(target.project, target.file)) ;
+	const scope  = fileProjectScope(workspace, ["--file", file]                    ) ;
+	const parsed = parseFileCommand(scope.args, false, scope.root                  ) ;
+	if (scope.root !== target.project || parsed.file.split(sep).join("/") !== target.file) throw new Error("Approval project scope changed");
+
+	const { request, proposal, options } = await alignmentRequest(scope.root, parsed, target.key, true);
+	if (request.digest !== target.digest) throw new Error("The approval proposal changed. Request a fresh preview.");
+	const approvalSelection = { key: proposal.key, sourceHash: proposal.sourceHash, candidateHash: proposal.candidateHash };
+	await runFormatPipeline({ ...options, approvalSelection, dryRun: true });
+	const result = await runFormatPipeline({ ...options, approvalSelection, dryRun: false });
+	return JSON.stringify({ command: "approval-align", file: result.file, digest: target.digest, correlation: target.correlation, written: result.written, fixedPoint: result.fixedPoint, appliedGroups: request.groups, skippedGroups: result.skippedGroups });
+}
+
+async function nativeApprovalChoice(root: string, request: ApprovalRequest, choice: ApprovalChoice): Promise<string> {
+	const target = { project: request.projectRoot, file: request.projectRelativeFile, key: request.ruleKey, digest: request.digest, correlation: request.correlation };
+	return applyHostChoice(realpathSync(assertRoot(root)), target, choice);
+}
+
+async function conversationApprovalChoice(project: string, session: string, prompt: string): Promise<string | undefined> {
+	const reply = approvalReply(prompt);
+	if (!reply) return undefined;
+
+	const active  = activeApprovalSession(project, session                                 ) ;
+	const pending = consumeApproval      (active.directory, reply.correlation, reply.digest) ;
+	return applyHostChoice(active.root, pending, reply.choice);
+}
+
+async function approvalPreview(args: readonly string[], root: string): Promise<number> {
+	const options = [...args];
+	const take = (name: string): string | undefined => {
+		const at = options.indexOf(name);
+		if (at < 0) return undefined;
+		const value = options[at + 1];
+		if (!value || value.startsWith("--") || options.lastIndexOf(name) !== at) throw new CliError("APPROVAL_REQUEST_INVALID", `Expected one ${name} value`);
+		options.splice(at, 2);
+		return value;
+	};
+	const key     = take("--key"    ) ;
+	const session = take("--session") ;
+	if (!key) throw new CliError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
+	const active = session ? activeApprovalSession(root, session) : undefined ;
+	const base   = active?.root ?? realpathSync(root)                         ;
+	const at     = options.indexOf("--file")                                  ;
+	if (active && at >= 0 && options[at + 1]) options[at + 1] = relative(base, insideRoot(root, options[at + 1]!));
+	const scope  = fileProjectScope(base, options                ) ;
+	const parsed = parseFileCommand(scope.args, false, scope.root) ;
+	const { request } = await alignmentRequest(scope.root, parsed, key, Boolean(session));
+	if (active) registerApproval(active.directory, request);
+	const delivery = approvalDelivery(request, { interactiveControls: false, requestAccepted: false, visibleConfirmed: false });
+	emitJson({ schemaVersion: 1, tool: "boxbox", command: "approval-preview", ok: true, delivery, authorization: false, pending: Boolean(session), limitation: session ? "Only the corresponding host user response can consume the pending request. Existing rule proof is required." : "Read-only preview. Use an active BoxBox session to request a host decision." });
 	return 0;
 }
 
@@ -150,7 +235,11 @@ function fail(command: string, json: boolean, error: unknown): number {
 	if (json) {
 		const envelope: CliErrorEnvelope = { schemaVersion: 1, tool: "boxbox", command, ok: false, error: { code: known.code, message: known.message, ...(known.skippedGroups ? { skippedGroups: known.skippedGroups } : {}), ...(known.recovery ? { recovery: known.recovery } : {}) } };
 		emitJson(envelope);
-	} else console.error(`boxbox ${command}: ${known.message}`);
+	} else {
+		console.error(`boxbox ${command}: ${known.message}`);
+		const details = known.recovery && renderRecovery(known.recovery);
+		if (details && !known.message.includes(details)) console.error(details);
+	}
 	return 2;
 }
 
@@ -240,6 +329,7 @@ function inferredLanguage(file: string): PublicLanguage | undefined {
 	if (extension === ".py"                          ) return "python";
 	if (extension === ".json"                        ) return "json";
 	if (extension === ".yaml" || extension === ".yml") return "yaml";
+	if (extension === ".css"                         ) return "css";
 	return undefined;
 }
 
@@ -292,6 +382,7 @@ function parseFileCommand(args: readonly string[], allowDryRun: boolean, root: s
 					&& value !== "python"
 					&& value !== "json"
 					&& value !== "yaml"
+					&& value !== "css"
 				)
 					throw new CliError("UNSUPPORTED_LANGUAGE", `unsupported language: ${value}`);
 				language = value;
@@ -459,17 +550,21 @@ export function preparedPipelineContext(root: string, expectedConfigFingerprint?
 }
 
 /** A missing dependency identity disables reuse; approval proof is reread at both hook boundaries. */
-function hookInspectionContext(root: string): string | null {
+function hookInspectionContext(root: string, files: readonly string[]): string | null {
 	const runtime = inspectionRuntimeIdentity();
 	if (runtime === null) return null;
-	return createHash("sha256").update(runtime).update("\0").update(approvalContext(root).fingerprint).digest("hex");
+	const projects = new Set(files.map(file => fileProjectScope(root, ["--file", file]).root)) ;
+	const hash     = createHash("sha256").update(runtime)                                      ;
+	for (const project of [...projects].sort()) hash.update(JSON.stringify([project, approvalContext(project).fingerprint]));
+	return hash.digest("hex");
 }
 
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
 export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number }> {
-	const project = assertRoot      (root                           ) ;
-	const parsed  = parseFileCommand(["--file", file], true, project) ;
-	const config  = resolveConfig   (project                        ) ;
+	const scope   = fileProjectScope(assertRoot(root), ["--file", file]) ;
+	const project = scope.root                                           ;
+	const parsed  = parseFileCommand(scope.args, true, project)          ;
+	const config  = resolveConfig(project)                               ;
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const context = preparedPipelineContext(project, config.fingerprint) ;
 	const target  = insideRoot             (project, parsed.file       ) ;
@@ -490,7 +585,10 @@ export async function alignApprovedHook(root: string, file: string): Promise<{ r
 }
 
 function syntaxRefusal(parsed: ParsedFileCommand, syntax: SyntaxValidation): FileResult {
-	const groups = [{ kind: "syntax", startLine: 1, endLine: 1, rows: 0, axes: [], state: "REFUSE" as const, edits: 0 }];
+	const kind   = syntax.status === "error" ? "syntax-validation-error" : "syntax"                                          ;
+	const reason = syntax.diagnostics.join("; ")                                                                             ;
+	const line   = syntax.status === "invalid" ? diagnosticLine(reason) : 1                                                  ;
+	const groups = [{ kind, reason, startLine: line, endLine: line, rows: 0, axes: [], state: "REFUSE" as const, edits: 0 }] ;
 	return { file: parsed.file, language: parsed.language, mode: "check", summary: { groups: 1, misaligned: 0, edits: 0, refused: 1, suggested: 0 }, groups, parse: { status: "skipped", tool: syntax.tool } };
 }
 
@@ -508,6 +606,7 @@ async function inspectFile(parsed: ParsedFileCommand, root: string, knownSyntax?
 	if (parsed.language === "json" || parsed.language === "yaml") {
 		return analyzeStructured(readFileSync(resolve(root, parsed.file), "utf8"), parsed.language, parsed.file, structuredOptions(root)).result;
 	}
+	if (parsed.language === "css") return analyzeCss(readFileSync(resolve(root, parsed.file), "utf8"), parsed.file).result;
 	let report = "";
 	await runTypeScriptAlign(["--file", parsed.file, "--json"], { root, emit: value => { report = value; } });
 	return (JSON.parse(report) as ResultEnvelope).results[0]!;
@@ -579,7 +678,7 @@ function doctorReport(root: string) {
 	}
 	const limitations = [
 		"format readiness is finally decided per file by exact approval proof",
-		"only one explicit TypeScript, Python, JSON or YAML file is accepted",
+		"only one explicit TypeScript, Python, JSON, YAML or CSS file is accepted",
 		"installation and hook registration do not prove native host event delivery"
 	] ;
 	const pythonRequired   = config.languages?.includes("python") ?? true           ;
@@ -686,6 +785,14 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 		}])).values()];
 		const approvedFixableGroups = groups.filter((group, index) => eligible[index]!.state === "FIXABLE" && group.result.status === "approved" && group.result.writable).length ;
 		const reasons               = [...new Set(groups.flatMap(group => group.result.reasons))]                                                                                 ;
+		const recovery = syntax.status !== "valid" ? operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")) : mergeRecovery([
+			resultRecovery({ ...result, groups: result.groups.filter(group => group.state !== "PASS" && group.state !== "FIXABLE") }),
+			...groups.map((entry, index) => {
+				const group = eligible[index]!;
+				if (entry.result.status !== "approved" || !entry.result.writable) return { issues: [approvalRecovery(parsed.file, group, entry.query.key, entry.result)], omitted: 0 };
+				return resultRecovery({ ...result, groups: [group], unsupported: [] });
+			}),
+		]);
 		if (syntax.status !== "valid") reasons.push(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
 		for (const group of result.groups) if (group.state === "REFUSE") {
 			reasons.push(`L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? "BoxBox safety refusal prevents formatting"}`);
@@ -698,6 +805,7 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 			fixableGroups                           ,
 			approvedFixableGroups                   ,
 			approvalFacts                           ,
+			recovery                                ,
 			reasons                                 ,
 			next             : "align --dry-run verifies horizontal whitespace only; format --dry-run includes the configured formatter. Both verify parser, preservation and fixed point before writing"
 		};
@@ -707,9 +815,10 @@ function formatReadiness(parsed: ParsedFileCommand, root: string, result: FileRe
 			approvalEligible : false     ,
 			verification     : "not-run" ,
 			fixableGroups                ,
-			approvedFixableGroups : 0                  ,
-			approvalFacts         : []                 ,
-			reasons               : [messageOf(error)] ,
+			approvedFixableGroups : 0                                                        ,
+			approvalFacts         : []                                                       ,
+			reasons               : [messageOf(error)]                                       ,
+			recovery              : operationRecovery(parsed.file, "tool", messageOf(error)) ,
 			next                  : "repair approval data before formatting"
 		};
 	}
@@ -747,15 +856,16 @@ interface CanonicalCheck {
 	readonly verification : "passed" | "failed" | "not-run" ;
 	readonly result       : FormatPipelineResult | null     ;
 	readonly error        : string | null                   ;
+	readonly recovery?    : RecoveryReport                  ;
 }
 
 type SourceCheck = Awaited<ReturnType<typeof inspectCheck>>;
 type CheckReport = SourceCheck["report"] & { readonly basis?: "source"; readonly canonical?: CanonicalCheck };
 
-function canonicalReport(source: SourceCheck, result: FormatPipelineResult | null, error: string | null): CheckReport {
+function canonicalReport(source: SourceCheck, result: FormatPipelineResult | null, error: string | null, recovery?: RecoveryReport): CheckReport {
 	return {
 		...source.report, basis: "source",
-		canonical: { basis: "formatter-then-boxbox", verification: result ? "passed" : source.report.syntax.status === "valid" ? "failed" : "not-run", result, error },
+		canonical: { basis: "formatter-then-boxbox", verification: result ? "passed" : source.report.syntax.status === "valid" ? "failed" : "not-run", result, error, ...(recovery ? { recovery } : {}) },
 	};
 }
 
@@ -766,13 +876,13 @@ async function checkReport(parsed: ParsedFileCommand, root: string): Promise<{ r
 	const config    = resolveConfig(root)                          ;
 	const formatter = config.effective.formatters[parsed.language] ;
 	if (!formatter)                              return source;
-	if (source.report.syntax.status !== "valid") return { report: canonicalReport(source, null, `syntax ${source.report.syntax.status}`), exitCode: 2 };
+	if (source.report.syntax.status !== "valid") return { report: canonicalReport(source, null, `syntax ${source.report.syntax.status}`, source.report.formatReadiness.recovery), exitCode: 2 };
 	try {
 		const context = preparedPipelineContext(root, config.fingerprint)                                                                    ;
 		const result  = await runFormatPipeline({ ...context, root, file: parsed.file, language: parsed.language, formatter, dryRun: true }) ;
 		return { report: canonicalReport(source, result, null), exitCode: result.canonicalChanged ? 1 : 0 };
 	} catch (error) {
-		return { report: canonicalReport(source, null, messageOf(error)), exitCode: 2 };
+		return { report: canonicalReport(source, null, messageOf(error), errorRecovery(parsed.file, error)), exitCode: 2 };
 	}
 }
 
@@ -796,6 +906,7 @@ function printCheck(report: CheckReport): void {
 	console.log(`check file=${result.file} status=${outcome} coverage=${report.coverage} approval=${approval} groups=${result.summary.groups} misaligned=${result.summary.misaligned} refused=${result.summary.refused} suggested=${result.summary.suggested} unsupported=${result.unsupported?.length ?? 0}`);
 	for (const unsupported of result.unsupported ?? []) console.log(`unsupported line=${unsupported.line}: ${unsupported.reason}`);
 	for (const group of result.groups) if (group.semanticKind) console.log(`group ${group.semanticKind} kind=${group.kind} lines=${group.startLine}-${group.endLine} rows=${group.rows} state=${group.state}`);
+	for (const group of result.groups) if (group.separators?.length) console.log(`group ${group.kind} separators=${group.separators.map(separator => `L${separator.line}:C${separator.column}`).join(",")}`);
 	for (const group of result.groups) if (group.state === "SUGGEST" && group.reason) console.log(`suggest ${group.kind} line=${group.startLine} rows=${group.rows}: ${group.reason}`);
 	console.log(`syntax status=${syntax.status} tool=${syntax.tool} diagnostics=${syntax.diagnostics.length}`);
 	for (const diagnostic of syntax.diagnostics) console.log(`syntax: ${diagnostic}`);
@@ -810,6 +921,8 @@ function printCheck(report: CheckReport): void {
 		for (const reason of fact.reasons) explained.add(reason);
 	}
 	for (const reason of readiness.reasons) if (!explained.has(reason)) console.log(`format: ${reason}`);
+	const recovery = renderRecovery(readiness.recovery);
+	if (recovery) console.log(recovery);
 	console.log(readiness.next);
 	if (expectation) {
 		console.log(`expect-axis requested=${expectation.requested.join(",")} covered=${expectation.covered.map(entry => `${entry.axis}x${entry.groups}`).join(",")} missing=${expectation.missing.join(",")} unknown=${expectation.unknown.join(",")}`);
@@ -847,13 +960,13 @@ async function projectCommand(files: readonly ParsedFileCommand[], command: "che
 				sources.set(target.file, source);
 				syntax = source.report.syntax;
 			} else syntax = await validateSyntax({ root, file: parsed.file, language: parsed.language });
-			if (syntax.status !== "valid") throw new Error(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
+			if (syntax.status !== "valid") throw new PipelineError(`syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`, operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 			return context;
 		},
 	});
 	const results = computed.results.map(entry => {
 		const source = sources.get(entry.file);
-		return source ? { ...entry, result: canonicalReport(source, entry.result as FormatPipelineResult | null, entry.error) } : entry;
+		return source ? { ...entry, result: canonicalReport(source, entry.result as FormatPipelineResult | null, entry.error, entry.recovery) } : entry;
 	});
 	const warnings = command === "format" ? detectFormatters(root).filter(formatter => files.some(file => formatterAffects(formatter, file.language) && !formatterConfigured(formatter, config.effective.formatters[file.language]))).map(formatterWarning) : [] ;
 	const output   = { schemaVersion: 1, tool: "boxbox", ok: computed.exitCode === 0, dryRun: command === "check" || files[0]!.dryRun, ...computed, results, warnings }                                                                                          ;
@@ -903,6 +1016,7 @@ async function guide(parsed: ParsedFileCommand, root: string): Promise<number> {
 		const approvedKeys = advice.rules.map(rule => rule.key);
 		const sets = parsed.language === "typescript" ? columnSetGuide(KIND_AXES, AXIS_NOTES, approvedKeys)
 			: parsed.language === "python" ? pythonColumnSetGuide(approvedKeys)
+			: parsed.language === "css" ? cssColumnSetGuide(approvedKeys)
 			: { columnSets: [], axisNotes: {} };
 		const output = {
 			schemaVersion: 1, tool: "boxbox", command: "guide", basis: "authoring", ok: advice.rules.length > 0,
@@ -968,7 +1082,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 	if (context.registry.conventions.length === 0) throw new CliError(errorCode, `${command} refused: approval registry is empty`);
 	if (!alignmentOnly && formatter) {
 		const syntax = await validateSyntax({ root, file: parsed.file, language: parsed.language });
-		if (syntax.status !== "valid") throw new CliError(errorCode, `format refused: syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`);
+		if (syntax.status !== "valid") throw new CliError(errorCode, `format refused: syntax ${syntax.status}: ${syntax.diagnostics.join("; ")}`, undefined, operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 	}
 	const warnings = detectFormatters(root).filter(detected => formatterAffects(detected, parsed.language) && !formatterConfigured(detected, formatter)).map(formatterWarning);
 	try {
@@ -985,6 +1099,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 		});
 		const output = { schemaVersion: 1, tool: "boxbox", command, ok: true, dryRun: parsed.dryRun, formatEligible: true, ...result, warnings,
 			...(alignmentOnly ? { mode: "align", horizontalWhitespaceOnly: true } : {}),
+			...(result.skippedGroups?.length ? { recovery: skippedRecovery(parsed.file, result.skippedGroups) } : {}),
 		};
 		if (parsed.json) emitJson(output);
 		else {
@@ -993,6 +1108,7 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 				const groups   = result.skippedGroups                                                                                                ;
 				const examples = groups.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`) ;
 				console.log(`skipped ${groups.length} group(s). ${examples.join("; ")}`);
+				if (output.recovery) console.log(renderRecovery(output.recovery));
 			}
 			for (const edit of result.alignmentEdits ?? []) console.log(`line ${edit.line}\n- ${edit.before}\n+ ${edit.after}`);
 			for (const warning of warnings) console.log(`warning: ${warning}`);
@@ -1000,7 +1116,9 @@ async function format(parsed: ParsedFileCommand, root: string, alignmentOnly = f
 		return 0;
 	} catch (error) {
 		const skippedGroups = error instanceof AlignmentSelectionError ? error.skippedGroups : undefined;
-		throw new CliError(errorCode, `${command} refused: ${messageOf(error)}`, skippedGroups, error instanceof PipelineError ? error.recovery : undefined);
+		const recovery = skippedGroups ? skippedRecovery(parsed.file, skippedGroups)
+			: errorRecovery(parsed.file, error);
+		throw new CliError(errorCode, `${command} refused: ${messageOf(error)}`, skippedGroups, recovery);
 	}
 }
 
@@ -1034,6 +1152,10 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			if (!resolveConfig(project).effective.languages.includes(parsed.language)) throw new Error("LANGUAGE_DISABLED");
 			return inspectFile(parsed, project);
 		}, CLI_VERSION);
+		if (command === "approval-mcp") {
+			assertSimpleFlags(tail, []);
+			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice);
+		}
 		if (command === "hook"  ) return await lifecycleHook(tail, async (project, file) => {
 			const scope  = fileProjectScope(project, ["--file", file])                                              ;
 			const parsed = parseFileCommand(scope.args, false, scope.root)                                          ;
@@ -1044,9 +1166,10 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			const original = parseFileCommand(["--file", file], false, project).file;
 			return { result: { ...result, file: result.file === parsed.file ? original : original.split(sep).join("/") }, syntax };
 		}, {
-			version           : CLI_VERSION           ,
-			align             : alignApprovedHook     ,
-			inspectionContext : hookInspectionContext ,
+			approvalReply     : conversationApprovalChoice ,
+			version           : CLI_VERSION                ,
+			align             : alignApprovedHook          ,
+			inspectionContext : hookInspectionContext      ,
 		});
 		if (command === "hooks" && tail[0] === "workflow") return runHookWorkflow(tail.slice(1), assertRoot(root));
 		if (command === "hooks"                          ) return installHooks(tail);
@@ -1088,8 +1211,8 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			assertSimpleFlags(tail, ["--json"]);
 			return doctor(project, json);
 		}
+		if (command === "approval-preview") return await approvalPreview(tail, assertRoot(root));
 		const { root: project, args: options } = fileProjectScope(assertRoot(root), tail);
-		if (command === "approval-preview") return await approvalPreview(options, project);
 		if (command === "check" || command === "format") {
 			const parsed = parseProjectCommand(options, command, project);
 			if (parsed.batch) return await projectCommand(parsed.files, command, project);

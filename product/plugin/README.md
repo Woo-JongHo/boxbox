@@ -1,11 +1,13 @@
 # BoxBox
 
 An agent plugin for writing and refactoring TypeScript/Python code, and for aligning and checking TypeScript, Python,
-strict JSON and YAML 1.2 against a "spreadsheet-style" readability contract. Same-role rows share a comparison purpose
+strict JSON, YAML 1.2 and CSS against a "spreadsheet-style" readability contract. Same-role rows share a comparison purpose
 and their syntax boundaries form
 minimum-width columns. The agent owns new code and structural changes; the engine applies only human-approved alignment
 rules. JSON/YAML Check and alignment-engine support is limited to runs of at least three adjacent, same-level,
-single-line scalar mapping entries. The default preset still authorizes writes only for its TypeScript and Python rules.
+single-line scalar mapping entries. CSS Check handles adjacent single-line declaration runs and CSS Align changes only
+whitespace before declaration colons. The default preset still authorizes writes only for its TypeScript and Python
+rules; CSS writes require complete applicable project approval proof.
 
 ## Choose the change scope
 

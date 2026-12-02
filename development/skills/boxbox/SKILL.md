@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, JSON, and YAML files one at a time against tabular readability rules.
+description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, JSON, YAML, and CSS files one at a time against tabular readability rules.
 ---
 
 # BoxBox Code Readability
@@ -95,14 +95,13 @@ Decide in this order:
 3. Show the user the actual code and measured columns, then wait for feedback.
 4. While waiting, one next candidate file may be investigated read-only by the `readability-inspector` subagent.
 
-For a fixable exact key without an applicable approval, identify a file-scoped request by a digest over the
-project-relative file, exact key, scope, affected groups, fixed before/after and preservation examples. Ask with the
-host's visible question tool using `Approve` and `Keep preview`. Tool acceptance is not visible delivery unless the host
-provides an official observable confirmation; otherwise present the same digest and choices in the conversation and
-disclose that native live-card delivery could not be confirmed. Bind the response to both the proposal digest and the
-one-time correlation ID from the active prompt, and discard that ID after one choice. Only an explicit matching user response may
-continue to proof validation and the existing Align dry-run/apply pipeline. Missing, rejected, stale, replayed and
-mismatched responses fail closed. Never create approval responses programmatically.
+Use the installed `request_alignment_approval` tool for an interactive file-scoped proposal. Give the user
+the source-bound examples and the choice between Approve and Keep preview. If native delivery is unavailable,
+present the two exact reply lines in the conversation. The BoxBox UserPromptSubmit hook consumes the matching
+user reply once in its originating session. Use `approval-preview --session <session-key>` with the target file
+and key to open a conversation request without MCP. A plain preview never opens a request. Keep existing rule
+proof, scoped preview, parser, preservation, fixed-point and write checks. Never create or submit a reply on
+behalf of the user.
 5. Modify the next file only after the current file's rules are accepted. Never author two product files at the same time.
 6. Revert rejected experiments immediately and record them in the contract's discarded rules.
 
@@ -218,6 +217,28 @@ node <SKILL>/engine/typescript/06_inspect-hover.mjs \
 ```
 
 `06_inspect-hover.mjs` finds the actual declaration from the TypeScript LSP document symbols, then requests a hover. It can check JSDoc on properties such as `resumeThreadId`, not just types. When two or more declarations share a name, an ambiguous request fails, so select by source order as in `resumeThreadId#1`. Without JSDoc the check fails even when a function signature was shown.
+
+## Check native CSS declarations
+
+Use the public CLI for `.css` files. PostCSS parsing in `engine/css/00_index.ts` detects the `css-declaration`
+shape with one `colon` axis. A candidate needs at least three adjacent, single-line declarations in one block at the
+same indentation; ordinary properties and descriptors such as `@font-face` entries are eligible. Blank lines,
+comments, mixed indentation, multiline declarations and nested nodes split groups. Custom properties remain unchanged
+and are reported as unsupported. CSS-in-JS and preprocessor files are outside `.css` discovery; parser errors are
+syntax failures, not unsupported declaration rows.
+
+```bash
+boxbox check --source --file <target.css> --json
+boxbox guide --file <target.css> --json
+boxbox align --file <target.css> --dry-run --json
+boxbox align --file <target.css> --json
+```
+
+Check is read-only. Align changes only horizontal whitespace before each declaration colon, preserving value bytes,
+spacing after the colon, comments, order, indentation and line endings. Engine support does not authorize a write:
+CSS Align requires a complete applicable project approval proof. After an authorized write, reparse, confirm that the
+diff contains only the permitted whitespace, run Align again for zero edits and run the project's production CSS build
+when available.
 
 ## Done criteria
 

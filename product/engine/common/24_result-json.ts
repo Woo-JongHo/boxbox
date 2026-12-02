@@ -14,9 +14,11 @@ export interface ResultGroup {
 	readonly rows      : number ;
 	/** Exact 1-based row lines for noncontiguous tables; absent means the inclusive start/end span. */
 	readonly rowLines? : readonly number[] ;
-	readonly axes      : readonly string[] ;
-	readonly state     : GroupState        ;
-	readonly edits     : number            ;
+	/** Original 1-based declaration lines and separator columns when provided by the adapter. */
+	readonly separators? : readonly { readonly line: number; readonly column: number }[] ;
+	readonly axes        : readonly string[]                                             ;
+	readonly state       : GroupState                                                    ;
+	readonly edits       : number                                                        ;
 	/** The immediate container of the table (TypeScript: the AST container kind); omitted where unknowable. */
 	readonly context?  : string            ;
 	/** Descriptive family only; never used in a lookup or approval key. */

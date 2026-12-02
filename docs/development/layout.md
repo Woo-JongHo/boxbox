@@ -78,8 +78,9 @@ or research data. Development source execution still requires Bun. Public instal
 
 Engine folders stay flat. Every engine file, including shared, CLI, structured and helper files, has a unique contiguous numeric ID within its folder followed by a descriptive name (for example, `typescript/07_align-tables.ts` and `common/06_table-engine.ts`). IDs follow file order for navigation; they do not define workflow steps, execution order or dependencies. New files take the next ID in their folder. Imports still use the engine-root `@/` alias.
 
-Engine TypeScript modules use `@/` for imports within `product/engine/`. The one static module exception is
-`typescript/14_layout-policy.ts` loading `../../rules/base/typescript-layout.json`, which is owned by `product/rules/`.
+Engine TypeScript modules use `@/` for imports within `product/engine/`. Two static imports load data owned by
+`product/rules/base/`: `typescript/14_layout-policy.ts` reads `typescript-layout.json`, and
+`common/20_authoring-guide.ts` reads `css-layout.json`.
 The runtime `new URL(..., import.meta.url)` paths in `02_hook.ts`, `01_report.ts` and `05_rule-data.ts` also remain relative
 because they locate files rather than importing engine modules. The layout checker enforces this boundary.
 

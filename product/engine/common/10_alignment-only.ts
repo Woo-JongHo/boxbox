@@ -1,15 +1,17 @@
 import      { preservesTokens     } from "@/typescript/16_token-preservation.ts" ;
 import      { PYTHON_SYNTAX       } from "@/python/03_profile.ts"                ;
+import      { PipelineSafetyError } from "@/common/39_recovery.ts"               ;
 import      { changedLines        } from "@/common/09_preservation.ts"           ;
 import type { PublicLanguage      } from "@/common/15_project-config.ts"         ;
 import      { preservesStructured } from "@/structured/00_index.ts"              ;
+import      { preservesCss        } from "@/css/00_index.ts"                     ;
 import type { SourceFile          } from "typescript/unstable/ast"                ;
 
 /** Align changes only spaces and tabs between existing tokens, never the file's physical layout. */
 export function assertAlignmentOnly(before: Buffer, after: Buffer, language: PublicLanguage, parsed?: SourceFile): void {
-	const original  = before.toString("utf8")                                                                                                       ;
-	const candidate = after.toString("utf8")                                                                                                        ;
-	const refuse    = (): never => { throw new Error("alignment-only refusal: candidate changes more than horizontal whitespace between tokens"); } ;
+	const original  = before.toString("utf8")                                                                                                                     ;
+	const candidate = after.toString("utf8")                                                                                                                      ;
+	const refuse    = (): never => { throw new PipelineSafetyError("alignment-only refusal: candidate changes more than horizontal whitespace between tokens"); } ;
 
 	// Decoding invalid UTF-8 must not hide a byte change behind replacement characters.
 	if (!Buffer.from(original).equals(before) || !Buffer.from(candidate).equals(after)) refuse();
@@ -34,6 +36,7 @@ export function assertAlignmentOnly(before: Buffer, after: Buffer, language: Pub
 		python     : () => changedLines(original, candidate, PYTHON_SYNTAX).length === 0 ,
 		json       : () => preservesStructured(original, candidate, "json")              ,
 		yaml       : () => preservesStructured(original, candidate, "yaml")              ,
+		css        : () => preservesCss(original, candidate)                             ,
 	}[language];
 	const preserved = preservedBy();
 

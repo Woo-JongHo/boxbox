@@ -180,6 +180,8 @@ describe("check report — alarms", () => {
 
 		expect(python.alarms.find(alarm => alarm.id === "A5")?.detail).toBe("DEFINE|CHANGE");
 		expect(ids(alien)).toContain("A8");
+		const css = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3, kind: "css-declaration", axes: ["colon"] })], "not-run", "css"), text: "" });
+		expect(ids(css)).not.toContain("A8");
 	});
 
 	test("A7: when alignment spaces far exceed the content", () => {
@@ -288,6 +290,54 @@ describe("check report — output", () => {
 		expect(run.status                          ).toBe     (0   ) ;
 		expect(report.ok                           ).toBe     (true) ;
 		expect(report.alarms.map(alarm => alarm.id)).toContain("A5") ;
+	});
+
+	test("CLI: CSS reports declaration groups without dispatching to a TypeScript or Python script", () => {
+		const root = mkdtempSync(join(tmpdir(), "boxbox-report-css-"));
+		try {
+			const file = join(root, "sample.css");
+			writeFileSync(file, ".card {\n  display: grid;\n  gap: 1rem;\n  padding: 2rem;\n}\n");
+			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", file, "--json"], { cwd: ROOT, encoding: "utf8" }) ;
+			const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>                                                                            ;
+
+			expect(run.status           ).toBe(0    ) ;
+			expect(report.language      ).toBe("css") ;
+			expect(report.states.FIXABLE).toBe(1    ) ;
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("CLI: the legacy CSS report refuses writes and preserves valid unapproved bytes", () => {
+		const root = mkdtempSync(join(tmpdir(), "boxbox-report-css-write-"));
+		try {
+			const file   = join       (root, "sample.css"                                              ) ;
+			const before = Buffer.from(".card {\n  display: grid;\n  gap: 1rem;\n  padding: 2rem;\n}\n") ;
+			writeFileSync(file, before);
+			const run = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", file, "--write", "--json"], { cwd: ROOT, encoding: "utf8" });
+
+			expect(run.status                     ).not.toBe     (0                               ) ;
+			expect(run.stderr                     )    .toContain("CSS report writes are disabled") ;
+			expect(Buffer.from(readFileSync(file)))    .toEqual  (before                          ) ;
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+
+	test("CLI: CSS check rejects invalid UTF-8 and preserves the corrupt bytes", () => {
+		const root = mkdtempSync(join(tmpdir(), "boxbox-report-css-utf8-"));
+		try {
+			const file   = join       (root, "sample.css"                  ) ;
+			const before = Buffer.from([0x2e, 0x61, 0x7b, 0xff, 0x7d, 0x0a]) ;
+			writeFileSync(file, before);
+			const run = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", file, "--json"], { cwd: ROOT, encoding: "utf8" });
+
+			expect(run.status                     ).not.toBe     (0                              ) ;
+			expect(run.stderr                     )    .toContain("CSS source is not valid UTF-8") ;
+			expect(Buffer.from(readFileSync(file)))    .toEqual  (before                         ) ;
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
 	});
 });
 

@@ -2,7 +2,7 @@ import      { afterEach, describe, expect, test  } from "bun:test"              
 import      { mkdtempSync, rmSync, writeFileSync } from "node:fs"                          ;
 import      { tmpdir                             } from "node:os"                          ;
 import      { join, resolve                      } from "node:path"                        ;
-import      { columnSetGuide                     } from "@/common/20_authoring-guide.ts"   ;
+import      { columnSetGuide, cssColumnSetGuide  } from "@/common/20_authoring-guide.ts"   ;
 import      { axisExpectation, baseAxis          } from "@/common/05_axis-expectations.ts" ;
 import      { AXIS_NOTES, KIND_AXES              } from "@/typescript/13_grid-kinds.ts"    ;
 
@@ -85,6 +85,15 @@ describe("columnSetGuide", () => {
 
 	test("with no approved key nothing is approved", () => {
 		expect(columnSetGuide(KIND_AXES, AXIS_NOTES, []).columnSets.some(set => set.approved)).toBe(false);
+	});
+
+	test("CSS exposes the declaration colon and preserves exact rule and descriptor approval contexts", () => {
+		const result = cssColumnSetGuide([]);
+		expect(result.columnSets).toEqual([{ kind: "css-declaration", columns: ["colon"], approved: false, approvedKeys: [] }]);
+		expect(result.axisNotes).toHaveProperty("colon");
+		const descriptor = "v1|css|atrule|css-declaration|colon" ;
+		const unrelated  = "v1|css|atrule|css-declaration|value" ;
+		expect(cssColumnSetGuide([descriptor, unrelated]).columnSets[0]?.approvedKeys).toEqual([descriptor]);
 	});
 });
 

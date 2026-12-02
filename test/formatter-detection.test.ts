@@ -105,6 +105,13 @@ describe("detectFormatters", () => {
 		expect(performance.now() - from    ).toBeLessThan(1000) ;
 	});
 
+	test("leading empty CRLF lines preserve a following hook and its indentation", () => {
+		const config = hook   ("      - id: ruff-format\n"                                                             ) ;
+		const root   = project({ ".pre-commit-config.yaml": "\r\n".repeat(70_000) + config[".pre-commit-config.yaml"] }) ;
+
+		expect(detectFormatters(root)).toEqual([{ name: "ruff format", evidence: ".pre-commit-config.yaml", certainty: "runs" }]);
+	});
+
 	test("the possible wording does not claim that ruff format runs", () => {
 		const possible = formatterWarning({ name: "ruff format", evidence: "pyproject.toml", certainty: "possible"}) ;
 		const runs     = formatterWarning({ name: "ruff format", evidence: "pyproject.toml", certainty: "runs"    }) ;

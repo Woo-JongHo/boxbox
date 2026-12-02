@@ -1,11 +1,14 @@
 {
-	"description": "boxbox: inspects TypeScript, Python, JSON, and YAML session changes after matched file-edit and shell tools. Automatic sessions check changes without blocking. Explicit align mode may apply approved alignment after tools. Stop never writes. Receipts stay in host plugin data; mode and update-cache state use user configuration. SessionStart may check GitHub tags once per day; BOXBOX_UPDATE_CHECK=0 disables that probe.",
+	"description": "boxbox: inspects TypeScript, Python, JSON, YAML, and CSS session changes after matched file-edit and shell tools. Automatic sessions check changes without blocking. Explicit align mode may apply approved alignment after tools. Stop never writes. Receipts stay in host plugin data; mode and update-cache state use user configuration. SessionStart may check GitHub tags once per day; BOXBOX_UPDATE_CHECK=0 disables that probe.",
 	"hooks": {
 		"SessionStart": [
 			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook session", "timeout": 120 } ] }
 		],
 		"PostToolUse": [
 			{ "matcher": "^(Write|Edit|MultiEdit|apply_patch|Bash)$", "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook post", "timeout": 120 } ] }
+		],
+		"UserPromptSubmit": [
+			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook approval", "timeout": 120 } ] }
 		],
 		"Stop": [
 			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook stop", "timeout": 120 } ] }

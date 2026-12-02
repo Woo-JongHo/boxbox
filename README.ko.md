@@ -85,13 +85,18 @@ Check는 작업 사본에서 포매터 다음 BoxBox를 실행한 최종 바이�
 검사를 끄려면 `boxbox mode off`를 사용합니다. 명시적 `boxbox mode align`은 편집 후 정렬을 허용합니다.
 [작업 모드 선택과 검증의 한계](docs/user/modes.md)를 참고하세요.
 
-CLI는 이제 TypeScript, Python, 엄격한 JSON, YAML 1.2를 검사하며 구문 상태를 valid, invalid, parser error로
+0.2.11 출시 후보의 CLI는 TypeScript, Python, 엄격한 JSON, YAML 1.2, CSS를 검사하며 구문 상태를 valid, invalid, parser error로
 보고합니다. JSON/YAML 정렬 범위는 같은 단계에서
 서로 인접한 단일 행 스칼라 매핑 항목 3개 이상으로 제한됩니다. 지원하지 않는 행은 별도로 보고하고 그대로
 둡니다. YAML 블록 스칼라, 앵커, 별칭, 태그, 복합 키, flow collection, sequence, directive, document marker는
 이 정렬 범위에 포함되지 않습니다. 구조화 문서용 Align 엔진 경로는 구현됐지만, 권장 프리셋의 쓰기 승인은
 아래 TypeScript와 Python 규칙뿐입니다. JSON/YAML 쓰기에는 완전한 로컬 승인 증거나 향후 프리셋 승인이
 별도로 필요합니다.
+
+0.2.11 후보의 CSS Check는 같은 블록과 들여쓰기에서 서로 인접한 단일 행 선언 3개 이상을 탐지합니다.
+주석, 빈 줄, 혼합 들여쓰기, 여러 줄 선언과 중첩 노드는 후보 그룹을 나눕니다. 사용자 정의 속성은 보고하고
+변경하지 않습니다. CSS-in-JS와 전처리기 파일은 `.css` 탐지 범위 밖입니다.
+CSS Align은 선언 콜론 앞의 공백만 바꾸며 완전한 프로젝트 승인 증거가 있어야 합니다. 기본 CSS 쓰기 승인은 없습니다.
 
 ## 플러그인 설치
 
@@ -215,14 +220,15 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 | 구분 | 지원 범위 |
 | --- | --- |
-| 구현된 공개 CLI Check/Align 엔진 | TypeScript, Python, 엄격한 JSON, YAML 1.2 (`.yaml`/`.yml`) |
+| 구현된 체크아웃 CLI Check/Align 엔진 | TypeScript, Python, 엄격한 JSON, YAML 1.2 (`.yaml`/`.yml`), CSS (`.css`, 0.2.11 후보) |
 | 기본 프리셋 쓰기 승인 | TypeScript 선언 형태 4개와 Python 단순 대입, 다섯 규칙만 승인 |
-| 개발용 정렬 엔진 | 위와 같은 4개 언어(그 밖의 라인 엔진 언어는 2026-10-22에 제거) |
+| 개발용 정렬 엔진 | 위와 같은 5개 언어(그 밖의 라인 엔진 언어는 2026-10-22에 제거) |
 | TypeScript 탐지 | TypeScript 7 AST 도구와 표 종류 레지스트리 |
 | JSON/YAML 탐지 | 같은 단계에서 인접한 단일 행 스칼라 매핑 항목 3개 이상 |
 | Python 탐지 | 문서별 CPython AST·토큰 분석을 공통 줄 엔진과 제한된 행 프로필에 전달 |
+| CSS 탐지 | PostCSS 8.5.34, `colon` 축을 가진 인접 단일 행 선언 3개 이상 |
 
-지원하는 4개 언어의 배포 지원 수준이 모두 같지는 않습니다. 기본 프리셋의 쓰기 승인은 TypeScript와 Python에만 있습니다. 쓰기 검증에는 해당 언어의 파서 도구가 필요합니다. 언어별 한계는 [구현 현황](docs/development/implementation.md)을 참고하세요.
+0.2.11 후보는 언어 5개를 지원합니다. 위 표는 0.2.8의 지원 언어 4개와 당시 측정한 패키지 크기를 기록합니다. 기본 프리셋의 쓰기 승인은 TypeScript와 Python에만 있습니다. JSON/YAML과 CSS 쓰기에는 완전한 해당 승인 증거가 필요합니다. 쓰기 검증에는 해당 언어의 파서 도구가 필요합니다. 언어별 한계는 [구현 현황](docs/development/implementation.md)을 참고하세요.
 
 ## 프로젝트 설정과 규칙
 

@@ -10,12 +10,14 @@ documentation when preparing a GitHub release.
 ### Added
 
 - Engine packages record the build commit and a SHA-256 fingerprint of the CLI. The installer verifies the installed CLI against its host payload before registration. See [#73](https://github.com/Woo-JongHo/boxbox/pull/73).
-- `approval-preview` shows the file, source digest, rule, line ranges and verified examples for a proposed alignment. The preview is read-only. Align still requires matching human approval. See [#76](https://github.com/Woo-JongHo/boxbox/pull/76).
+- Check identifies three or more adjacent single-line CSS declarations at the same indentation in one block. With complete project approval, Align adjusts only whitespace before the declaration colon. Custom properties, CSS-in-JS and preprocessor files stay outside this alignment. See [#89](https://github.com/Woo-JongHo/boxbox/pull/89).
+- The installed plugin can ask for a one-time alignment decision in a native form or in the conversation. The request identifies the file, rule and source digest. Applying it requires matching human rule proof, unchanged source and a successful Align preview. See [#76](https://github.com/Woo-JongHo/boxbox/pull/76) and [#90](https://github.com/Woo-JongHo/boxbox/pull/90).
+- TypeScript Check suggests a separate row for each outer alternative of a long inline `if` guard. The suggestion preserves the source. See [#86](https://github.com/Woo-JongHo/boxbox/pull/86).
 
 ### Changed
 
 - TypeScript checks reuse parsing and approval evidence within one inspection. Align rechecks source bytes and approval evidence before writing. See [#74](https://github.com/Woo-JongHo/boxbox/pull/74).
-- PostToolUse can reuse a previous inspection when the source, tools, configuration and approval context still match. Stop inspects the current source again. Recovery findings include the location and next action when available. See [#75](https://github.com/Woo-JongHo/boxbox/pull/75).
+- PostToolUse can reuse a previous inspection when the source, tools, configuration and approval context still match. Stop inspects the current source again. Check and Format report the source location and next action for recoverable failures, including preservation refusals. See [#75](https://github.com/Woo-JongHo/boxbox/pull/75) and [#88](https://github.com/Woo-JongHo/boxbox/pull/88).
 
 ### Fixed
 

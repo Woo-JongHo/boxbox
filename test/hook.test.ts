@@ -15,9 +15,10 @@ describe("hook — target decision", () => {
 	test("is a target only when a write tool writes a first-scope language file", () => {
 		const target = (tool_name: string, file_path: string) => hookTarget({ tool_name, tool_input: { file_path } })?.language;
 
-		expect(target("Write"    , "/p/a.ts" )).toBe("typescript") ;
-		expect(target("Edit"     , "/p/a.py" )).toBe("python"    ) ;
-		expect(target("MultiEdit", "/p/a.mts")).toBe("typescript") ;
+		expect(target("Write"    , "/p/a.ts" )).toBe("typescript" ) ;
+		expect(target("Edit"     , "/p/a.py" )).toBe("python"     ) ;
+		expect(target("MultiEdit", "/p/a.mts")).toBe("typescript" ) ;
+		expect(target("Write"    , "/p/a.css")).toBe("css"        ) ;
 		expect(target("Read"     , "/p/a.ts"        )).toBeUndefined()    ;
 		expect(target("Write"    , "/p/a.d.ts"      )).toBeUndefined()    ;
 		expect(target("Write"    , "/p/.boxbox/cache/a.ts")).toBeUndefined() ;
