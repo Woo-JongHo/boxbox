@@ -15,6 +15,7 @@ public documentation lifecycle and evidence-retention policy; [repository layout
 | What does the product do, and where should a change go? | [Architecture](architecture.md) |
 | How do I install the plugin? | [Installer README](../../product/installer/README.md) |
 | How do Write, Refactor, Align and Check differ? | [Workflow contract](../user/modes.md) |
+| How does the checker choose rows, columns and findings? | [Checker principles](../../product/rules/references/charter.md#checker-principles) |
 | What happens when a file is inspected or formatted? | [Inspection process](inspection-process.md) |
 | How are diverse patterns, exceptions and rule authority managed? | [Pattern management](pattern-management.md) |
 | What is stored, who can approve it, and would SQLite help? | [Storage and validation](storage.md) |

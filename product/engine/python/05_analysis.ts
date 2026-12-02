@@ -20,6 +20,13 @@ export interface PythonRow {
 	readonly end       : number       ;
 	/** Validated source intervals for bounded AST/token-backed statement profiles. */
 	readonly slots?: readonly { readonly axis: string; readonly start: number; readonly end: number }[];
+	/** AST-confirmed bounded mixed plain/annotated initialization envelope. */
+	readonly initialization?: {
+		readonly style  : "plain" | "annotated"                            ;
+		readonly target : { readonly start: number; readonly end: number } ;
+		readonly equal  : { readonly start: number; readonly end: number } ;
+		readonly value  : { readonly start: number; readonly end: number } ;
+	};
 }
 /** Original-source UTF-16 token interval. */
 export interface PythonToken {
@@ -146,8 +153,10 @@ export function analyzePython(source: string, timeoutMs = 60_000): PythonAnalysi
 		    || !range(r[3], r[4], source.length)
 		) fail();
 		if (r[3] < offsets[r[0]]! || r[4] > offsets[r[0]]! + lines[r[0]]!.replace(/\r$/u, "").length) fail();
-		const special = r[2] === "import-from" || r[2] === "return-guard";
-		if (r.length === 6 && !special || special && r.length !== 6) fail();
+		const special        = r[2] === "import-from" || r[2] === "return-guard"                                             ;
+		const initialization = r[2] === "statement" && r.length === 6 && Array.isArray(r[5]) && r[5][0] === "initialization" ;
+		const expectedLength = special || initialization ? 6 : 5                                                             ;
+		if (r.length !== expectedLength) fail();
 		let slots: { axis: string; start: number; end: number }[] | undefined;
 		if (special && r[5] !== null) {
 			const axes = r[2] === "import-from" ? ["from", "module", "import", "names"] : ["if", "condition", "colon", "return", "value"];
@@ -171,6 +180,29 @@ export function analyzePython(source: string, timeoutMs = 60_000): PythonAnalysi
 			});
 			if (previous !== r[4]) fail();
 		}
+		let initializationData: PythonRow["initialization"];
+		if (initialization) {
+			const data = r[5];
+			if (
+			        data.length                    !== 8
+			    || !["plain", "annotated"].includes(data[1])
+			    || !range(data[2], data[3], source.length)
+			    || !range(data[4], data[5], source.length)
+			    || !range(data[6], data[7], source.length)
+			    ||  data[2]                        !== r[3]
+			    ||  data[3] > data[4]
+			    ||  source.slice(data[4], data[5]) !== "="
+			    || !/^[ \t]*$/u.test(source.slice(data[3], data[4]))
+			    || !/^[ \t]*$/u.test(source.slice(data[5], data[6]))
+			    ||  data[7]                        !== r[4]
+			) fail();
+			initializationData = {
+				style  : data[1]                          ,
+				target : { start: data[2], end: data[3] } ,
+				equal  : { start: data[4], end: data[5] } ,
+				value  : { start: data[6], end: data[7] } ,
+			};
+		}
 		return {
 			line      : r[0]             ,
 			owner     : r[1]             ,
@@ -179,6 +211,7 @@ export function analyzePython(source: string, timeoutMs = 60_000): PythonAnalysi
 			start     : r[3]             ,
 			end       : r[4]             ,
 			...(slots === undefined ? {} : { slots }),
+			...(initializationData === undefined ? {} : { initialization: initializationData }),
 		};
 	});
 	let prev = 0;

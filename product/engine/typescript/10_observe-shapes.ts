@@ -306,14 +306,40 @@ export async function observeShapes(options: ObserveShapesOptions): Promise<Shap
 			files.push({ recordType: "file", path: target.relative, sourceHash: "unknown", bytes: 0, units: 0, unsupportedArrows: 0, unsupportedNoBody: 0, status: "failed", error: error instanceof Error ? error.message : String(error) });
 		}
 	}
-	const failed              = files.filter(file => file.status !== "ok").length                                                                                                                                                                                                                                                                                                   ;
-	const unsupported         = files.reduce((total, file) => total + file.unsupportedArrows + file.unsupportedNoBody, 0)                                                                                                                                                                                                                                                           ;
-	const snapshotFingerprint = hash(JSON.stringify({ schemaVersion: SHAPE_SCHEMA_VERSION, extractorVersion: SHAPE_EXTRACTOR_VERSION, parserVersion: SHAPE_PARSER_VERSION, profileVersion: SHAPE_PROFILE_VERSION, fingerprints: fullFingerprints(options.fingerprints), scope: targets.map(target => target.relative), sources: files.map(file => [file.path, file.sourceHash]) })) ;
+	const failed      = files.filter(file => file.status !== "ok").length                                         ;
+	const unsupported = files.reduce((total, file) => total + file.unsupportedArrows + file.unsupportedNoBody, 0) ;
+
+	const snapshotInputs = {
+		schemaVersion    : SHAPE_SCHEMA_VERSION                   ,
+		extractorVersion : SHAPE_EXTRACTOR_VERSION                ,
+		parserVersion    : SHAPE_PARSER_VERSION                   ,
+		profileVersion   : SHAPE_PROFILE_VERSION                  ,
+		fingerprints     : fullFingerprints(options.fingerprints) ,
+		scope            : targets.map(target => target.relative) ,
+		sources          : files.map(file => [file.path, file.sourceHash])
+	};
+	const snapshotFingerprint = hash(JSON.stringify(snapshotInputs));
+
 	const header: ShapeHeaderRecord = {
-		recordType: "header", schemaVersion: SHAPE_SCHEMA_VERSION, extractorVersion: SHAPE_EXTRACTOR_VERSION,
-		parserVersion: SHAPE_PARSER_VERSION, profileVersion: SHAPE_PROFILE_VERSION, phase: "original",
-		fingerprints: fullFingerprints(options.fingerprints), scope: { root: ".", files: targets.map(target => target.relative) },
-		completion: { complete: failed === 0, requested: targets.length, succeeded: targets.length - failed, failed, unsupported, units: units.length },
+		recordType       : "header"                               ,
+		schemaVersion    : SHAPE_SCHEMA_VERSION                   ,
+		extractorVersion : SHAPE_EXTRACTOR_VERSION                ,
+		parserVersion    : SHAPE_PARSER_VERSION                   ,
+		profileVersion   : SHAPE_PROFILE_VERSION                  ,
+		phase            : "original"                             ,
+		fingerprints     : fullFingerprints(options.fingerprints) ,
+		scope      : {
+			root  : ".",
+			files : targets.map(target => target.relative)
+		},
+		completion : {
+			complete  : failed === 0            ,
+			requested : targets.length          ,
+			succeeded : targets.length - failed ,
+			failed      ,
+			unsupported ,
+			units     : units.length
+		},
 		snapshotFingerprint,
 	};
 	const jsonl = serialize(header, files, units);

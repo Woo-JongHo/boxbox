@@ -66,6 +66,40 @@ describe("maskSource", () => {
 		expect(mask.commentStarts).toEqual([-1, -1, -1, 0, 6]                ) ;
 		expect(mask.opensInBlock ).toEqual([false, false, false, false, false]) ;
 	});
+
+	test("a protected span masks both quotes and preserves CRLF and UTF-16 comment columns", () => {
+		const source = 'X"a\r\n\u{1F600}" // tail\r\nz'                   ;
+		const mask   = maskSource(source, SYNTAX, [{ start: 1, end: 8 }]) ;
+
+		expect(mask).toEqual({
+			text          : "X  \r\n    // tail\r\nz" ,
+			commentStarts : [-1, 4, -1]               ,
+			opensInBlock  : [false, false, false]     ,
+		});
+	});
+
+	test("an empty protected span at offset zero skips the quote and advances to the comment", () => {
+		const source = '"// tail'                                         ;
+		const mask   = maskSource(source, SYNTAX, [{ start: 0, end: 0 }]) ;
+
+		expect(mask).toEqual({
+			text          : source  ,
+			commentStarts : [1]     ,
+			opensInBlock  : [false] ,
+		});
+	});
+
+	test("block and line comment openers take precedence over protected spans", () => {
+		const source = "/*\n*/a// tail"                             ;
+		const ranges = [{ start: 0, end: 2 }, { start: 6, end: 8 }] ;
+		const mask   = maskSource(source, SYNTAX, ranges)           ;
+
+		expect(mask).toEqual({
+			text          : "  \n  a// tail" ,
+			commentStarts : [0, 3]           ,
+			opensInBlock  : [false, true]    ,
+		});
+	});
 });
 
 describe("alignSource", () => {

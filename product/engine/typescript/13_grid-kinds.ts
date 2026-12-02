@@ -4,9 +4,10 @@
  * columns without knowing the kind. To add a case: 01 which kind is it → 02 which axis is missing → 03 register
  * the kind and axes in this file, add rows to test/fixtures/table-kinds.ts, and pin them with test/typescript-align.test.ts.
  */
-import      { createScanner } from "typescript/unstable/ast/scanner" ;
+import      { createScanner                                                 } from "typescript/unstable/ast/scanner"  ;
 import      {
               isArrayLiteralExpression                                    ,
+              isBinaryExpression                                          ,
               isBlock                                                     ,
               isAwaitExpression                                           ,
               isCallExpression                                            ,
@@ -900,8 +901,8 @@ function detectObjectProperty(source: SourceFile, node: Node): readonly RowBound
 }
 
 function binaryOperator(source: SourceFile, node: Node): string | undefined {
-	if (syntaxKindName(node) !== "BinaryExpression") return undefined;
-	const token = (node as unknown as { readonly operatorToken: Node }).operatorToken;
+	if (!isBinaryExpression(node)) return undefined;
+	const token = node.operatorToken;
 	return source.text.slice(token.getStart(source), token.getEnd());
 }
 
@@ -916,26 +917,50 @@ function hasMixedLogical(source: SourceFile, node: Node, operator: string): bool
 	return mixed;
 }
 
+/** Split only the matching binary operator. Parentheses and other expressions own their contents. */
+function flattenLogicalOperands(source: SourceFile, node: Node, operator: string): readonly Node[] {
+	const operands: Node[] = [];
+	const visit = (current: Node): void => {
+		if (isBinaryExpression(current) && binaryOperator(source, current) === operator) {
+			visit(current.left);
+			visit(current.right);
+		} else {
+			operands.push(current);
+		}
+	};
+	visit(node);
+	return operands;
+}
+
+/** The ordered alternatives that enter a single if body, independent of their physical layout. */
+export function ifDisjunctionOperands(source: SourceFile, node: Node): readonly Node[] | undefined {
+	if (binaryOperator(source, node) !== "||") return undefined;
+	const parent = node.parent;
+	if (!isIfStatement(parent) || parent.expression !== node) return undefined;
+
+	return flattenLogicalOperands(source, node, "||");
+}
+
 function logicalOperands(node: Node): readonly Node[] | undefined {
 	const source   = node.getSourceFile()             ;
 	const operator = binaryOperator    (source, node) ;
-	if (operator !== "&&" && operator !== "||")                                             return undefined;
-	const parent = (node as unknown as { readonly parent?: Node }).parent;
-	if (parent !== undefined && binaryOperator(source, parent) === operator)                return undefined;
-	if (hasMixedLogical(source, node, operator))                                            return undefined;
+	if (operator !== "&&" && operator !== "||") return undefined;
+	const parent = node.parent;
+	if (binaryOperator(source, parent) === operator || onePhysicalLine(source, node)) return undefined;
 
-	const operands: Node[] = [];
-	const flatten = (current: Node): void => {
-		if (syntaxKindName(current) === "ParenthesizedExpression") { operands.length = 0; return; }
-		if (binaryOperator(source, current) === operator) {
-			const binary = current as unknown as { readonly left: Node; readonly right: Node };
-			flatten(binary.left);
-			if (operands.length > 0) flatten(binary.right);
-			return;
-		}
-		operands.push(current);
-	};
-	flatten(node);
+	// A multiline conjunction inside an if alternative cannot supply a partial table of its own.
+	if (operator === "&&" && binaryOperator(source, parent) === "||") {
+		let outer = parent;
+		while (binaryOperator(source, outer.parent) === "||") outer = outer.parent;
+		if (isIfStatement(outer.parent) && outer.parent.expression === outer) return undefined;
+	}
+
+	let operands = ifDisjunctionOperands(source, node);
+	if (operands === undefined) {
+		if (hasMixedLogical(source, node, operator)) return undefined;
+		operands = flattenLogicalOperands(source, node, operator);
+		if (operands.some(operand => operand.kind === SyntaxKind.ParenthesizedExpression)) return undefined;
+	}
 	if (operands.length < 3 || operands.some(operand => !onePhysicalLine(source, operand))) return undefined;
 	const lines = operands.map(operand => physicalLine(source, operand.getStart(source)));
 	if (new Set(lines).size !== operands.length)                                            return undefined;
@@ -965,15 +990,15 @@ function afterLeadingTabs(text: string, lineStart: number): number {
 /** One already-leading logical operand row, including virtual first-row operator/not slots. */
 function detectLogicalRow(source: SourceFile, node: Node): readonly RowBoundary[] | undefined {
 	if (!onePhysicalLine(source, node))         return undefined;
-	let parent = (node as unknown as { readonly parent?: Node }).parent ;
-	let member = false                                                  ;
+	let parent = node.parent;
+	let siblings: readonly Node[] | undefined;
 	while (parent !== undefined) {
 		const operands = logicalOperands(parent);
-		if (operands?.includes(node)) { member = true; break; }
+		if (operands?.includes(node)) { siblings = operands; break; }
 		if (binaryOperator(source, parent) !== "&&" && binaryOperator(source, parent) !== "||") break;
-		parent = (parent as unknown as { readonly parent?: Node }).parent;
+		parent = parent.parent;
 	}
-	if (!member)                                return undefined;
+	if (siblings === undefined)                 return undefined;
 	const start     = node.getStart(source)                         ;
 	const line      = physicalLine(source, start)                   ;
 	const lineStart = source.getPositionOfLineAndCharacter(line, 0) ;
@@ -1002,7 +1027,13 @@ function detectLogicalRow(source: SourceFile, node: Node): readonly RowBoundary[
 		{ axis: "logical-not", from: prefixStart, at: notStart, insert: true, alignAt: true, alignColumn: bang === undefined ? displayColumn(source, operandStart) - 1 : undefined, minimumGap: 1 },
 		{ axis: "logical-operand", from: bang === undefined ? operandStart : bang + 1, at: operandStart, insert: true, alignAt: true },
 	);
-	boundaries.push(...nestedExpressionBoundaries(source, operand, 1).map(boundary => ({ ...boundary, layer: undefined })));
+	const nested = nestedExpressionBoundaries(source, operand, 1);
+	if (nested.length > 0) {
+		const guard = isIfStatement(parent.parent) && binaryOperator(source, parent) === "||";
+		if (!guard || siblings.some(sibling => sibling !== node && COMPARISON_OPERATORS.has(binaryOperator(source, sibling) ?? ""))) {
+			boundaries.push(...nested.map(boundary => ({ ...boundary, layer: undefined })));
+		}
+	}
 	return boundaries;
 }
 

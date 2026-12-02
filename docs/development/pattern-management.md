@@ -84,6 +84,16 @@ It is not a new approved rule or coverage for every expression. Its regression a
 [issue 015](issue-library/records/BBX-20261022-015-python-assignment-envelope.json). The 45 advisory catalog cases keep
 their existing design-only labels.
 
+### Current bounded follow-up: Python mixed initialization rows
+
+One AST-confirmed statement suite may compare plain and annotated simple-name initializations when every right-hand
+side is either a zero-argument name call or a nonempty flat dictionary with string keys and scalar values. The outer
+projection preserves the complete target, including any subscript or union annotation, and the complete right-hand
+side; it owns only the existing outer equals sign. It activates only for a contiguous run containing both plain and
+annotated rows. Homogeneous plain or annotated runs, nested values, non-name calls and other assignment targets retain
+their existing behavior. Its exact `initialization-target > equal > initialization-value` identity is a tested
+candidate, not a public approval, and cannot inherit approval from either detailed assignment identity.
+
 ### Policy and evidence ownership
 
 - Engine code: syntax interpretation, safe source ranges, bounded operations, column calculation and safety checks.
@@ -147,3 +157,10 @@ Implementation uses [Bun's SQLite module](https://bun.com/docs/runtime/sqlite); 
 The bounded runtime policy experiment and recorded installed/native/CI checks passed within their documented scopes.
 Public rule decisions, authenticated Claude/current-Windows host journeys and the REL10 artifact lifecycle matrix
 remain open in [the execution plan](plan.md).
+
+## Python documented class fields
+
+Python source analysis may compare parser-owned, single-line `name: type` class fields across directly preceding,
+same-indent blocks of whole-line `#:` documentation. Blank lines, ordinary or detached comments, scope changes,
+decorators, multiline fields and trailing comments remain boundaries. The detector uses a distinct `documented-type`
+axis so existing class-field approvals cannot authorize writes across documentation.

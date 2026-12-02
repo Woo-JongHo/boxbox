@@ -28,7 +28,7 @@ import type { CodeSyntax, LineProfiler, RowProfile, Slot, } from "@/common/06_ta
 import      { pythonStringRanges                          } from "@/python/07_string-ranges.ts"       ;
 import      { assignment, assignmentEnvelopes             } from "@/python/04_assignment-envelope.ts" ;
 import      { analyzePython                               } from "@/python/05_analysis.ts"            ;
-import type { PythonRow, PythonRowKind                    } from "@/python/05_analysis.ts"            ;
+import type { PythonRow, PythonRowKind, PythonToken       } from "@/python/05_analysis.ts"            ;
 import      { describePythonGroup                         } from "@/python/08_kind-vocabulary.ts"     ;
 
 export const PYTHON_SYNTAX: CodeSyntax = {
@@ -510,12 +510,16 @@ function profilePython(code: string, masked: string): RowProfile | null {
 }
 
 function preparePython(source: string) {
-	const analysis             = analyzePython(source) ;
-	const lines                = source.split("\n")    ;
-	const codeStarts: number[] = []                    ;
-	let offset                 = 0                     ;
+	const analysis              = analyzePython(source) ;
+	const lines                 = source.split("\n")    ;
+	const codeStarts : number[] = []                    ;
+	const indents    : string[] = []                    ;
+	let offset                  = 0                     ;
 	for (const line of lines) {
-		codeStarts.push(offset + /^[ \t]*/u.exec(line)![0].length);
+		const indent = /^[ \t]*/u.exec(line)![0];
+
+		indents.push(indent);
+		codeStarts.push(offset + indent.length);
 
 		offset += line.length + 1;
 	}
@@ -542,11 +546,100 @@ function preparePython(source: string) {
 			commaOwners.set(row.line, commaOwners.has(row.line) && commaOwners.get(row.line) !== region ? null : region);
 		}
 	}
-	const owner       = (index: number, kind: PythonRowKind): string | null => owners.get(`${index}:${kind}`) ?? null ;
-	const imports     = new Set<number>()                                                                             ;
-	const specialRows = new Map<number, string>()                                                                     ;
-	const commaRows   = new Map<number, string>()                                                                     ;
-	const markers     = new Map<number, string>()                                                                     ;
+	const owner                  = (index: number, kind: PythonRowKind): string | null => owners.get(`${index}:${kind}`) ?? null ;
+	const initializationProfiles = new Map<number, RowProfile>()                                                                 ;
+	const initializationProfile = (row: PythonRow): RowProfile | null => {
+		const data = row.initialization;
+		if (!data) return null;
+		const lineStart = codeStarts[row.line]! - indents[row.line]!.length       ;
+		const lineEnd   = lineStart + lines[row.line]!.replace(/\r$/u, "").length ;
+		const suffix    = source.slice(row.end, lineEnd)                          ;
+		if (suffix !== "" && !/^[ \t]*#/u.test(suffix)) return null;
+
+		return {
+			indent : indents[row.line]! ,
+			slots: [
+				{ axis : "initialization-target" , text : source.slice(data.target.start, data.target.end) , gapBefore : ""                                              },
+				{ axis : "equal"                 , text : "="                                              , gapBefore : source.slice(data.target.end, data.equal.start) },
+				{ axis : "initialization-value"  , text : source.slice(data.value.start, data.value.end)   , gapBefore : source.slice(data.equal.end, data.value.start)  },
+			],
+		};
+	};
+	type InitializationCandidate = { readonly row: PythonRow; readonly profile: RowProfile };
+	let initializationRun: InitializationCandidate[] = [];
+	const flushInitializations = (): void => {
+		const styles = new Set(initializationRun.map(candidate => candidate.row.initialization!.style));
+		if (styles.size === 2) for (const candidate of initializationRun) initializationProfiles.set(candidate.row.line, candidate.profile);
+		initializationRun = [];
+	};
+	const initializationRows = analysis.rows
+		.filter(row => row.kind === "statement" && row.initialization && row.start === codeStarts[row.line])
+		.sort((left, right) => left.line - right.line);
+	for (const row of initializationRows) {
+		const profile = initializationProfile(row);
+		if (!profile) {
+			flushInitializations();
+
+			continue;
+		}
+		const previous   = initializationRun.at(-1)?.row                                                            ;
+		const sameSuite  = previous !== undefined && row.line === previous.line + 1 && row.owner === previous.owner ;
+		const sameIndent = previous !== undefined && indents[row.line] === indents[previous.line]                   ;
+		if (previous && (!sameSuite || !sameIndent)) flushInitializations();
+		initializationRun.push({ row, profile });
+	}
+	flushInitializations();
+	const imports          = new Set<number>()                                                       ;
+	const specialRows      = new Map<number, string>()                                               ;
+	const commaRows        = new Map<number, string>()                                               ;
+	const markers          = new Map<number, string>()                                               ;
+	const documentedFields = new Set<number>()                                                       ;
+	const tokenByLine      = new Map<number, PythonToken[]>()                                        ;
+	const lineStarts       = codeStarts.map((start, index) => start - indents[index]!.length)        ;
+	const hasFieldDocs     = lines.some(line => /^[ \t]*#:/u.test(line))                             ;
+	const fieldDocs        = new Map<number, { readonly owner: number; readonly lines: number[] }>() ;
+	let tokenLine          = 0                                                                       ;
+	if (hasFieldDocs) for (const token of analysis.tokens) {
+		while (tokenLine + 1 < lineStarts.length && lineStarts[tokenLine + 1]! <= token.start) tokenLine += 1;
+		const entries = tokenByLine.get(tokenLine);
+		if (entries) entries.push(token);
+		else tokenByLine.set(tokenLine, [token]);
+	}
+	if (hasFieldDocs) for (const row of analysis.rows) {
+		if (row.kind !== "statement" || row.ownerType !== "ClassDef" || row.start !== codeStarts[row.line]) continue;
+		const physical = lines[row.line]!.replace(/\r$/u, "") ;
+		const profile  = profilePython(physical, physical)    ;
+		if (profile?.slots.map(slot => slot.axis).join(">") !== "name>colon>type") continue;
+		const lineStart = lineStarts[row.line]!       ;
+		const lineEnd   = lineStart + physical.length ;
+		if (!/^[ \t]*$/u.test(source.slice(row.end, lineEnd))) continue;
+		const docLines: number[] = []           ;
+		let index                = row.line - 1 ;
+		while (index >= 0 && indents[index] === indents[row.line] && /^[ \t]*#:/u.test(lines[index]!)) {
+			const start  = codeStarts[index]!                                            ;
+			const end    = lineStarts[index]! + lines[index]!.replace(/\r$/u, "").length ;
+			const tokens = tokenByLine.get(index) ?? []                                  ;
+			if (!tokens.some(token => token.start === start && token.end === end && source.slice(token.start, token.end).startsWith("#:"))) break;
+			docLines.push(index);
+			index -= 1;
+		}
+		if (docLines.length > 0) fieldDocs.set(row.line, { owner: row.owner, lines: docLines });
+	}
+	const documentedRows                     = [...fieldDocs].sort(([left], [right]) => left - right) ;
+	let documentedRun: typeof documentedRows = []                                                     ;
+	const flushDocumented = (): void => {
+		if (documentedRun.length >= 2) for (const [line, docs] of documentedRun) {
+			documentedFields.add(line);
+			for (const index of docs.lines) markers.set(index, `statement:${docs.owner}`);
+		}
+		documentedRun = [];
+	};
+	for (const entry of documentedRows) {
+		const previous = documentedRun.at(-1);
+		if (previous && entry[1].owner !== previous[1].owner) flushDocumented();
+		documentedRun.push(entry);
+	}
+	flushDocumented();
 	// Retain stable first-on-line order, exactly as the former stable sorted lookups did.
 	const params   = analysis.rows.filter(row => row.kind === "parameter").sort((a, b) => a.line - b.line) ;
 	const distinct = params.filter((row, index) => index === 0 || params[index - 1]!.line !== row.line)    ;
@@ -588,7 +681,11 @@ function preparePython(source: string) {
 
 			if (commaOwner !== null && /,\s*$/u.test(masked)) commaRows.set(index, commaOwner);
 
-			const profile = profilePython(code, masked);
+			const baseProfile = profilePython(code, masked)                             ;
+			const profile     = baseProfile && documentedFields.has(index) ? {
+				...baseProfile,
+				slots: baseProfile.slots.map(slot => slot.axis === "type" ? { ...slot, axis: "documented-type" } : slot),
+			} : baseProfile;
 			if (!profile) return null;
 			const axes = profile.slots.map(slot => slot.axis);
 			const kind: PythonRowKind = axes[0] === "key" ? "dictionary"
@@ -599,8 +696,8 @@ function preparePython(source: string) {
 			return region === null ? null : { profile, region };
 		},
 		project(index: number, code: string) {
-			const profile = assignment(code              ) ;
-			const region  = owner     (index, "statement") ;
+			const profile = initializationProfiles.get(index) ?? assignment(code) ;
+			const region  = owner     (index, "statement")                        ;
 			return profile && region !== null ? { profile, region } : null;
 		},
 		transparent(index: number) { return markers.get(index) ?? null; },
@@ -640,18 +737,19 @@ export const PYTHON_ALIGNER: LineProfiler = {
 	language      : "python"      ,
 	syntax        : PYTHON_SYNTAX ,
 	// cell/arg axes of bundle rows are followed by a comma or the close slot, so aligning them never creates trailing whitespace.
-	columnAxes    : ["name", "attribute", "chain-target", "key", "type", "value", "cell", "arg", "module", "condition"],
+	columnAxes    : ["name", "attribute", "chain-target", "initialization-target", "key", "type", "documented-type", "value", "cell", "arg", "module", "condition"],
 	// Colon and equal get one space after the longest cell (`name : type = value`), matching the TypeScript tables;
 	// comma attaches to the cell. Bundle rows attach the
 	// first cell to the opening bracket and attach close too, so the closing bracket shares the last cell's width.
 	// The call layer's wrapped bundle attaches its brackets to the call the same way.
 	canonicalGaps : {
-		name           : " " ,
-		attribute      : " " ,
-		"chain-target" : " " ,
-		key            : " " ,
-		type           : " " ,
-		value          : " " ,
+		name                    : " " ,
+		attribute               : " " ,
+		"chain-target"          : " " ,
+		"initialization-target" : " " ,
+		key                     : " " ,
+		type                    : " " ,
+		value                   : " " ,
 
 		colon : " " ,
 		equal : " " ,
