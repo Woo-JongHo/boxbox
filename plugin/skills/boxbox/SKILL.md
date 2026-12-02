@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Write or refactor TypeScript/Python, or align or check TypeScript, Python, JSON or YAML when the user requests BoxBox or spreadsheet-style readability, comparing same-role rows in minimum-width columns. Also handles on-demand BoxBox session usage reports.
+description: Write or refactor TypeScript/Python, or align or check TypeScript, Python, JSON or YAML when the user requests BoxBox or spreadsheet-style readability, comparing same-role rows in minimum-width columns. Also handles manual CSS declaration layout and on-demand BoxBox session usage reports.
 ---
 
 # BoxBox Code Readability
@@ -46,7 +46,30 @@ Preview is an execution option for every workflow: present a proposed diff witho
 Author one file at a time within the user's authorized scope; continue across authorized files without requiring fresh feedback for each file.
 For engine Check or Format, use repeated `--file` or `--directory` for an authorized multi-file selection; Align and Guide remain single-file commands.
 
-## Running the engine
+## CSS declaration layout
+
+Use this manual authoring workflow when the user requests BoxBox-style CSS. The native CLI and hooks currently
+exclude `.css`. Keep a CSS review or preview read-only, and edit only the stylesheets the user authorized.
+
+1. Parse the stylesheet with the project's CSS parser. Find at least three adjacent, single-line declarations with the
+   same role and indentation in one block. Include ordinary properties and descriptors such as those in `@font-face`.
+   Blank lines, comments, nested nodes, and multiline declarations end a group. Skip generated and minified stylesheets,
+   CSS-in-JS, preprocessor syntax, custom properties, and syntax the parser cannot identify safely.
+2. Align only the gap before each property's colon. Set the colon column one space beyond the longest property name.
+   Preserve values and the spacing after the colon, comments, selectors, declaration order, indentation, and line endings.
+
+   ```css
+   .card {
+     display : grid;
+     gap     : 0.75rem;
+     padding : 1rem;
+   }
+   ```
+
+3. Reparse and verify that the diff contains only the intended horizontal whitespace and a second pass proposes zero
+   edits. Compare production CSS before and after when a project build is available. Report what the manual check verified.
+
+## Running the native engine
 
 Every check and fix goes through the bundled launcher. The standard shim requires `BOXBOX_CLI` to point to a locally installed engine; the BoxBox npm installer configures its own launcher during installation. Never fetch `boxbox` from npm: that registry name is owned by an unrelated package.
 
@@ -160,10 +183,21 @@ conversation.
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
    group stays unchanged by alignment.
-2. Read `guide --json` for applicable approved rules. With no approved rule, report the candidate and missing evidence;
-   do not align it by hand, auto-approve it or use a raw writer.
-3. For Check, report findings. For Align preview, run `align --dry-run --json`. For authorized application, inspect the
-   dry-run result and then run `align --json`. Summarize skipped groups and continue with any other authorized files.
+2. Read `guide --json` for applicable approved rules. With no approved rule for a fixable exact key, prepare one
+   file-scoped approval request with `approval-preview --file ... --key ... --json`, containing the
+   project-relative target and current source hash, exact key, file scope, affected line ranges,
+   fixed before/after and preservation examples, and the proposal digest. Ask with the host's visible question tool
+   using exactly `Approve` and `Keep preview`. Tool acceptance is not proof that the user saw it: unless the host exposes
+   an official observable visible-delivery result, immediately present the same identified request and choices in the
+   conversation and state that native live-card delivery could not be confirmed. Bind the reply to the exact digest
+   and the one-time correlation ID shown by that active prompt, then discard the correlation after one choice;
+   missing, stale, replayed, rejected or mismatched replies do not authorize a write. Do not align by hand, auto-approve
+   the rule, create a response on the user's behalf or use a raw writer. The digest is correlation metadata, never human
+   proof or evidence of response authorship. After the reply, regenerate the preview from current bytes and require the
+   same digest. The CLI is preview-only and does not accept a response or authorize application.
+3. For Check, report findings. For Align preview, run `align --dry-run --json`. After explicit digest-bound approval,
+   validate the existing rule proof, then run that dry-run and `align --json`; the handoff never replaces parser,
+   preservation or fixed-point checks. Summarize applied and skipped groups and continue with other authorized files.
 4. After application, rerun `check --source --json`, reconcile user-requested boundaries with the final returned axes, and report
    missing coverage alongside the remaining `misaligned` count. Zero detected groups
    or zero misalignment does not prove that unsupported code follows the requested style. Report only validations actually run.
