@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Write or refactor TypeScript/Python, or align or check TypeScript, Python, JSON or YAML when the user requests BoxBox or spreadsheet-style readability, comparing same-role rows in minimum-width columns. Also handles manual CSS declaration layout and on-demand BoxBox session usage reports.
+description: Write or refactor TypeScript/Python, or align or check TypeScript, Python, JSON, YAML or CSS when the user requests BoxBox or spreadsheet-style readability, comparing same-role rows in minimum-width columns. Also handles on-demand BoxBox session usage reports.
 ---
 
 # BoxBox Code Readability
@@ -46,29 +46,6 @@ Preview is an execution option for every workflow: present a proposed diff witho
 Author one file at a time within the user's authorized scope; continue across authorized files without requiring fresh feedback for each file.
 For engine Check or Format, use repeated `--file` or `--directory` for an authorized multi-file selection; Align and Guide remain single-file commands.
 
-## CSS declaration layout
-
-Use this manual authoring workflow when the user requests BoxBox-style CSS. The native CLI and hooks currently
-exclude `.css`. Keep a CSS review or preview read-only, and edit only the stylesheets the user authorized.
-
-1. Parse the stylesheet with the project's CSS parser. Find at least three adjacent, single-line declarations with the
-   same role and indentation in one block. Include ordinary properties and descriptors such as those in `@font-face`.
-   Blank lines, comments, nested nodes, and multiline declarations end a group. Skip generated and minified stylesheets,
-   CSS-in-JS, preprocessor syntax, custom properties, and syntax the parser cannot identify safely.
-2. Align only the gap before each property's colon. Set the colon column one space beyond the longest property name.
-   Preserve values and the spacing after the colon, comments, selectors, declaration order, indentation, and line endings.
-
-   ```css
-   .card {
-     display : grid;
-     gap     : 0.75rem;
-     padding : 1rem;
-   }
-   ```
-
-3. Reparse and verify that the diff contains only the intended horizontal whitespace and a second pass proposes zero
-   edits. Compare production CSS before and after when a project build is available. Report what the manual check verified.
-
 ## Running the native engine
 
 Every check and fix goes through the bundled launcher. The standard shim requires `BOXBOX_CLI` to point to a locally installed engine; the BoxBox npm installer configures its own launcher during installation. Never fetch `boxbox` from npm: that registry name is owned by an unrelated package.
@@ -89,7 +66,7 @@ Every check and fix goes through the bundled launcher. The standard shim require
   For an authorized formatter/editor/CI canonical check, use `check` without `--source`; the default still verifies the
   configured formatter-then-BoxBox output and requires working-copy write permission.
 - If `doctor`, `align` or `format` reports a formatter warning, relay it to the user with its conditions intact: a warning saying a formatter "may be in use" does not establish that it runs.
-- The public commands support TypeScript, Python, strict JSON and YAML 1.2. Check and Format accept repeated `--file`
+- The public commands support TypeScript, Python, strict JSON, YAML 1.2 and CSS. Check and Format accept repeated `--file`
   or bounded recursive `--directory`; each batch format is atomic per file and reports earlier writes if another file
   fails. Align and Guide accept one file. Python inspection and formatting require a runnable `python3`.
 - Structured Check accepts `.json`, `.yaml` and `.yml`. It considers only runs of at least three adjacent,
@@ -98,8 +75,21 @@ Every check and fix goes through the bundled launcher. The standard shim require
   Report those rows and keep their bytes unchanged. YAML runs of one block mapping share its widest key, keep an
   existing `key : value` style (`key | colon | value` axes) and align trailing `#` comments (`comment` axis),
   leaving comments after outlier-wide values attached.
+- CSS Check accepts `.css` and reports groups of at least three adjacent, single-line declarations at one indentation
+  in one block. Ordinary properties and descriptors such as `@font-face` entries use the separate `css-declaration`
+  shape with the `colon` axis; alignment changes only whitespace before the colon. Blank lines, comments, mixed indentation, multiline
+  declarations and nested nodes split groups. Custom properties remain unchanged and are reported as unsupported.
+  CSS-in-JS and preprocessor files are outside `.css` discovery.
+
+  ```css
+  .card {
+    display : grid;
+    gap     : 0.75rem;
+    padding : 1rem;
+  }
+  ```
 - Engine support is separate from write authorization. The recommended preset contains five approved
-  TypeScript/Python conventions. JSON/YAML Align must refuse until a complete applicable approval proof exists.
+  TypeScript/Python conventions. JSON/YAML and CSS Align must refuse until a complete applicable project approval proof exists.
 - `guide --authoring` reads approved guidance for the target language and scope, including a new or empty file.
   Its examples guide composition; they do not prove that a proposed file is approved or safe to write.
 - `align` runs without an external formatter and changes horizontal layout only. It preserves non-whitespace tokens,

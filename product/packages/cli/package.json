@@ -3,7 +3,7 @@
 	"version"    : "@BOXBOX_VERSION@",
 	"private"    : true,
 	"license"    : "MIT",
-	"description": "Development candidate for the BoxBox TypeScript, Python, JSON and YAML command-line engine",
+	"description": "Development candidate for the BoxBox TypeScript, Python, JSON, YAML and CSS command-line engine",
 	"type"       : "module",
 	"engines": {
 		"node": ">=22.22.3"

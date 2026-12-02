@@ -6,13 +6,13 @@ BoxBox detects consecutive rows that can be represented as a table, then aligns 
 minimum required widths. Its own rewrite stage preserves content and execution order. Human-approved rule data
 controls public formatting; inspection observations never approve a rule.
 
-The public CLI can inspect TypeScript, Python, strict JSON and guarded YAML. TypeScript and Python have code-language engines; JSON and YAML use structured adapters. Parser/detector availability does not grant write authorization. The default public preset still approves only the existing TypeScript and Python rules; JSON/YAML candidates require new approval records before Align or Format may write them. The public installer is published as `boxbox-plugin`.
+The current unreleased checkout CLI can inspect TypeScript, Python, strict JSON, guarded YAML and CSS. TypeScript and Python have code-language engines; JSON and YAML use structured adapters, while CSS uses a PostCSS-backed declaration adapter. Parser/detector availability does not grant write authorization. The default public preset still approves only the existing TypeScript and Python rules; JSON/YAML and CSS candidates require applicable approval records before Align or Format may write them. The published installer remains `boxbox-plugin`; this checkout statement does not expand the capabilities of an already published version.
 
 ## Interface
 
 The product entry is [00_cli.ts](../../product/engine/00_cli.ts). Existing commands include `init`, `doctor`, `check`,
 `guide`, `align`, `format`, `db init`, `db status`, `run`, `status` and `hook`. Public file commands recognize
-TypeScript, Python, JSON and YAML (`.yaml` and `.yml`).
+TypeScript, Python, JSON, YAML (`.yaml` and `.yml`) and CSS (`.css`).
 
 The 0.2.4 source candidate adds pre-authoring guidance and an alignment-only safety gate. Write and Refactor are
 host-agent workflows; Align is a deterministic engine operation. All share approval data and Check, while behavior
@@ -40,12 +40,15 @@ flowchart TD
     Inspect --> TS[TypeScript AST engine]
     Inspect --> Line[Shared line engine plus language profile]
     Inspect --> Structured[Strict JSON or guarded YAML adapter]
+    Inspect --> CSS[PostCSS declaration adapter]
     Format --> TS
     Format --> Line
     Format --> Structured
+    Format --> CSS
     TS --> Result[Shared alignment result]
     Line --> Result
     Structured --> Result
+    CSS --> Result
     Format --> Gate[Parse, approval, preservation, fixed point and provenance]
     Gate --> Write[One atomic replacement of target]
     Result --> Report[Report or hook feedback]

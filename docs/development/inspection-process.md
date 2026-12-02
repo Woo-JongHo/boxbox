@@ -12,13 +12,13 @@ that earlier audit's coverage.
 
 | Existing entry | Supported scope | What it proves | What it does not prove |
 | --- | --- | --- | --- |
-| `boxbox check --source --file <file> --json` | Public TypeScript/Python/JSON/YAML | Original-source syntax/findings and approval facts without a formatter or working copy | Formatter canonical verification, whole-file coverage or write authorization |
-| `boxbox check --file <file> --json` | Public TypeScript/Python/JSON/YAML | Source syntax/findings and approval facts; configured formatter canonical verification | Whole-file style coverage or authorization to write |
-| `boxbox guide --file <file> --json` | Public TypeScript/Python/JSON/YAML | Guidance from applicable approved records after syntax acceptance | That the input passed the write pipeline |
-| `boxbox guide --file <file> --authoring --json` | Public TypeScript/Python/JSON/YAML, including missing/empty targets | Scoped approval proof, contract and examples | Write authorization or verification of target contents |
-| `boxbox align --file <file> [--dry-run] --json` | Four-language engine; writes only approved exact keys | Approved horizontal whitespace changes, parser and fixed point; preview includes actual line edits | Approval for currently unapproved JSON/YAML rules, structural improvement, behavioral equivalence or performance |
-| `boxbox format --file <file> --dry-run --json` | Four-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
-| `boxbox format --file <file> --json` | Four-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
+| `boxbox check --source --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Original-source syntax/findings and approval facts without a formatter or working copy | Formatter canonical verification, whole-file coverage or write authorization |
+| `boxbox check --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Source syntax/findings and approval facts; configured formatter canonical verification | Whole-file style coverage or authorization to write |
+| `boxbox guide --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Guidance from applicable approved records after syntax acceptance | That the input passed the write pipeline |
+| `boxbox guide --file <file> --authoring --json` | Public TypeScript/Python/JSON/YAML/CSS, including missing/empty targets | Scoped approval proof, contract and examples | Write authorization or verification of target contents |
+| `boxbox align --file <file> [--dry-run] --json` | Five-language engine; writes only approved exact keys | Approved horizontal whitespace changes, parser and fixed point; preview includes actual line edits | Approval for currently unapproved JSON/YAML/CSS rules, structural improvement, behavioral equivalence or performance |
+| `boxbox format --file <file> --dry-run --json` | Five-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
+| `boxbox format --file <file> --json` | Five-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
 | `boxbox check` / `format` with repeated `--file` or `--directory` | Bounded multiple-file selection across supported languages | Per-file results and aggregate exit status; format is atomic per file | A project-wide transaction or per-group approval |
 | TypeScript `product/engine/typescript/07_align-tables.ts` and Python `product/engine/python/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
 
@@ -32,7 +32,7 @@ also requires at least one `PASS`/`FIXABLE` group and verified approval for ever
 
 ### Current read path
 
-Public `check` parses arguments, selects TypeScript, Python, JSON or YAML, validates syntax, resolves configuration,
+Public `check` parses arguments, selects TypeScript, Python, JSON, YAML or CSS, validates syntax, resolves configuration,
 runs the applicable adapter, then attaches `approvalFacts` from the effective layered registry. With no configured
 formatter, it stops there. Explicit `check --source` always stops at those source observations, with no formatter,
 formatting working copy or write attempt; it supports the same file/directory selection and expected-axis output.
@@ -131,7 +131,7 @@ a two-row exception; the shared line engine has a three-row floor. Uniform proce
 The grammar prose's three-row default must be read with the explicit approved exception, not generalized silently.
 An empty result or zero detected groups is not a `PASS`: it may mean that no supported table was found, and it does
 not establish row coverage. A `PASS` applies only to groups the current detector emitted; it is not a completeness
-claim or a substitute for checking the minimum-width behavior of the relevant syntax boundaries. `syntax.status` establishes syntax acceptance only. Public language support remains TypeScript, Python, JSON and YAML, while
+claim or a substitute for checking the minimum-width behavior of the relevant syntax boundaries. `syntax.status` establishes syntax acceptance only. Public language support is TypeScript, Python, JSON, YAML and CSS, while
 the raw line-engine development wrappers are TypeScript and Python; documented unsupported syntax remains excluded
 or refused rather than treated as an aligned table.
 
