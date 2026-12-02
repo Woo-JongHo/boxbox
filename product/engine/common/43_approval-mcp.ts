@@ -138,7 +138,7 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, transport
 				type: "object", properties: { choice: { type: "string", title: "Alignment decision", enum: ["Keep preview", "Approve"] } }, required: ["choice"],
 			};
 			const question = { ...(version === "2025-11-25" ? { mode: "form" } : {}), message: display(root, file, request), requestedSchema } ;
-			const choice   = formChoice(await exchange("elicitation/create", question, signal))                                          ;
+			const choice   = formChoice(await exchange("elicitation/create", question, signal))                                                ;
 			if (signal.aborted) return;
 			const current = choice === "approve" ? workspace(await exchange("roots/list", {}, signal)) : root;
 			if (signal.aborted) return;
