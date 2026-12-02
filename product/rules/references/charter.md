@@ -18,6 +18,14 @@ The three lines below are copied verbatim to the top of `SKILL.md` and into the 
 
 Let the reader follow the flow from top to bottom and compare same-role code vertically. Every rule in this product exists for this one sentence.
 
+### Checker principles
+
+- **Choose the rows.** Identify the source construct that owns the group and the role its children share. Keep each child's internal expression together when counting the outer rows. Preserve source order and short-circuit evaluation.
+- **Choose the columns.** Compare corresponding boundaries within that group. A comma belongs to its own argument list and a logical operator belongs to its own chain. Each group gets the minimum width its rows require.
+- **Report what the source supports.** On a compressed line, suggest a structural change when the applicable rule calls for one. On existing rows, report the measured axes and any mismatch. Automatic Align requires an approved rule and a verified horizontal edit.
+
+The [readability contract](readability-contract.md#column-sharing-regions) gives the language-specific shapes, row thresholds and exceptions.
+
 ## 2. Values — code is language
 
 - Code is made of **words** (names), **sentences** (one line's declaration, call or condition), **paragraphs** (groups of sentences with one purpose) and **texts** (files).

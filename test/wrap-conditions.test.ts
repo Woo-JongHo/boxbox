@@ -92,6 +92,42 @@ describe("condition authoring preservation", () => {
 		}
 	});
 
+	test("wraps five argument rejection reasons and keeps short-circuit evaluation", () => {
+		const file = target([
+			"function validate(args: string[]) {",
+			'\tif (args.length !== 2 && args.length !== 3 || args[0] !== "--file" || !args[1] || args[1].startsWith("--") || args.length === 3 && args[2] !== "--json") return false;',
+			"\treturn true;",
+			"}",
+			'for (const args of [[], ["--file", , "oops"], ["--file", ""], ["--file", "--bad"], ["--file", "a"], ["--file", "a", "--json"], ["--file", "a", "oops"]]) console.log(validate(args));',
+		].join("\n"));
+		const before = execute(file);
+
+		expect(wrap(file).exitCode).toBe(0);
+		const once = readFileSync(file, "utf8");
+		expect(once.split("\n").map(line => line.trim()).slice(1, 8)).toEqual([
+			"if (",
+			"args.length !== 2 && args.length !== 3",
+			'||  args[0] !== "--file"',
+			"|| !args[1]",
+			'||  args[1].startsWith("--")',
+			'||  args.length === 3 && args[2] !== "--json"',
+			") return false;",
+		]);
+		expect(execute(file)             ).toBe(before) ;
+		expect(wrap(file).exitCode       ).toBe(0     ) ;
+		expect(readFileSync(file, "utf8")).toBe(once  ) ;
+	}, 30_000);
+
+	test("counts grouped expressions and calls as one alternative at the wrapping threshold", () => {
+		const compact = "if ((a || b) || check(c && d) || e && f) run();"      ;
+		const longer  = "if ((a || b) || check(c && d) || e && f || g) run();" ;
+		const file    = target([compact, longer].join("\n"))                   ;
+
+		expect(wrap(file).exitCode).toBe(0);
+		const lines = readFileSync(file, "utf8").split("\n").map(line => line.trim());
+		expect(lines).toEqual([compact, "if (", "(a || b)", "|| check(c && d)", "|| e && f", "|| g", ") run();"]);
+	});
+
 	test("preserves block and trailing line comments byte-for-byte", () => {
 		const source = "if (a /* one */ && b && /* two */ c && d) run(); // trailing note\n" ;
 		const file   = target(source)                                                        ;

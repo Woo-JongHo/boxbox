@@ -753,6 +753,7 @@ function printCheck(report: CheckReport): void {
 	console.log(`check file=${result.file} status=${outcome} coverage=${report.coverage} approval=${approval} groups=${result.summary.groups} misaligned=${result.summary.misaligned} refused=${result.summary.refused} suggested=${result.summary.suggested} unsupported=${result.unsupported?.length ?? 0}`);
 	for (const unsupported of result.unsupported ?? []) console.log(`unsupported line=${unsupported.line}: ${unsupported.reason}`);
 	for (const group of result.groups) if (group.semanticKind) console.log(`group ${group.semanticKind} kind=${group.kind} lines=${group.startLine}-${group.endLine} rows=${group.rows} state=${group.state}`);
+	for (const group of result.groups) if (group.state === "SUGGEST" && group.reason) console.log(`suggest ${group.kind} line=${group.startLine} rows=${group.rows}: ${group.reason}`);
 	console.log(`syntax status=${syntax.status} tool=${syntax.tool} diagnostics=${syntax.diagnostics.length}`);
 	for (const diagnostic of syntax.diagnostics) console.log(`syntax: ${diagnostic}`);
 	console.log(`format mode=${readiness.mode} approval-eligible=${readiness.approvalEligible} verification=${readiness.verification} fixable-groups=${readiness.fixableGroups} approved-fixable-groups=${readiness.approvedFixableGroups}`);

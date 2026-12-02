@@ -38,19 +38,38 @@ export interface MaskedSource {
 	readonly opensInBlock  : readonly boolean[];
 }
 
-export function maskSource(source: string, syntax: CodeSyntax, protectedRanges = syntax.protectedRanges?.(source) ?? []): MaskedSource {
+export function maskSource(
+	source : string     ,
+	syntax : CodeSyntax ,
+	protectedRanges = syntax.protectedRanges?.(source) ?? []
+): MaskedSource {
 	// UTF-16 code unit array — indexOf/startsWith coordinates must match array indices exactly.
 	// A code point array ([...source]) would shift coordinates at every non-BMP character (surrogate pair).
-	const masked                    = source.split("")                                                                ;
-	const strings                   = [...syntax.strings].sort((left, right) => right.open.length - left.open.length) ;
-	const protectedEnds             = new Map(protectedRanges.map(range => [range.start, range.end]))                 ;
-	const commentStarts : number[]  = [-1]                                                                            ;
-	const opensInBlock  : boolean[] = [false]                                                                         ;
-	let line                        = 0                                                                               ;
-	let lineStart                   = 0                                                                               ;
-	let inBlock                     = false                                                                           ;
-	let blockClose                  = ""                                                                              ;
-	let index                       = 0                                                                               ;
+	const masked = source.split("");
+
+	const stringSpecs = [...syntax.strings].sort(
+		(left, right) => right.open.length - left.open.length
+	);
+	const protectedEndByStart = new Map(
+		protectedRanges.map(range => [range.start, range.end])
+	);
+
+	const commentStarts : number[]  = [-1]    ;
+	const opensInBlock  : boolean[] = [false] ;
+
+	let index     = 0 ;
+	let lineIndex = 0 ;
+	let lineStart = 0 ;
+
+	let inBlock    = false ;
+	let blockClose = ""    ;
+
+	const startNextLine = (newlineOffset: number): void => {
+		lineIndex += 1;
+		lineStart                = newlineOffset + 1 ;
+		opensInBlock[lineIndex]  = inBlock           ;
+		commentStarts[lineIndex] = -1                ;
+	};
 
 	const blank = (from: number, length: number): void => {
 		for (let offset = 0; offset < length; offset += 1) masked[from + offset] = " ";
@@ -59,14 +78,11 @@ export function maskSource(source: string, syntax: CodeSyntax, protectedRanges =
 	while (index < source.length) {
 		const character = source[index];
 		if (character === "\n") {
-			line += 1;
-			lineStart           = index + 1 ;
-			opensInBlock[line]  = inBlock   ;
-			commentStarts[line] = -1        ;
+			startNextLine(index);
 			index += 1;
 			continue;
 		}
-		if (commentStarts[line] === undefined) commentStarts[line] = -1;
+		if (commentStarts[lineIndex] === undefined) commentStarts[lineIndex] = -1;
 
 		if (inBlock) {
 			if (source.startsWith(blockClose, index)) {
@@ -82,7 +98,7 @@ export function maskSource(source: string, syntax: CodeSyntax, protectedRanges =
 
 		const blockOpen = syntax.blockComments.find(spec => source.startsWith(spec.open, index));
 		if (blockOpen) {
-			if (commentStarts[line] < 0) commentStarts[line] = index - lineStart;
+			if (commentStarts[lineIndex] < 0) commentStarts[lineIndex] = index - lineStart;
 			blank(index, blockOpen.open.length);
 			inBlock    = true            ;
 			blockClose = blockOpen.close ;
@@ -92,30 +108,42 @@ export function maskSource(source: string, syntax: CodeSyntax, protectedRanges =
 
 		const lineComment = syntax.lineComments.find(token => source.startsWith(token, index));
 		if (lineComment) {
-			if (commentStarts[line] < 0) commentStarts[line] = index - lineStart;
+			if (commentStarts[lineIndex] < 0) commentStarts[lineIndex] = index - lineStart;
 			index = source.indexOf("\n", index);
 			if (index < 0) index = source.length;
 			continue;
 		}
 
-		const protectedEnd = protectedEnds.get(index)                                                                                                       ;
-		const spec         = protectedEnd === undefined ? strings.find(candidate => source.startsWith(candidate.open, index)) : undefined                   ;
-		const end          = protectedEnd ?? (spec && spec.open ? consumeString(source, masked, index + spec.open.length, spec.close, spec.escape) : index) ;
-		if (end > index) {
-			if (protectedEnd !== undefined) {
-				for (let position = index; position < end; position += 1) {
-					if (source[position] !== "\n" && source[position] !== "\r") masked[position] = " ";
-				}
+		const protectedEnd = protectedEndByStart.get(index);
+
+		let spanEnd = index;
+
+		if (protectedEnd !== undefined) {
+			spanEnd = protectedEnd;
+			for (let position = index; position < spanEnd; position += 1) {
+				if (source[position] !== "\n" && source[position] !== "\r") masked[position] = " ";
 			}
-			// A string may span lines (triple quotes, backslash-newline). Its newlines still start lines, or every later
-			// line's commentStarts and opensInBlock would shift by one.
-			for (let newline = source.indexOf("\n", index); newline >= 0 && newline < end; newline = source.indexOf("\n", newline + 1)) {
-				line += 1;
-				lineStart           = newline + 1 ;
-				opensInBlock[line]  = inBlock     ;
-				commentStarts[line] = -1          ;
+		} else {
+			const stringSpec = stringSpecs.find(candidate => source.startsWith(candidate.open, index));
+			if (stringSpec?.open) {
+				spanEnd = maskStringContents(
+					source,
+					masked,
+					index ,
+					stringSpec
+				);
 			}
-			index = end;
+		}
+
+		if (spanEnd > index) {
+			for (
+				let newlineOffset = source.indexOf("\n", index);
+				newlineOffset >= 0 && newlineOffset < spanEnd;
+				newlineOffset = source.indexOf("\n", newlineOffset + 1)
+			) {
+				startNextLine(newlineOffset);
+			}
+			index = spanEnd;
 			continue;
 		}
 
@@ -125,8 +153,15 @@ export function maskSource(source: string, syntax: CodeSyntax, protectedRanges =
 }
 
 /** Masks the interior from after open to before close with spaces, and returns the index after close. */
-function consumeString(source: string, masked: string[], from: number, close: string, escape: boolean): number {
-	let index = from;
+function maskStringContents(
+	source     : string   ,
+	masked     : string[] ,
+	openOffset : number   ,
+	stringSpec : StringSpec
+): number {
+	let index = openOffset + stringSpec.open.length;
+	const { close, escape } = stringSpec;
+
 	while (index < source.length) {
 		if (source.startsWith(close, index)) return index + close.length;
 		if (escape && source[index] === "\\") {
