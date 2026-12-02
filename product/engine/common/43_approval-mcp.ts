@@ -56,7 +56,7 @@ function display(root: string, file: string, request: ApprovalRequest): string {
 	return [
 		`Align ${JSON.stringify(file)} · ${ranges.join(", ")} · ${edits} changed ${edits === 1 ? "line" : "lines"}`,
 		`Rule ${request.ruleKey}`,
-		"Approve writes the shown alignment. Keep preview leaves the file unchanged.",
+		"Approve applies if checks pass. Keep preview writes nothing.",
 		JSON.stringify({ workspace: root, project: request.projectRoot, file: request.projectRelativeFile, scope: request.fileScope, key: request.ruleKey, groups: request.groups, examples: request.examples, source: request.targetSha256 }, null, 2),
 		`Proposal ${request.digest} (${request.correlation})`,
 	].join("\n");
@@ -138,7 +138,7 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, transport
 				type: "object", properties: { choice: { type: "string", title: "Alignment decision", enum: ["Keep preview", "Approve"] } }, required: ["choice"],
 			};
 			const question = { ...(version === "2025-11-25" ? { mode: "form" } : {}), message: display(root, file, request), requestedSchema } ;
-			const choice   = formChoice(await exchange("elicitation/create", question, signal))                                          ;
+			const choice   = formChoice(await exchange("elicitation/create", question, signal))                                                ;
 			if (signal.aborted) return;
 			const current = choice === "approve" ? workspace(await exchange("roots/list", {}, signal)) : root;
 			if (signal.aborted) return;
