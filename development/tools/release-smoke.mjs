@@ -68,7 +68,11 @@ export function smokeCandidate(directory, expectedSha256) {
 		const engine = join(installation, "runtime/node_modules/boxbox");
 		const notice = readFileSync(join(engine, "THIRD_PARTY_NOTICES"), "utf8");
 		assert.match(notice, /^yaml 2\.9\.1 \(ISC\)\n\nCopyright Eemeli Aro/u, "Bundled yaml license notice is missing");
+		for (const identity of ["postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
+			assert.ok(notice.includes(identity), `Bundled license notice is missing: ${identity}`);
+		}
 		assert.equal(lstatSync(join(engine, "node_modules/yaml"), { throwIfNoEntry: false }), undefined, "The statically bundled yaml parser unexpectedly remained a runtime package dependency");
+		assert.equal(lstatSync(join(engine, "node_modules/postcss"), { throwIfNoEntry: false }), undefined, "The statically bundled postcss parser unexpectedly remained a runtime package dependency");
 		const cli = (args, statuses = [0]) => JSON.parse(run(process.execPath, [launcher, ...args, "--json"], options, statuses));
 		const python = run("python3", ["--version"], options);
 
@@ -123,6 +127,7 @@ export function smokeCandidate(directory, expectedSha256) {
 		const structured = [
 			{ file: "mapping.json", source: "{\n  \"a\":1,\n  \"longer\" : 2,\n  \"x\"  :3\n}\n", language: "json", tool: "JSON.parse" },
 			{ file: "mapping.yaml", source: "a: 1\nlonger : 2\nx:  3\nblock: |2\n    keep:  exact\n", language: "yaml", tool: "yaml@2.9.1" },
+			{ file: "card.css", source: ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n", language: "css", tool: "postcss@8.5.34" },
 		];
 		for (const example of structured) {
 			const path = join(project, example.file);
@@ -148,6 +153,9 @@ export function smokeCandidate(directory, expectedSha256) {
 		writeFileSync(join(project, "invalid.yaml"), "a: one\na: two\n");
 		const invalidYaml = cli(["check", "--file", "invalid.yaml"], [2]);
 		assert.equal(invalidYaml.syntax.status, "invalid", "Invalid YAML was accepted");
+		writeFileSync(join(project, "invalid.css"), ".card {\n  color: red;\n");
+		const invalidCss = cli(["check", "--file", "invalid.css"], [2]);
+		assert.equal(invalidCss.syntax.status, "invalid", "Invalid CSS was accepted");
 		writeFileSync(join(project, "unsupported.yaml"), "block: |2\n    keep:  exact\nflow: { a: 1 }\n");
 		const unsupportedYaml = cli(["check", "--file", "unsupported.yaml"]);
 		assert.equal(unsupportedYaml.syntax.status, "valid", "Valid unsupported YAML was classified as invalid syntax");

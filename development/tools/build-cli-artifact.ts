@@ -14,10 +14,22 @@ mkdirSync(resolve(output, "dist"), { recursive: true });
 
 cpSync(resolve(template, "README.md"), resolve(output, "README.md"));
 cpSync(resolve(root, "LICENSE"), resolve(output, "LICENSE"));
-const yamlManifest = await Bun.file(resolve(root, "node_modules/yaml/package.json")).json() as { readonly version: string; readonly license: string };
-if (yamlManifest.version !== "2.9.1" || yamlManifest.license !== "ISC") throw new Error(`unexpected bundled yaml license identity: ${yamlManifest.version} ${yamlManifest.license}`);
-const yamlLicense = await Bun.file(resolve(root, "node_modules/yaml/LICENSE")).text();
-await Bun.write(resolve(output, "THIRD_PARTY_NOTICES"), `yaml ${yamlManifest.version} (${yamlManifest.license})\n\n${yamlLicense}`);
+const bundledPackages = [
+	{ name : "yaml"          , version : "2.9.1"  , license : "ISC"          },
+	{ name : "postcss"       , version : "8.5.34" , license : "MIT"          },
+	{ name : "nanoid"        , version : "3.3.20" , license : "MIT"          },
+	{ name : "picocolors"    , version : "1.1.1"  , license : "ISC"          },
+	{ name : "source-map-js" , version : "1.3.0"  , license : "BSD-3-Clause" },
+] as const;
+const notices: string[] = [];
+for (const bundled of bundledPackages) {
+	const directory = resolve(root, "node_modules", bundled.name)                                                                         ;
+	const manifest  = await Bun.file(resolve(directory, "package.json")).json() as { readonly version: string; readonly license: string } ;
+	if (manifest.version !== bundled.version || manifest.license !== bundled.license) throw new Error(`unexpected bundled ${bundled.name} license identity: ${manifest.version} ${manifest.license}`);
+	const license = await Bun.file(resolve(directory, "LICENSE")).text();
+	notices.push(`${bundled.name} ${manifest.version} (${manifest.license})\n\n${license.trimEnd()}`);
+}
+await Bun.write(resolve(output, "THIRD_PARTY_NOTICES"), `${notices.join("\n\n---\n\n")}\n`);
 const manifest = await Bun.file(resolve(template, "package.json")).json() as Record<string, unknown>;
 manifest.version = (await Bun.file(resolve(root, "package.json")).json() as { version: string }).version;
 await Bun.write(resolve(output, "package.json"), JSON.stringify(manifest, null, "\t") + "\n");
@@ -48,6 +60,7 @@ for (const forbidden of ["Bun.", "bun:", "@/", root, "internal-runner", "00_norm
 	if (bundle.includes(forbidden)) throw new Error(`public CLI artifact contains forbidden runtime reference: ${forbidden}`);
 }
 if (!bundle.includes("yaml@2.9.1")) throw new Error("public CLI bundle is missing the statically bundled yaml parser identity");
+if (!bundle.includes("postcss@8.5.34")) throw new Error("public CLI bundle is missing the statically bundled postcss parser identity");
 chmodSync(bundlePath, 0o755);
 
 console.log(output);

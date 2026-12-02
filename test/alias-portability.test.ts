@@ -38,16 +38,22 @@ test("a copied development skill resolves engine aliases and its TypeScript runt
 	expect(existsSync(join(skill, "tsconfig.json"                  )     )).toBe(true) ;
 	expect(existsSync(join(skill, "node_modules/typescript/package.json"))).toBe(true) ;
 	expect(existsSync(join(skill, "node_modules/yaml/package.json"      ))).toBe(true) ;
+	expect(existsSync(join(skill, "node_modules/postcss/package.json"   ))).toBe(true) ;
+	for (const dependency of ["nanoid", "picocolors", "source-map-js"]) {
+		expect(existsSync(join(skill, "node_modules", dependency, "package.json"))).toBe(true);
+	}
 	writeFileSync(join(skill, "engine/alias-portability-probe.ts"), [
 		'import { version } from "typescript";',
 		'import { parse } from "yaml";',
+		'import postcss from "postcss";',
 		'import { displayWidth } from "@/common/01_display-width.ts";',
-		'console.log(JSON.stringify({ version, width: displayWidth("가a"), yaml: parse("ready: true").ready }));', // cjk-test-data
+		'console.log(JSON.stringify({ version, width: displayWidth("가a"), yaml: parse("ready: true").ready, css: postcss.parse("a { color: red }").type }));', // cjk-test-data
 	].join("\n") + "\n");
 	const alias = Bun.spawnSync(["bun", join(skill, "engine/alias-portability-probe.ts")], { cwd: home });
-	expect(alias.exitCode                                                                         ).toBe   (0                                                         ) ;
-	expect(JSON.parse(alias.stdout.toString())                                                    ).toEqual({ version: dependencies.typescript, width: 3, yaml: true }) ;
-	expect(JSON.parse(readFileSync(join(skill, "node_modules/yaml/package.json"), "utf8")).version).toBe   (dependencies.yaml                                         ) ;
+	expect(alias.exitCode                                                                            ).toBe   (0                                                                      ) ;
+	expect(JSON.parse(alias.stdout.toString())                                                       ).toEqual({ version: dependencies.typescript, width: 3, yaml: true, css: "root" }) ;
+	expect(JSON.parse(readFileSync(join(skill, "node_modules/yaml/package.json"), "utf8")).version   ).toBe   (dependencies.yaml                                                      ) ;
+	expect(JSON.parse(readFileSync(join(skill, "node_modules/postcss/package.json"), "utf8")).version).toBe   (dependencies.postcss                                                   ) ;
 	const project = workspace();
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");
