@@ -8,6 +8,7 @@ import      {
               readFileSync                       ,
               readdirSync                        ,
               rmSync                             ,
+              statSync                           ,
               symlinkSync                        ,
               writeFileSync
                                                    } from "node:fs"                             ;
@@ -463,4 +464,33 @@ test("the real approved hook keeps structural PipelineError recovery when anothe
 	expect(readFileSync(first, "utf8")                  )    .not.toBe     (initial                                                   ) ;
 	expect(readFileSync(first, "utf8")                  )        .toEndWith("interface Compact { a: string; b: number; c: boolean }\n") ;
 	expect(readFileSync(join(root, "second.ts"), "utf8")).not    .toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n"           ) ;
+}, 60_000);
+
+test("public posts invalidate the selected nested project and keep a hit cache entry intact", () => {
+	const root   = workspace()                              ;
+	const nested = join     (root, "app"                  ) ;
+	const config = join     (nested, ".boxbox/config.json") ;
+	mkdirSync(join(nested, ".boxbox"), { recursive: true });
+	writeFileSync(config, '{"schemaVersion":2}');
+	const invoke = (mode: string) => {
+		const run = spawnSync(process.execPath, [join(import.meta.dir, "../product/packages/cli/entry.ts"), "hook", mode, "--root", root], {
+			input: JSON.stringify({ session_id: "cache", tool_name: "Write" }), encoding: "utf8", cwd: root,
+			env: { ...process.env, BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", XDG_CONFIG_HOME: join(root, ".boxbox/xdg"), CLAUDE_PLUGIN_DATA: "", PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: "" },
+		});
+		expect(run.status, run.stderr).toBe(0);
+		expect(run.stdout).not.toContain("hook error");
+	};
+	invoke("session");
+	writeFileSync(join(nested, "demo.json"), '{"a":1,"bb":2,"ccc":3}');
+	invoke("post");
+	expect(latestStats(root)).toMatchObject({ cacheHits: 0, inspections: 1 });
+	const directory = join(root, ".boxbox/hooks", createHash("sha256").update("cache").digest("hex")) ;
+	const cache     = join(directory, readdirSync(directory).find(file => file.endsWith(".cache"))!)  ;
+	const original  = statSync(cache, { bigint: true }).ino                                           ;
+	invoke("post");
+	expect(latestStats(root)).toMatchObject({ cacheHits: 1, inspections: 0 });
+	expect(statSync(cache, { bigint: true }).ino).toBe(original);
+	writeFileSync(config, '{"schemaVersion":2,"wideCharacters":"east-asian-width"}');
+	invoke("post");
+	expect(latestStats(root)).toMatchObject({ cacheHits: 0, inspections: 1 });
 }, 60_000);

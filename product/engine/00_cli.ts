@@ -437,17 +437,21 @@ export function preparedPipelineContext(root: string, expectedConfigFingerprint?
 }
 
 /** A missing dependency identity disables reuse; approval proof is reread at both hook boundaries. */
-function hookInspectionContext(root: string): string | null {
+function hookInspectionContext(root: string, files: readonly string[]): string | null {
 	const runtime = inspectionRuntimeIdentity();
 	if (runtime === null) return null;
-	return createHash("sha256").update(runtime).update("\0").update(approvalContext(root).fingerprint).digest("hex");
+	const projects = new Set(files.map(file => fileProjectScope(root, ["--file", file]).root)) ;
+	const hash     = createHash("sha256").update(runtime)                                      ;
+	for (const project of [...projects].sort()) hash.update(JSON.stringify([project, approvalContext(project).fingerprint]));
+	return hash.digest("hex");
 }
 
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
 export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number }> {
-	const project = assertRoot      (root                           ) ;
-	const parsed  = parseFileCommand(["--file", file], true, project) ;
-	const config  = resolveConfig   (project                        ) ;
+	const scope   = fileProjectScope(assertRoot(root), ["--file", file]) ;
+	const project = scope.root                                           ;
+	const parsed  = parseFileCommand(scope.args, true, project)          ;
+	const config  = resolveConfig(project)                               ;
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const context = preparedPipelineContext(project, config.fingerprint) ;
 	const target  = insideRoot             (project, parsed.file       ) ;
