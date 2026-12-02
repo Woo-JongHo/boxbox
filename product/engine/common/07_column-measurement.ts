@@ -28,13 +28,20 @@ export interface MeasurementGroup {
 }
 /** Complete read-only measurement for one source file. */
 export interface Measurement {
-	readonly file     : string                                                                                                        ;
-	readonly language : "typescript" | "python"                                                                                       ;
-	readonly state    : MeasurementState                                                                                              ;
-	readonly groups   : readonly MeasurementGroup[]                                                                                   ;
-	readonly counts   : { readonly groups: number; readonly match: number; readonly mismatch: number; readonly unmeasurable: number } ;
+	readonly file     : string                      ;
+	readonly language : "typescript" | "python"     ;
+	readonly state    : MeasurementState            ;
+	readonly groups   : readonly MeasurementGroup[] ;
+
+	readonly counts: {
+		readonly groups       : number ;
+		readonly match        : number ;
+		readonly mismatch     : number ;
+		readonly unmeasurable : number ;
+	};
+
 	/** Describes a usage, parser, or tool failure when present. */
-	readonly reason?  : string                                                                                                        ;
+	readonly reason?: string;
 }
 export function measurement(file: string, language: Measurement["language"], groups: readonly MeasurementGroup[], reason?: string): Measurement {
 	const counts = {
@@ -43,12 +50,30 @@ export function measurement(file: string, language: Measurement["language"], gro
 		mismatch     : groups.filter(group => group.state === "MISMATCH").length     ,
 		unmeasurable : groups.filter(group => group.state === "UNMEASURABLE").length ,
 	};
-	const state: MeasurementState = reason ? "ERROR" : counts.unmeasurable ? "UNMEASURABLE" : counts.mismatch ? "MISMATCH" : counts.match ? "MATCH" : "NO_GROUPS";
+
+	const state: MeasurementState =
+		reason              ? "ERROR"        :
+		counts.unmeasurable ? "UNMEASURABLE" :
+		counts.mismatch     ? "MISMATCH"     :
+		counts.match        ? "MATCH"        :
+		                      "NO_GROUPS";
+
 	return { file, language, state, groups, counts, ...(reason ? { reason } : {}) };
 }
 export function measurementArguments(args: readonly string[]): { file: string; json: boolean } {
-	if (args.length !== 2 && args.length !== 3 || args[0] !== "--file" || !args[1] || args[1].startsWith("--") || args.length === 3 && args[2] !== "--json") throw new Error("usage: --file <path> [--json]");
-	return { file: args[1], json: args.length === 3 };
+	const [flag, file, format] = args;
+
+	if (
+		    (args.length !== 2 && args.length !== 3)
+		||  flag !== "--file"
+		|| !file
+		||  file.startsWith("--")
+		||  (args.length === 3 && format !== "--json")
+	) {
+		throw new Error("usage: --file <path> [--json]");
+	}
+
+	return { file, json: args.length === 3 };
 }
 export function reportMeasurement(value: Measurement, json: boolean): number {
 	if (json) console.log(JSON.stringify(value));
