@@ -33,6 +33,7 @@ type Workflow = "author" | "align" | "quiet";
 
 export interface LifecycleHookOptions {
 	readonly version?: string;
+	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
 	readonly inspectionContext?: (root: string) => string | null | Promise<string | null>;
 	readonly align?: (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }>;
@@ -51,6 +52,7 @@ const HOOK_EVENTS: readonly (readonly [event: string, mode: string])[] = [
 	["SessionStart", "session"],
 	["PostToolUse" , "post"   ],
 	["Stop"        , "stop"   ],
+	["UserPromptSubmit", "approval"],
 ];
 
 
@@ -213,6 +215,26 @@ function sessionKey(id: string): string {
 	return data ? `${id}.${Buffer.from(resolve(data)).toString("base64url")}` : id;
 }
 
+/** Look up an existing host session. Never put pending consent in project-controlled state. */
+export function activeApprovalSession(start: string, key: string): { root: string; directory: string } {
+	const parts = /^([a-f0-9]{64})\.([a-zA-Z0-9_-]+)$/u.exec(key);
+	if (!parts) throw new Error("Approval requires a SessionStart key with host plugin data");
+	const data = Buffer.from(parts[2]!, "base64url").toString("utf8");
+	if (!isAbsolute(data)) throw new Error("Invalid approval session directory");
+
+	const root = sessionRoot(realpathSync(start), parts[1]!, data);
+	if (resolveMode(root) === "off") throw new Error("Approval session is disabled in mode off");
+	const outside = relative(root, realpathSync(data));
+	if (!(outside === ".." || outside.startsWith(`..${sep}`) || isAbsolute(outside))) throw new Error("Approval data must be outside the workspace");
+	const baseline = baselinePath(root, parts[1]!, data);
+	if (!existsSync(baseline)) throw new Error("No matching active BoxBox session");
+	const directory = stateDirectory(root, parts[1]!, data);
+	const status = lstatSync(baseline);
+	if (!status.isFile() || status.isSymbolicLink()) throw new Error("Unsafe approval session baseline");
+
+	return { root, directory };
+}
+
 export function runHookWorkflow(args: readonly string[], start: string): number {
 	const [key, workflow] = args;
 	const parts = /^([a-f0-9]{64})(?:\.([a-zA-Z0-9_-]+))?$/u.exec(key ?? "");
@@ -362,7 +384,7 @@ function alignmentMessage(aligned: LifecycleReceiptV2["aligned"]): string {
 export async function lifecycleHook(args: readonly string[], inspect: Inspection, options: LifecycleHookOptions = {}): Promise<number> {
 	const mode  = args[0]                                            ;
 	const event = HOOK_EVENTS.find(([, name]) => name === mode)?.[0] ;
-	if (event === undefined) throw new Error("Expected session|post|stop");
+	if (event === undefined) throw new Error("Expected session|post|stop|approval");
 
 	const given                                       = args.length > 1 ? rootOf(args.slice(1)) : undefined ;
 	const aligned : { file: string; edits: number }[] = []                                                  ;
@@ -371,6 +393,10 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 
 	try {
 		const input = JSON.parse(readFileSync(0, "utf8"));
+		if (mode === "approval" && (input.hook_event_name !== "UserPromptSubmit" || typeof input.prompt !== "string" || !input.prompt.startsWith("BoxBox "))) {
+			console.log("{}");
+			return 0;
+		}
 		if (!input.session_id) throw new Error("Missing session_id");
 
 		// Claude keeps its session project fixed while payload cwd follows cd and worktree changes.
@@ -386,6 +412,12 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 				? { hookSpecificOutput: { hookEventName: event, additionalContext: `[boxbox] ${MODE_LINES.off}` } }
 				: {}));
 
+			return 0;
+		}
+
+		if (mode === "approval") {
+			const detail = await options.approvalReply?.(root, sessionKey(id), input.prompt);
+			console.log(JSON.stringify(detail ? { hookSpecificOutput: { hookEventName: event, additionalContext: detail } } : {}));
 			return 0;
 		}
 
@@ -407,6 +439,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			const lines = [
 				`[boxbox] ${MODE_LINES[setting]}`,
 				`Results are recorded in ${directory}.`,
+				...(pluginData() ? [`For a requested BoxBox approval, the active session key is ${sessionKey(id)}.`] : []),
 				...(setting === "auto" ? [`Use the BoxBox launcher with hooks workflow ${sessionKey(id)} followed by author, align, or quiet. Start Write with guide --authoring --brief.`] : []),
 				...(update ? [update.context] : []),
 			];
@@ -608,6 +641,11 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			hookSpecificOutput: { hookEventName: event, additionalContext: reason },
 		}));
 	} catch (error) {
+		if (mode === "approval") {
+			const message = error instanceof Error ? error.message : String(error);
+			console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: event, additionalContext: `[boxbox] Approval request refused: ${message}` } }));
+			return 0;
+		}
 		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}${alignmentMessage(aligned)}`;
 		// Explicit modes report infrastructure failures and any alignment completed before the error.
 		const silent = mode !== "session" && setting === "auto" && (workflow === "quiet" || mode === "stop");

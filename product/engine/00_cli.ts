@@ -1,5 +1,5 @@
 import      { ruleData                                                   } from "@/05_rule-data.ts"                  ;
-import      { lifecycleHook, installHooks, runHookWorkflow                                } from "@/common/27_lifecycle-hook.ts"      ;
+import      { activeApprovalSession, lifecycleHook, installHooks, runHookWorkflow                                } from "@/common/27_lifecycle-hook.ts"      ;
 import      { createHash                                                 } from "node:crypto"                        ;
 import      { spawnSync                                                  } from "node:child_process"                 ;
 import      { existsSync, lstatSync, readFileSync, realpathSync          } from "node:fs"                            ;
@@ -19,7 +19,9 @@ import      { runFormatPipeline                                          } from 
 import type { FormatPipelineResult                                       } from "@/common/21_format-pipeline.ts"     ;
 import      { AlignmentSelectionError, prepareAlignmentProposal         } from "@/common/38_selective-align.ts"     ;
 import type { SkippedAlignmentGroup                                      } from "@/common/38_selective-align.ts"     ;
-import      { approvalDelivery, approvalRequest                          } from "@/common/42_approval-handoff.ts"    ;
+import      { approvalDelivery, approvalReply, approvalRequest, consumeApproval, registerApproval                          } from "@/common/42_approval-handoff.ts"    ;
+import type { ApprovalChoice, ApprovalRequest } from "@/common/42_approval-handoff.ts";
+import { runApprovalMcp } from "@/common/43_approval-mcp.ts";
 import      { projectPath, runProjectCommand, selectProjectTargets                    } from "@/common/34_project-commands.ts"    ;
 import type { ProjectExitCode, ProjectPipelineContext                    } from "@/common/34_project-commands.ts"    ;
 import      { buildMonitorReport, writeMonitorReport                     } from "@/common/31_monitor.ts"             ;
@@ -62,7 +64,7 @@ Commands:
   align   --file <path> [--language typescript|python|json|yaml] [--dry-run] [--json]
   format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml] [--dry-run] [--json]
   guide   --file <path> [--language typescript|python|json|yaml] [--authoring [--brief]] [--json]
-  approval-preview --file <path> --key <exact-rule-key> [--language typescript|python|json|yaml] [--json]
+  approval-preview --file <path> --key <exact-rule-key> [--session <session-key>] [--language typescript|python|json|yaml] [--json]
   init    [--json]
   doctor  [--json]
   mode [auto|off|check|align|refactor] [--global] [--json]
@@ -96,23 +98,95 @@ check --expect-axis reports which requested axes the detected groups cover, miss
 monitor always writes one local HTML page inside absolute CLAUDE_PLUGIN_DATA or PLUGIN_DATA, including with --json.
 Write and Refactor are agent skill workflows, not automatic CLI rewrites.`;
 
-async function approvalPreview(args: readonly string[], root: string): Promise<number> {
-	const keyAt = args.indexOf("--key");
-	if (keyAt < 0 || !args[keyAt + 1] || args[keyAt + 1]!.startsWith("--")) throw new CliError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
-	const key      = args[keyAt + 1]!                                                          ;
-	const fileArgs = args.filter((_argument, index) => index !== keyAt && index !== keyAt + 1) ;
-
-	const parsed = parseFileCommand(fileArgs, false, root) ;
-	const config = resolveConfig   (root                 ) ;
+async function alignmentRequest(root: string, parsed: ParsedFileCommand, key: string, includeApproved: boolean) {
+	const config = resolveConfig(root);
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
-
-	const context  = preparedPipelineContext(root, config.fingerprint)                                                                                                                                                        ;
-	const proposal = await prepareAlignmentProposal({ ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true, dryRun: true }, resolve(root, parsed.file), parsed.file.split(sep).join("/"), key) ;
+	const context = preparedPipelineContext(root, config.fingerprint);
+	const display = parsed.file.split(sep).join("/");
+	const options = { ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true };
+	const proposal = await prepareAlignmentProposal(options, resolve(root, parsed.file), display, key, includeApproved);
 	context.provenance?.();
+	const request = approvalRequest({
+		projectRoot         : root                ,
+		projectRelativeFile : display             ,
+		targetSha256        : proposal.sourceHash ,
+		ruleKey             : proposal.key        ,
+		fileScope           : display             ,
+		groups              : proposal.groups     ,
+		examples            : proposal.examples   ,
+	});
 
-	const request  = approvalRequest ({ projectRelativeFile: parsed.file.split(sep).join("/"), targetSha256: proposal.sourceHash, ruleKey: proposal.key, fileScope: parsed.file.split(sep).join("/"), groups: proposal.groups, examples: proposal.examples }) ;
-	const delivery = approvalDelivery(request, { interactiveControls: false, requestAccepted: false, visibleConfirmed: false }                                                                                                                              ) ;
-	emitJson({ schemaVersion: 1, tool: "boxbox", command: "approval-preview", ok: true, delivery, authorization: false, limitation: "Preview only: the CLI cannot observe native live-prompt visibility or accept approval. After a user reply, regenerate from current bytes and require the same digest plus existing human proof before Align." });
+	return { request, proposal, options };
+}
+
+async function nativeApprovalRequest(root: string, file: string, key: string): Promise<ApprovalRequest> {
+	const workspace = realpathSync(assertRoot(root));
+	const scope = fileProjectScope(workspace, ["--file", file]);
+	const parsed = parseFileCommand(scope.args, false, scope.root);
+	return (await alignmentRequest(scope.root, parsed, key, true)).request;
+}
+
+interface ApprovalTarget {
+	readonly project     : string ;
+	readonly file        : string ;
+	readonly key         : string ;
+	readonly correlation : string ;
+	readonly digest      : string ;
+}
+
+async function applyHostChoice(workspace: string, target: ApprovalTarget, choice: ApprovalChoice): Promise<string> {
+	if (choice === "keep-preview") return "[boxbox] Kept the preview. No file was written.";
+	if (choice !== "approve") throw new Error("Unknown BoxBox approval choice");
+	const file = relative(workspace, resolve(target.project, target.file));
+	const scope = fileProjectScope(workspace, ["--file", file]);
+	const parsed = parseFileCommand(scope.args, false, scope.root);
+	if (scope.root !== target.project || parsed.file.split(sep).join("/") !== target.file) throw new Error("Approval project scope changed");
+
+	const { request, proposal, options } = await alignmentRequest(scope.root, parsed, target.key, true);
+	if (request.digest !== target.digest) throw new Error("The approval proposal changed. Request a fresh preview.");
+	const approvalSelection = { key: proposal.key, sourceHash: proposal.sourceHash, candidateHash: proposal.candidateHash };
+	await runFormatPipeline({ ...options, approvalSelection, dryRun: true });
+	const result = await runFormatPipeline({ ...options, approvalSelection, dryRun: false });
+	return JSON.stringify({ command: "approval-align", file: result.file, digest: target.digest, correlation: target.correlation, written: result.written, fixedPoint: result.fixedPoint, appliedGroups: request.groups, skippedGroups: result.skippedGroups });
+}
+
+async function nativeApprovalChoice(root: string, request: ApprovalRequest, choice: ApprovalChoice): Promise<string> {
+	const target = { project: request.projectRoot, file: request.projectRelativeFile, key: request.ruleKey, digest: request.digest, correlation: request.correlation };
+	return applyHostChoice(realpathSync(assertRoot(root)), target, choice);
+}
+
+async function conversationApprovalChoice(project: string, session: string, prompt: string): Promise<string | undefined> {
+	const reply = approvalReply(prompt);
+	if (!reply) return undefined;
+
+	const active = activeApprovalSession(project, session);
+	const pending = consumeApproval(active.directory, reply.correlation, reply.digest);
+	return applyHostChoice(active.root, pending, reply.choice);
+}
+
+async function approvalPreview(args: readonly string[], root: string): Promise<number> {
+	const options = [...args];
+	const take = (name: string): string | undefined => {
+		const at = options.indexOf(name);
+		if (at < 0) return undefined;
+		const value = options[at + 1];
+		if (!value || value.startsWith("--") || options.lastIndexOf(name) !== at) throw new CliError("APPROVAL_REQUEST_INVALID", `Expected one ${name} value`);
+		options.splice(at, 2);
+		return value;
+	};
+	const key = take("--key");
+	const session = take("--session");
+	if (!key) throw new CliError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
+	const active = session ? activeApprovalSession(root, session) : undefined;
+	const base = active?.root ?? realpathSync(root);
+	const at = options.indexOf("--file");
+	if (active && at >= 0 && options[at + 1]) options[at + 1] = relative(base, insideRoot(root, options[at + 1]!));
+	const scope = fileProjectScope(base, options);
+	const parsed = parseFileCommand(scope.args, false, scope.root);
+	const { request } = await alignmentRequest(scope.root, parsed, key, Boolean(session));
+	if (active) registerApproval(active.directory, request);
+	const delivery = approvalDelivery(request, { interactiveControls: false, requestAccepted: false, visibleConfirmed: false });
+	emitJson({ schemaVersion: 1, tool: "boxbox", command: "approval-preview", ok: true, delivery, authorization: false, pending: Boolean(session), limitation: session ? "Only the corresponding host user response can consume the pending request. Existing rule proof is required." : "Read-only preview. Use an active BoxBox session to request a host decision." });
 	return 0;
 }
 
@@ -1034,6 +1108,10 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			if (!resolveConfig(project).effective.languages.includes(parsed.language)) throw new Error("LANGUAGE_DISABLED");
 			return inspectFile(parsed, project);
 		}, CLI_VERSION);
+		if (command === "approval-mcp") {
+			assertSimpleFlags(tail, []);
+			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice);
+		}
 		if (command === "hook"  ) return await lifecycleHook(tail, async (project, file) => {
 			const scope  = fileProjectScope(project, ["--file", file])                                              ;
 			const parsed = parseFileCommand(scope.args, false, scope.root)                                          ;
@@ -1044,6 +1122,7 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			const original = parseFileCommand(["--file", file], false, project).file;
 			return { result: { ...result, file: result.file === parsed.file ? original : original.split(sep).join("/") }, syntax };
 		}, {
+			approvalReply     : conversationApprovalChoice,
 			version           : CLI_VERSION           ,
 			align             : alignApprovedHook     ,
 			inspectionContext : hookInspectionContext ,
@@ -1088,8 +1167,8 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			assertSimpleFlags(tail, ["--json"]);
 			return doctor(project, json);
 		}
+		if (command === "approval-preview") return await approvalPreview(tail, assertRoot(root));
 		const { root: project, args: options } = fileProjectScope(assertRoot(root), tail);
-		if (command === "approval-preview") return await approvalPreview(options, project);
 		if (command === "check" || command === "format") {
 			const parsed = parseProjectCommand(options, command, project);
 			if (parsed.batch) return await projectCommand(parsed.files, command, project);

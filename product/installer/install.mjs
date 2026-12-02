@@ -117,12 +117,20 @@ for (const path of documents) {
 	}
 }
 writeFileSync(configuration, JSON.stringify({ node, cli, skillCommand }, null, "\t") + "\n");
+const mcpServers = { boxbox: { command: node, args: [cli, "approval-mcp"] } };
+writeFileSync(join(plugin, ".mcp.json"), JSON.stringify({ mcpServers }, null, "\t") + "\n");
+if (metadata.host === "codex") {
+	const path = join(plugin, ".codex-plugin/plugin.json");
+	const manifest = JSON.parse(readFileSync(path, "utf8"));
+	manifest.mcpServers = "./.mcp.json";
+	writeFileSync(path, JSON.stringify(manifest, null, "\t") + "\n");
+}
 mkdirSync(join(plugin, "bin"), { recursive: true });
 for (const [path, text] of Object.entries(pathLaunchers(node, launcher))) writeFileSync(join(plugin, path), text, { mode: 0o755 });
 
 const hooksPath = join      (plugin, "hooks/hooks.json"     ) ;
 const hooks     = JSON.parse(readFileSync(hooksPath, "utf8")) ;
-for (const [event, mode] of [["SessionStart", "session"], ["PostToolUse", "post"], ["Stop", "stop"]]) {
+for (const [event, mode] of [["SessionStart", "session"], ["PostToolUse", "post"], ["UserPromptSubmit", "approval"], ["Stop", "stop"]]) {
 	for (const group of hooks.hooks[event]) {
 		for (const hook of group.hooks) {
 			delete hook.commandWindows;
