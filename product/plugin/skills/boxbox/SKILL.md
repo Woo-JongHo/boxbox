@@ -111,6 +111,7 @@ Every check and fix goes through the bundled launcher. The standard shim require
    For a member call, inspect `receiver | final . | method | ( | arguments | )`; for a guard, inspect `condition | return | value`.
    Match roles and nesting depth before matching punctuation. Function signatures, bodies and call sites have separate
    regions. For a vertical call, put one argument per row and align the existing commas within that argument list.
+   For a TypeScript `if` disjunction, read each outer alternative as one row. Source Check suggests splitting four or more inline alternatives and measures groups of three or more existing rows.
    Give a nested call its own comma column and preserve the final argument's original comma presence.
    Per-field JSDoc alone does not change the role of ordinary data properties: same-role fields
    share one name/colon/type table. The bounded `documented-data-members` kind handles required properties in data-only

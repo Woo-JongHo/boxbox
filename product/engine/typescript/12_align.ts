@@ -8,13 +8,14 @@
  * (import rule B) takes the vertical form instead: its arguments one per line under the opening `(`, which only
  * inserts line breaks, so such a group passes the break-preserving variant of the token check.
  */
-import      { isInterfaceDeclaration                     } from "typescript/unstable/ast"                ;
+import      { isIfStatement, isInterfaceDeclaration      } from "typescript/unstable/ast"                ;
 import type { Node, SourceFile                           } from "typescript/unstable/ast"                ;
 import      { writeFileSync                              } from "node:fs"                                ;
 
 import      {
               ROW_KINDS                                ,
               displayColumn                            ,
+              ifDisjunctionOperands                    ,
               runsOf                                   ,
               syntaxKindName                           ,
               verticalCallText                         ,
@@ -335,15 +336,36 @@ interface CollectResult {
 	readonly unsupportedParameters? : ResultGroup[]                                                                  ;
 }
 
-/** Finds interfaces whose member table is compressed onto one physical line. Expanding is a structural change, so it is not fixed automatically. */
-function collectCompressed(source: SourceFile, node: Node, result: CollectResult): void {
+/** Finds same-role rows compressed onto one physical line for structural advice. */
+function collectCompressed(source: SourceFile, node: Node, result: CollectResult, inlineGuards?: ResultGroup[]): void {
 	if (isInterfaceDeclaration(node) && node.members.length >= 2) {
 		const startLine = source.getLineAndCharacterOfPosition(node.getStart(source)).line ;
 		const endLine   = source.getLineAndCharacterOfPosition(node.getEnd() - 1).line     ;
 		if (startLine === endLine) result.compressed.push({ line: startLine + 1, members: node.members.length });
 	}
+	if (inlineGuards && isIfStatement(node)) {
+		const condition = node.expression;
+
+		const startLine = source.getLineAndCharacterOfPosition(condition.getStart(source)).line + 1 ;
+		const endLine   = source.getLineAndCharacterOfPosition(condition.getEnd() - 1).line + 1     ;
+		if (startLine === endLine) {
+			const operands = ifDisjunctionOperands(source, condition);
+			if (operands && operands.length >= 4) inlineGuards.push({
+				kind      : "logical-chains" ,
+				context   : "IfStatement"    ,
+				startLine : startLine        ,
+				endLine   : endLine          ,
+				rows      : operands.length  ,
+
+				axes   : []                                                 ,
+				state  : "SUGGEST"                                          ,
+				edits  : 0                                                  ,
+				reason : "Place each top-level alternative on its own row." ,
+			});
+		}
+	}
 	node.forEachChild(child => {
-		collectCompressed(source, child, result);
+		collectCompressed(source, child, result, inlineGuards);
 		return undefined;
 	});
 }
@@ -549,8 +571,9 @@ function resultGroup(group: TableGroup, reason?: string): ResultGroup {
 	};
 }
 
-function structuralFindings(result: CollectResult): ResultGroup[] {
+function structuralFindings(result: CollectResult, inlineGuards: readonly ResultGroup[]): ResultGroup[] {
 	return [
+		...inlineGuards,
 		...(result.unsupportedParameters ?? []),
 		...result.compressed.map(({ line, members }) => ({
 			kind      : "interface-members-compressed"                                         ,
@@ -567,9 +590,11 @@ function structuralFindings(result: CollectResult): ResultGroup[] {
 
 export async function planTypeScriptAlignment(root: string, file: string) {
 	const { source } = await loadSourceFile(root, file);
+	const inlineGuards: ResultGroup[] = [];
+
 	const result: CollectResult = { groups: [], candidates: [], compressed: [], unsupportedParameters: [] };
 	collect(source, source, 3, new Set<Node>(), undefined, result);
-	collectCompressed(source, source, result);
+	collectCompressed(source, source, result, inlineGuards);
 
 	const overlaps = overlapConflicts(result.groups);
 	return [
@@ -578,7 +603,7 @@ export async function planTypeScriptAlignment(root: string, file: string) {
 			edits    : group.edits                                               ,
 			vertical : group.vertical > 0                                        ,
 		})),
-		...structuralFindings(result).map(group => ({ group, edits: [], vertical: false })),
+		...structuralFindings(result, inlineGuards).map(group => ({ group, edits: [], vertical: false })),
 	].sort((left, right) => left.group.startLine - right.group.startLine);
 }
 
@@ -680,9 +705,11 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 	const say = (line: string): void => { if (!json) emit(line); };
 	const { source, relative } = await loadSourceFile(root, file);
 
+	const inlineGuards: ResultGroup[] = [];
+
 	const result: CollectResult = { groups: [], candidates: [], compressed: [], unsupportedParameters: [] };
 	collect(source, source, minRows, new Set<Node>(), explainLine === undefined ? undefined : explainLine, result);
-	collectCompressed(source, source, result);
+	collectCompressed(source, source, result, inlineGuards);
 	const detected = [...result.groups].sort((left, right) => left.startLine - right.startLine);
 
 	const overlaps = overlapConflicts(detected);
@@ -698,6 +725,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 	say(`align-tables file=${relative} groups=${groups.length} misaligned=${groups.filter(group => group.edits.length > 0).length} edits=${totalEdits} compressed=${result.compressed.length} compressed-members=${compressedMembers} refused=${refused.length + result.unsupportedParameters!.length}${write ? " write=true" : ""}`);
 	for (const group of refused) say(`  ${String(group.startLine).padStart(4)}-${group.endLine}  ${group.kind} refused — ${refusals.get(group)}`);
 	for (const group of result.unsupportedParameters!) say(`  ${group.startLine}-${group.endLine}  ${group.kind} refused — ${group.reason}`);
+	for (const guard of inlineGuards) say(`  suggest  ${guard.kind}  line=${guard.startLine} rows=${guard.rows} — ${guard.reason}`);
 	for (const entry of result.compressed) say(`  compressed  interface-members  line=${entry.line} members=${entry.members} — expanding is a structural change, so it is not fixed automatically`);
 	for (const group of groups) {
 		const range    = group.startLine === group.endLine ? `${group.startLine}` : `${group.startLine}-${group.endLine}` ;
@@ -730,7 +758,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 		const resultGroups = [
 			...groups.map(group => resultGroup(group)),
 			...refused.map(group => resultGroup(group, refusals.get(group))),
-			...structuralFindings(result),
+			...structuralFindings(result, inlineGuards),
 		].sort((left, right) => left.startLine - right.startLine);
 
 		emit(JSON.stringify(envelope([{ file: relative, language: "typescript", mode: write ? "write" : "check", summary: summarize(resultGroups), groups: resultGroups, parse }]), null, 2));
