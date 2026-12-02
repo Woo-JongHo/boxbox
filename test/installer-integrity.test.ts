@@ -69,7 +69,7 @@ function preparedPayload(workspace: string, archive: string, engineSha256: unkno
 	mkdirSync(join(root, "plugin/skills/boxbox"), { recursive: true });
 	mkdirSync(join(root, "plugin/hooks"), { recursive: true });
 	writeFileSync(join(root, "plugin/skills/boxbox/SKILL.md"), "@BOXBOX_ENGINE_COMMAND@ doctor\n");
-	writeFileSync(join(root, "plugin/hooks/hooks.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{}] }], PostToolUse: [{ hooks: [{}] }], UserPromptSubmit: [{ hooks: [{}] }], Stop: [{ hooks: [{}] }] } }) + "\n");
+	writeFileSync(join(root, "plugin/hooks/hooks.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{}] }], PostToolUse: [{ hooks: [{}] }], Stop: [{ hooks: [{}] }] } }) + "\n");
 	writeFileSync(join(root, "bundle.json"), JSON.stringify(metadata) + "\n");
 	writeFileSync(join(root, ".boxbox-install-state.json"), JSON.stringify({ schema: 1, root: realpathSync(root), name: metadata.name, version: metadata.version, host: metadata.host, marketplace: metadata.marketplace, phase: "prepared" }) + "\n");
 	return root;

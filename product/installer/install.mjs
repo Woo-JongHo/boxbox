@@ -117,13 +117,15 @@ for (const path of documents) {
 	}
 }
 writeFileSync(configuration, JSON.stringify({ node, cli, skillCommand }, null, "\t") + "\n");
-const mcpServers = { boxbox: { command: node, args: [cli, "approval-mcp"] } };
-writeFileSync(join(plugin, ".mcp.json"), JSON.stringify({ mcpServers }, null, "\t") + "\n");
-if (metadata.host === "codex") {
-	const path = join(plugin, ".codex-plugin/plugin.json");
-	const manifest = JSON.parse(readFileSync(path, "utf8"));
-	manifest.mcpServers = "./.mcp.json";
-	writeFileSync(path, JSON.stringify(manifest, null, "\t") + "\n");
+const codexManifest = join(plugin, ".codex-plugin/plugin.json");
+if (!engineOnly || metadata.host !== "codex" || existsSync(codexManifest)) {
+	const mcpServers = { boxbox: { command: node, args: [cli, "approval-mcp"] } };
+	writeFileSync(join(plugin, ".mcp.json"), JSON.stringify({ mcpServers }, null, "\t") + "\n");
+	if (metadata.host === "codex") {
+		const manifest = JSON.parse(readFileSync(codexManifest, "utf8"));
+		manifest.mcpServers = "./.mcp.json";
+		writeFileSync(codexManifest, JSON.stringify(manifest, null, "\t") + "\n");
+	}
 }
 mkdirSync(join(plugin, "bin"), { recursive: true });
 for (const [path, text] of Object.entries(pathLaunchers(node, launcher))) writeFileSync(join(plugin, path), text, { mode: 0o755 });
@@ -131,7 +133,8 @@ for (const [path, text] of Object.entries(pathLaunchers(node, launcher))) writeF
 const hooksPath = join      (plugin, "hooks/hooks.json"     ) ;
 const hooks     = JSON.parse(readFileSync(hooksPath, "utf8")) ;
 for (const [event, mode] of [["SessionStart", "session"], ["PostToolUse", "post"], ["UserPromptSubmit", "approval"], ["Stop", "stop"]]) {
-	for (const group of hooks.hooks[event]) {
+	const groups = event === "UserPromptSubmit" ? hooks.hooks[event] ?? [] : hooks.hooks[event];
+	for (const group of groups) {
 		for (const hook of group.hooks) {
 			delete hook.commandWindows;
 			delete hook.args;
