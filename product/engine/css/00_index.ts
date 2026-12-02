@@ -30,59 +30,62 @@ interface CssRun {
 }
 
 interface CssAncestor {
-	readonly type      : string        ;
-	readonly name?     : string        ;
-	readonly params?   : string        ;
-	readonly selector? : string        ;
-	readonly parent?   : CssAncestor   ;
+	readonly type      : string      ;
+	readonly name?     : string      ;
+	readonly params?   : string      ;
+	readonly selector? : string      ;
+	readonly parent?   : CssAncestor ;
 }
 
-const ORDINARY_PROPERTY = /^-?[A-Za-z][A-Za-z0-9-]*$/u;
+const ORDINARY_PROPERTY     = /^-?[A-Za-z][A-Za-z0-9-]*$/u ;
+const DECLARATION_DELIMITER = /^[ \t]*:[ \t]*$/u           ;
 const STANDARD_BLOCK_AT_RULES = new Set([
 	"-moz-document", "-webkit-keyframes", "color-profile", "container", "counter-style", "document",
 	"font-face", "font-feature-values", "font-palette-values", "keyframes", "layer", "media", "page",
 	"property", "scope", "starting-style", "supports",
 ]);
-const PREPROCESSOR_VALUE    = /(?:#\{|@\{|\$\{|`|\$[_A-Za-z-][A-Za-z0-9_-]*|@[_A-Za-z-][A-Za-z0-9_-]*)/u;
-const PREPROCESSOR_SELECTOR = /(?:#\{|@\{|\$|^\s*[.#][A-Za-z_-][A-Za-z0-9_-]*\s*\()/u;
+const STANDARD_STATEMENT_AT_RULES = new Set(["charset", "custom-media", "import", "namespace"])                ;
+const PREPROCESSOR_VALUE          = /(?:#\{|@\{|\$\{|`|\$[_A-Za-z-][A-Za-z0-9_-]*|@[_A-Za-z-][A-Za-z0-9_-]*)/u ;
+const PREPROCESSOR_SELECTOR       = /(?:#\{|@\{|\$|^\s*[.#][A-Za-z_-][A-Za-z0-9_-]*\s*\()/u                    ;
+const UNKNOWN_AT_RULE_REASON      = "unknown or preprocessor CSS at-rule blocks are not alignable"             ;
 
 const errorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
 function refusalReason(node: Declaration, lines: readonly string[]): string | null {
 	const start = node.source?.start, end = node.source?.end;
-	if (!start || !end) return "CSS declaration source ranges are unavailable";
-	if (start.line !== end.line) return "multiline CSS declarations are not alignable";
-	if (node.prop.startsWith("--")) return "CSS custom properties are not alignable";
-	if (!ORDINARY_PROPERTY.test(node.prop)) return "only ordinary static CSS properties and descriptors are alignable";
+	if (!start || !end                           ) return "CSS declaration source ranges are unavailable";
+	if (start.line !== end.line                  ) return "multiline CSS declarations are not alignable";
+	if (node.prop.startsWith("--")               ) return "CSS custom properties are not alignable";
+	if (!ORDINARY_PROPERTY.test(node.prop)       ) return "only ordinary static CSS properties and descriptors are alignable";
 	if (PREPROCESSOR_VALUE.test(node.value ?? "")) return "CSS preprocessor values are not alignable";
-	if (node.parent?.type === "root") return "top-level CSS declarations are not alignable";
+	if (node.parent?.type === "root"             ) return "top-level CSS declarations are not alignable";
 	let ancestor = node.parent as CssAncestor | undefined;
 	while (ancestor && ancestor.type !== "root") {
 		if (ancestor.type === "rule" && PREPROCESSOR_SELECTOR.test(ancestor.selector ?? "")) return "CSS preprocessor selectors are not alignable";
 		if (ancestor.type === "atrule") {
-			if (!STANDARD_BLOCK_AT_RULES.has((ancestor.name ?? "").toLowerCase())) return "unknown or preprocessor CSS at-rule blocks are not alignable";
+			if (!STANDARD_BLOCK_AT_RULES.has((ancestor.name ?? "").toLowerCase())) return UNKNOWN_AT_RULE_REASON;
 			if (PREPROCESSOR_VALUE.test(ancestor.params ?? "")) return "CSS preprocessor at-rule parameters are not alignable";
 		}
 		ancestor = ancestor.parent;
 	}
 
 	const text = lines[start.line - 1] ?? "", indent = text.match(/^[ \t]*/u)?.[0] ?? "";
-	if (start.column !== indent.length + 1) return "only declarations occupying their own physical line are alignable";
+	if (start.column !== indent.length + 1)                   return "only declarations occupying their own physical line are alignable";
 	const prefix = text.slice(indent.length, indent.length + node.prop.length);
-	if (prefix !== node.prop) return "escaped or dynamically formed CSS properties are not alignable";
-	if (!/^[ \t]*:[ \t]*$/u.test(node.raws.between ?? "")) return "CSS declaration delimiter is not losslessly decomposable";
+	if (prefix !== node.prop)                                 return "escaped or dynamically formed CSS properties are not alignable";
+	if (!DECLARATION_DELIMITER.test(node.raws.between ?? "")) return "CSS declaration delimiter is not losslessly decomposable";
 	return null;
 }
 
 function rowOf(node: Declaration, sibling: number, lines: readonly string[]): CssRow | null {
 	const start = node.source?.start;
 	if (!start) return null;
-	const text     = lines[start.line - 1] ?? ""                              ;
-	const eol      = text.endsWith("\r") ? "\r" : ""                      ;
-	const body     = text.slice(0, text.length - eol.length)                   ;
-	const indent   = body.match(/^[ \t]*/u)?.[0] ?? ""                       ;
+	const text     = lines[start.line - 1] ?? ""                                               ;
+	const eol      = text.endsWith("\r") ? "\r" : ""                                           ;
+	const body     = text.slice(0, text.length - eol.length)                                   ;
+	const indent   = body.match(/^[ \t]*/u)?.[0] ?? ""                                         ;
 	const colon    = indent.length + node.prop.length + (node.raws.between ?? "").indexOf(":") ;
-	const property = body.slice(indent.length, indent.length + node.prop.length) ;
+	const property = body.slice(indent.length, indent.length + node.prop.length)               ;
 	return {
 		node, sibling, line: start.line, indent, property,
 		beforeColon : body.slice(indent.length + property.length, colon) ,
@@ -102,19 +105,26 @@ function parseCss(source: string): ParsedCss {
 	const rows: CssRow[] = [], unsupported: { line: number; reason: string }[] = [];
 	for (const parent of containers(root)) {
 		parent.nodes?.forEach((node: ChildNode, sibling: number) => {
+			if (node.type === "atrule") {
+				const name = node.name.toLowerCase();
+				if (!STANDARD_BLOCK_AT_RULES.has(name) && !STANDARD_STATEMENT_AT_RULES.has(name)) unsupported.push({
+					line   : node.source?.start?.line ?? 1 ,
+					reason : `unknown or preprocessor CSS at-rule @${node.name} is not alignable`
+				});
+			}
 			if (node.type !== "decl") return;
 			const reason = refusalReason(node, lines), line = node.source?.start?.line ?? 1;
-			if (reason) { unsupported.push({ line, reason }); return; }
+			if (reason) { if (reason !== UNKNOWN_AT_RULE_REASON) unsupported.push({ line, reason }); return; }
 			const row = rowOf(node, sibling, lines);
 			if (row) rows.push(row);
 		});
 	}
-	return { rows, unsupported };
+	return { rows, unsupported: unsupported.sort((left, right) => left.line - right.line) };
 }
 
 function runsOf(rows: readonly CssRow[]): readonly CssRow[][] {
-	const runs: CssRow[][] = [];
-	let current: CssRow[] = [];
+	const runs  : CssRow[][] = [] ;
+	let current : CssRow[]   = [] ;
 	for (const row of rows) {
 		const previous = current.at(-1);
 		if (
@@ -162,8 +172,8 @@ export function analyzeCss(source: string, file = "input.css"): { result: FileRe
 
 	const lines = source.split("\n");
 	const runs: CssRun[] = runsOf(parsed.rows).map(rows => {
-		const width = Math.max(...rows.map(row => row.property.length));
-		let edits = 0;
+		const width = Math.max(...rows.map(row => row.property.length)) ;
+		let edits   = 0                                                 ;
 		for (const row of rows) {
 			const after = alignedLine(row, width);
 			if (after !== lines[row.line - 1]) { lines[row.line - 1] = after; edits += 1; }
@@ -175,12 +185,12 @@ export function analyzeCss(source: string, file = "input.css"): { result: FileRe
 
 	const groups: ResultGroup[] = runs.map(run => {
 		return {
-			kind       : "css-declaration"                         ,
+			kind       : "css-declaration"                        ,
 			startLine  : run.rows[0]!.line                        ,
 			endLine    : run.rows.at(-1)!.line                    ,
 			rows       : run.rows.length                          ,
-			axes       : ["colon"]                               ,
-			state      : run.edits > 0 ? "FIXABLE" : "PASS"     ,
+			axes       : ["colon"]                                ,
+			state      : run.edits > 0 ? "FIXABLE" : "PASS"       ,
 			edits      : run.edits                                ,
 			context    : run.rows[0]!.node.parent?.type ?? "root" ,
 			separators : run.rows.map(row => ({ line: row.line, column: row.indent.length + row.property.length + row.beforeColon.length + 1 }))
@@ -211,7 +221,7 @@ function preservesParsedCss(before: string, after: string, beforeParsed: ParsedC
 			if (line === output) return true;
 			const beforeRow = beforeRows.get(index + 1), afterRow = afterRows.get(index + 1);
 			return Boolean(
-				beforeRow
+				   beforeRow
 				&& afterRow
 				&& /^[ \t]*$/u.test(beforeRow.beforeColon)
 				&& /^[ \t]*$/u.test(afterRow.beforeColon)

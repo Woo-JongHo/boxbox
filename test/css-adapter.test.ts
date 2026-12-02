@@ -109,4 +109,16 @@ describe("CSS declaration adapter", () => {
 		expect(comment.output       ).toContain("  a: 1; /* boundary */\n"                             ) ;
 		expect(shared.output        ).toContain("  a: 1; bb: 2;\n"                                     ) ;
 	});
+
+	test("reports unsupported at-rule statements once without blocking adjacent safe groups", () => {
+		const source   = ".x {\n  a: 1;\n  bb: 2;\n  ccc: 3;\n  @include mixin;\n  d: 4;\n  ee: 5;\n  fff: 6;\n}\n@unknown-widget x {\n  one: 1;\n  two: 2;\n  three: 3;\n}\n" ;
+		const analyzed = analyzeCss(source)                                                                                                                                    ;
+
+		expect(analyzed.result.groups).toHaveLength(2) ;
+		expect(analyzed.result.unsupported).toEqual([
+			{ line: 5, reason: "unknown or preprocessor CSS at-rule @include is not alignable" },
+			{ line: 10, reason: "unknown or preprocessor CSS at-rule @unknown-widget is not alignable" },
+		]);
+		expect(analyzed.output).toContain("  a   : 1;\n  bb  : 2;\n  ccc : 3;\n  @include mixin;\n  d   : 4;\n  ee  : 5;\n  fff : 6;\n") ;
+	});
 });
