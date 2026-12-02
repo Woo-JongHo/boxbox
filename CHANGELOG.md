@@ -5,18 +5,21 @@ All notable changes to this project are documented here. The format follows
 installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
 documentation when preparing a GitHub release.
 
-## [Unreleased]
+## [0.2.11] - 2026-12-02
 
 ### Added
 
-- Engine artifacts record the installed CLI SHA-256 and source commit provenance. The installer verifies that exact
-  CLI fingerprint after installation, distinguishing different runtime bundles that share a package version.
+- Engine packages record the build commit and a SHA-256 fingerprint of the CLI. The installer verifies the installed CLI against its host payload before registration. See [#73](https://github.com/Woo-JongHo/boxbox/pull/73).
+- `approval-preview` shows the file, source digest, rule, line ranges and verified examples for a proposed alignment. The preview is read-only. Align still requires matching human approval. See [#76](https://github.com/Woo-JongHo/boxbox/pull/76).
+
+### Changed
+
+- TypeScript checks reuse parsing and approval evidence within one inspection. Align rechecks source bytes and approval evidence before writing. See [#74](https://github.com/Woo-JongHo/boxbox/pull/74).
+- PostToolUse can reuse a previous inspection when the source, tools, configuration and approval context still match. Stop inspects the current source again. Recovery findings include the location and next action when available. See [#75](https://github.com/Woo-JongHo/boxbox/pull/75).
 
 ### Fixed
 
-- TypeScript alignment uses the parser's slash and JSX boundaries when checking whitespace preservation, so an
-  unrelated regular expression inside JSX no longer refuses a safe interface alignment. Changed regex or JSX text,
-  stale parser snapshots and ambiguous slash contexts remain refused (#62).
+- An unrelated regular expression in JSX no longer blocks safe alignment of a TypeScript interface. Changed regex literals or JSX text, stale parser snapshots and ambiguous slash contexts still cause refusal. See [#62](https://github.com/Woo-JongHo/boxbox/issues/62).
 
 ## [0.2.10] - 2026-12-02
 
