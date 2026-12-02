@@ -52,8 +52,9 @@ Use this manual authoring workflow when the user requests BoxBox-style CSS. The 
 exclude `.css`. Keep a CSS review or preview read-only, and edit only the stylesheets the user authorized.
 
 1. Parse the stylesheet with the project's CSS parser. Find at least three adjacent, single-line declarations with the
-   same role and indentation in one block. Blank lines, comments, nested nodes, and multiline declarations end a group.
-   Skip generated and minified stylesheets, CSS-in-JS, custom properties, and syntax the parser cannot identify safely.
+   same role and indentation in one block. Include ordinary properties and descriptors such as those in `@font-face`.
+   Blank lines, comments, nested nodes, and multiline declarations end a group. Skip generated and minified stylesheets,
+   CSS-in-JS, preprocessor syntax, custom properties, and syntax the parser cannot identify safely.
 2. Align only the gap before each property's colon. Set the colon column one space beyond the longest property name.
    Preserve values and the spacing after the colon, comments, selectors, declaration order, indentation, and line endings.
 
@@ -65,12 +66,12 @@ exclude `.css`. Keep a CSS review or preview read-only, and edit only the styles
    }
    ```
 
-3. Reparse and verify that the diff contains only the intended horizontal whitespace. Compare production CSS before
-   and after when a project build is available. Report the edit as manual CSS authoring and state what was verified.
+3. Reparse and verify that the diff contains only the intended horizontal whitespace and a second pass proposes zero
+   edits. Compare production CSS before and after when a project build is available. Report what the manual check verified.
 
-## Running the engine
+## Running the native engine
 
-Run native BoxBox commands through the bundled launcher. The standard shim requires `BOXBOX_CLI` to point to a locally installed engine; the BoxBox npm installer configures its own launcher during installation. Never fetch `boxbox` from npm: that registry name is owned by an unrelated package.
+Every check and fix goes through the bundled launcher. The standard shim requires `BOXBOX_CLI` to point to a locally installed engine; the BoxBox npm installer configures its own launcher during installation. Never fetch `boxbox` from npm: that registry name is owned by an unrelated package.
 
 ```bash
 "<PLUGIN_ROOT>/scripts/boxbox" doctor                      # runtime, parser, config and approval data status
