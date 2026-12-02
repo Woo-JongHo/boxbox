@@ -85,7 +85,7 @@ fails. Explicit Align applies approved independent groups and reports skipped ra
 Use `boxbox mode off` to disable inspection. Explicit `boxbox mode align` remains the opt-in post-edit write mode.
 See [workflow selection and verification limits](docs/user/modes.md).
 
-The unreleased checkout CLI checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
+The 0.2.11 release candidate checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
 JSON and YAML alignment is deliberately narrow:
 three or more adjacent, same-level, single-line scalar mapping entries. It reports unsupported rows separately and
 leaves them unchanged. YAML block scalars, anchors, aliases, tags, complex keys, flow collections, sequences,
@@ -93,7 +93,7 @@ directives and document markers are outside this alignment slice. The engine pat
 the recommended preset still authorizes writes for only the TypeScript and Python rules below; JSON/YAML writes need
 their own complete local or future preset approval proof.
 
-In the unreleased checkout, CSS Check detects at least three adjacent, single-line declarations in one block at the
+In the 0.2.11 candidate, CSS Check detects at least three adjacent, single-line declarations in one block at the
 same indentation. Comments, blank lines, mixed indentation, multiline declarations and nested nodes break candidate
 groups. Custom properties are reported and unchanged; CSS-in-JS and
 preprocessor files are outside `.css` discovery. CSS Align changes only whitespace before declaration colons and
@@ -218,7 +218,7 @@ sources; `--copy` creates a managed copy. Development authoring hooks require se
 
 | Surface | Coverage |
 | --- | --- |
-| Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`, unreleased) |
+| Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`, 0.2.11 candidate) |
 | Default preset write authorization | Five rules only: four TypeScript declaration shapes and Python simple assignments |
 | Development alignment engines | The same five languages; other line-engine languages were removed on 2026-10-22 |
 | TypeScript detection | TypeScript 7 AST tools and a table-kind registry |
@@ -226,7 +226,7 @@ sources; `--copy` creates a managed copy. Development authoring hooks require se
 | Python detection | Document-local CPython AST/token analysis feeding the shared line engine and bounded row profiles |
 | CSS detection | PostCSS 8.5.34; adjacent runs of 3+ single-line declarations with a `colon` axis |
 
-The unreleased checkout has five engine surfaces, while the published 0.2.8 capability table above remains a four-language release. Only TypeScript and Python have default write approvals. JSON/YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
+The 0.2.11 candidate supports five languages. The table above records the four languages and package size measured for 0.2.8. Only TypeScript and Python have default write approvals. JSON/YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
 
 ## Project settings and rules
 

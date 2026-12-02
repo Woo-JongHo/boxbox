@@ -66,7 +66,7 @@ import      {
                                                                          } from "@/common/39_recovery.ts"           ;
 import type { RecoveryReport                                              } from "@/common/39_recovery.ts"           ;
 
-export const CLI_VERSION = "0.2.10";
+export const CLI_VERSION = "0.2.11";
 
 const HELP = `Usage: boxbox <command> [options]
 

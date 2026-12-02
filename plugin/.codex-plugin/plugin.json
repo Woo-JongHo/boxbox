@@ -1,6 +1,6 @@
 {
 	"name": "boxbox",
-	"version": "0.2.10",
+	"version": "0.2.11",
 	"description": "Guides writing and refactoring TypeScript and Python, with syntax and tabular checks for TypeScript, Python, JSON, YAML and CSS and human-approved whitespace alignment.",
 	"author": {
 		"name": "Woo-JongHo"
