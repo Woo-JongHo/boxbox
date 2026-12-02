@@ -16,6 +16,9 @@ In command examples, replace `<SKILL>` with the path of the folder containing th
 - Uniformity does not mean stretching every row to the longest one. It means removing unnecessary differences so same-role rows share the same minimal composition.
 - First find the minimal common form of the repeated rows. The structure shared by normal rows that differ only by name is the table's base form.
 - Before aligning, find the exceptional elements that make repeated rows long.
+- In Write/Refactor, use blank lines between adjacent declarations with different roles. Measure a long lookup initializer, output arrays and cursor state within their respective groups.
+- Keep a simple value choice such as `enabled ? on : off` compact. If a conditional hides a mutation, put the guarded operations in execution order and preserve lazy evaluation. Consider naming an identical state transition shared by two paths.
+- When a private helper consumes several fields of one existing spec, consider passing that spec and deriving offsets inside the helper.
 - Separate base elements from exceptional elements. If one exceptional element widens the whole table, first reconsider whether that element is a necessary structure.
 - Classify exceptional elements as `required domain information`, `boundary-only information`, `implementation detail`, or `duplicate expression`.
 - Check up to the call sites whether the element is a required domain contract or an implementation detail leaking into an outer interface.
@@ -58,6 +61,7 @@ Decide in this order:
 - Each same-role declaration or execution is one row.
 - Identifiers, separators, keywords, types, statements and notes are comparable columns and cells.
 - When `( )`, `{ }` or `< >` contain another repeated structure, build a sub-table inside that cell.
+- In a vertical call, put one argument per row and align the existing commas within that list. Nested calls own their comma columns. Preserve the final argument's original comma presence.
 - Apply tabular alignment when three or more comparable same-role rows are contiguous. Exceptions confirmed by the user: `=` declaration tables and imports align from two rows. Other two-row groups are reported as pairs and never fixed automatically; `--min-rows` cannot go below 3 for fixes.
 - A contract mixing JSDoc, optional capabilities and different lifecycle responsibilities — such as a public Port — is not one table. Its separate method/capability units retain their boundaries; do not insert inner spaces to align the closing `>` of return types. Per-field JSDoc alone does not split same-role data properties: their name, colon and type boundaries remain one table.
 - Column 120 is a signal to consider structural splitting when creating a new alignment, not a ceiling for dismantling a canonical grid. Preserve the syntax axes of an existing grid the user accepted, regardless of width.

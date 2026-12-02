@@ -423,36 +423,104 @@ function overlapConflicts(groups: readonly TableGroup[]): ReadonlySet<TableGroup
 
 /** Read-only observation of the registered runs and plans used by the aligner. */
 export function measureTypeScriptGroups(source: SourceFile, minRows = 3): readonly MeasurementGroup[] {
-	const observed : { group: TableGroup; run: readonly DetectedRow[]; aligned: AlignedRows }[] = []                                                                                                                       ;
-	const result   : CollectResult                                                              = { groups: [], candidates: [], compressed: [], observe: (group, run, aligned) => observed.push({ group, run, aligned }) } ;
+	const observed: {
+		group   : TableGroup             ;
+		run     : readonly DetectedRow[] ;
+		aligned : AlignedRows            ;
+	}[] = [];
+
+	const result: CollectResult = {
+		groups     : [] ,
+		candidates : [] ,
+		compressed : [] ,
+		observe    : (group, run, aligned) => observed.push({ group, run, aligned })
+	};
+
 	collect(source, source, minRows, new Set<Node>(), undefined, result);
 	collectCompressed(source, source, result);
 	const overlaps = overlapConflicts(result.groups);
+
+	function unmeasurableReason(group: TableGroup, missingTarget: boolean): string | undefined {
+		if (overlaps.has(group)                                     ) return "alignment edits overlap another group";
+		if (group.vertical                                          ) return "vertical outlier requires structural authoring";
+		if (group.skipped.length || missingTarget                   ) return "axis has no horizontal planner target";
+		if (group.edits.length > 0 && !groupPreserved(source, group)) return "preservation refused the group";
+
+		return undefined;
+	}
+
 	const groups: MeasurementGroup[] = observed.map(({ group, run, aligned }) => {
 		const axes = new Map<string, MeasurementPoint[]>();
 		for (const row of run) for (const boundary of row.boundaries) {
 			const points = axes.get(boundary.axis) ?? []                                               ;
 			const line   = source.getLineAndCharacterOfPosition(boundary.at).line + 1                  ;
 			const target = row.vertical === undefined ? aligned.targets.get(boundary.axis) : undefined ;
-			points.push({ rowLine: line, currentColumn: boundary.alignColumn ?? displayColumn(source, boundary.at), targetColumn: target ?? null, anchor: boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical", editable: !boundary.measureOnly, ...(target === undefined ? { reason: "axis has no horizontal planner target" } : {}) });
+
+			points.push({
+				rowLine       : line                                                                                ,
+				currentColumn : boundary.alignColumn ?? displayColumn(source, boundary.at)                          ,
+				targetColumn  : target ?? null                                                                      ,
+				anchor        : boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical" ,
+				editable      : !boundary.measureOnly                                                               ,
+				...(target === undefined ? { reason: "axis has no horizontal planner target" } : {})
+			});
 			axes.set(boundary.axis, points);
 		}
-		const missing = [...axes.values()].some(points => points.some(point => point.targetColumn === null))                                                                                                                                                                                                                                                          ;
-		const reason  = group.conflict ?? (overlaps.has(group) ? "alignment edits overlap another group" : group.vertical ? "vertical outlier requires structural authoring" : aligned.skipped.length || missing ? "axis has no horizontal planner target" : group.edits.length > 0 && !groupPreserved(source, group) ? "preservation refused the group" : undefined) ;
-		return { kind: group.kind, rowLines: run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1), axes: [...axes].map(([axis, points]) => ({ axis, points })), state: reason ? "UNMEASURABLE" : group.edits.length ? "MISMATCH" : "MATCH", ...(reason ? { reason } : {}) };
+
+		const missing = [...axes.values()].some(points => points.some(point => point.targetColumn === null)) ;
+		const reason  = group.conflict ?? unmeasurableReason(group, missing)                                 ;
+
+		return {
+			kind     : group.kind                                                                               ,
+			rowLines : run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1) ,
+			axes     : [...axes].map(([axis, points]) => ({ axis, points }))                                    ,
+			state    :
+				reason             ? "UNMEASURABLE" :
+				group.edits.length ? "MISMATCH"     :
+				                     "MATCH",
+			...(reason ? { reason } : {})
+		};
 	});
-	const pairs: CollectResult = { groups: [], candidates: [], compressed: [], observe: (group, run) => {
-		if (run.length !== 2 || observed.some(item => item.run.some(row => run.some(pair => pair.node === row.node)))) return;
-		const axes = new Map<string, MeasurementPoint[]>();
-		for (const row of run) for (const boundary of row.boundaries) {
-			const points = axes.get(boundary.axis) ?? [];
-			points.push({ rowLine: source.getLineAndCharacterOfPosition(boundary.at).line + 1, currentColumn: boundary.alignColumn ?? displayColumn(source, boundary.at), targetColumn: null, anchor: boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical", editable: !boundary.measureOnly, reason: "pair below minimum row count" });
-			axes.set(boundary.axis, points);
+
+	const pairs: CollectResult = {
+		groups     : [] ,
+		candidates : [] ,
+		compressed : [] ,
+		observe    : (group, run) => {
+			if (run.length !== 2 || observed.some(item => item.run.some(row => run.some(pair => pair.node === row.node)))) return;
+
+			const axes = new Map<string, MeasurementPoint[]>();
+			for (const row of run) for (const boundary of row.boundaries) {
+				const points = axes.get(boundary.axis) ?? [];
+
+				points.push({
+					rowLine       : source.getLineAndCharacterOfPosition(boundary.at).line + 1                          ,
+					currentColumn : boundary.alignColumn ?? displayColumn(source, boundary.at)                          ,
+					targetColumn  : null                                                                                ,
+					anchor        : boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical" ,
+					editable      : !boundary.measureOnly                                                               ,
+					reason        : "pair below minimum row count"
+				});
+				axes.set(boundary.axis, points);
+			}
+
+			groups.push({
+				kind     : group.kind                                                                               ,
+				rowLines : run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1) ,
+				axes     : [...axes].map(([axis, points]) => ({ axis, points }))                                    ,
+				state    : "UNMEASURABLE"                                                                           ,
+				reason   : "pair below minimum row count"
+			});
 		}
-		groups.push({ kind: group.kind, rowLines: run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1), axes: [...axes].map(([axis, points]) => ({ axis, points })), state: "UNMEASURABLE", reason: "pair below minimum row count" });
-	} };
+	};
 	collect(source, source, 2, new Set<Node>(), undefined, pairs);
-	for (const entry of result.compressed) groups.push({ kind: "compressed-interface", rowLines: [entry.line], axes: [], state: "UNMEASURABLE", reason: "interface members share one physical line" });
+	for (const entry of result.compressed) groups.push({
+		kind     : "compressed-interface" ,
+		rowLines : [entry.line]           ,
+		axes     : []                     ,
+		state    : "UNMEASURABLE"         ,
+		reason   : "interface members share one physical line"
+	});
 	return groups;
 }
 

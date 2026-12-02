@@ -110,14 +110,21 @@ Every check and fix goes through the bundled launcher. The standard shim require
    Then build a boundary inventory for the requested rows: name each cell, its syntax boundary and its comparison region.
    For a member call, inspect `receiver | final . | method | ( | arguments | )`; for a guard, inspect `condition | return | value`.
    Match roles and nesting depth before matching punctuation. Function signatures, bodies and call sites have separate
-   regions. Per-field JSDoc alone does not change the role of ordinary data properties: same-role fields
+   regions. For a vertical call, put one argument per row and align the existing commas within that argument list.
+   Give a nested call its own comma column and preserve the final argument's original comma presence.
+   Per-field JSDoc alone does not change the role of ordinary data properties: same-role fields
    share one name/colon/type table. The bounded `documented-data-members` kind handles required properties in data-only
    interfaces; documented Port methods and optional capabilities retain their separate boundaries. Read the rule's
    actual scope and a counterexample before applying an exception. For member calls, early returns or nested type members, read
    [column-sharing regions](references/readability-contract.md#column-sharing-regions) before choosing widths or moving rows.
 3. Author the requested implementation or structural improvement. Preserve execution order, public contracts and meaningful
-   differences. An overlong exception is a reason to inspect responsibility and data flow, not permission to add abstractions
-   just to shorten a column. Structural guidance is advisory; report unsupported patterns instead of inventing approval data.
+   differences. Separate adjacent declarations by role with blank lines before measuring widths. A long lookup
+   initializer sets the width of its own group. Cursor state and output arrays each use their own widths.
+   Keep a simple value choice such as `enabled ? on : off` on one row. When a conditional hides a state change,
+   write the guarded steps in execution order and keep fallbacks lazy. If two paths perform the same state transition,
+   consider naming it once. When a private helper consumes fields from one existing spec, consider passing the spec
+   and deriving its offsets inside the helper. Introduce helpers only for an identifiable responsibility.
+   Structural guidance is advisory; report unsupported patterns instead of inventing approval data.
    An explicit user request for a local layout change can guide this authoring pass; it does not create reusable preset
    approval or bypass the deterministic Align procedure.
    When authoring or normalizing internal imports, follow the target project's import conventions and package
