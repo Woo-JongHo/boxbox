@@ -1,6 +1,7 @@
 import      { createHash                                         } from "node:crypto"       ;
 import type { Hash                                               } from "node:crypto"       ;
 import      { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs"           ;
+import type { BigIntStats                                        } from "node:fs"           ;
 import      { createRequire                                      } from "node:module"       ;
 import      { dirname, extname, join, resolve                    } from "node:path"         ;
 import      { fileURLToPath                                      } from "node:url"          ;
@@ -28,8 +29,7 @@ interface Budget {
 const MAX_ENTRIES = 10_000            ;
 const MAX_BYTES   = 512 * 1024 * 1024 ;
 
-function stableStamp(path: string): string {
-	const status = lstatSync(path, { bigint: true });
+function stableStamp(status: BigIntStats): string {
 	return [status.dev, status.ino, status.mode, status.size, status.mtimeNs, status.ctimeNs].join(":");
 }
 
@@ -40,23 +40,24 @@ function hashPath(hash: Hash, input: string, budget: Budget): void {
 	const visit = (path: string, depth: number): void => {
 		budget.entries += 1;
 		if (budget.entries > MAX_ENTRIES || depth > 32) throw new Error("inspection identity traversal limit");
-		const before = stableStamp(path) ;
-		const status = lstatSync  (path) ;
+		const status = lstatSync  (path, { bigint: true }) ;
+		const before = stableStamp(status                ) ;
 		if (status.isSymbolicLink()) throw new Error("inspection identity contains an internal link");
-		hash.update(JSON.stringify([path, status.mode]));
+		hash.update(JSON.stringify([path, Number(status.mode)]));
 		if (status.isDirectory()) {
 			const names = readdirSync(path).sort();
 			hash.update(JSON.stringify(names));
 			for (const name of names) visit(join(path, name), depth + 1);
 		} else if (status.isFile()) {
-			budget.bytes += status.size;
+			const size = Number(status.size);
+			budget.bytes += size;
 			if (budget.bytes > MAX_BYTES) throw new Error("inspection identity byte limit");
 			const bytes = readFileSync(path);
-			if (bytes.length !== status.size) throw new Error("inspection identity changed while reading");
+			if (bytes.length !== size) throw new Error("inspection identity changed while reading");
 			hash.update(JSON.stringify([bytes.length]));
 			hash.update(bytes);
 		} else throw new Error("inspection identity requires regular files");
-		if (stableStamp(path) !== before) throw new Error("inspection identity changed while reading");
+		if (stableStamp(lstatSync(path, { bigint: true })) !== before) throw new Error("inspection identity changed while reading");
 	};
 	visit(physical, 0);
 	if (realpathSync(input) !== physical) throw new Error("inspection identity link changed");

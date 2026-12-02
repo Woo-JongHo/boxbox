@@ -3,6 +3,13 @@ import      { createHash                  } from "node:crypto";
 
 import      { assertAlignmentOnly        } from "@/common/10_alignment-only.ts"        ;
 import      { comparePythonStructure     } from "@/common/08_parse-check.ts"            ;
+import      {
+              approvalRecovery           ,
+              boundedRecovery            ,
+              operationRecovery          ,
+              PipelineError              ,
+              PipelineSafetyError
+                                         } from "@/common/39_recovery.ts"              ;
 import      { evaluateApproval           } from "@/common/18_approval-gate.ts"           ;
 import      { structuredOptions          } from "@/common/15_project-config.ts"          ;
 import      { toTableGroup               } from "@/common/22_align-cli.ts"                ;
@@ -122,7 +129,7 @@ function applyPlans(source: string, plans: readonly TablePlan[]): string {
 	const chunks: string[] = [] ;
 
 	for (const edit of edits) {
-		if (cursor > edit.start) throw new Error("selected alignment edits overlap");
+		if (cursor > edit.start) throw new PipelineSafetyError("selected alignment edits overlap");
 
 		chunks.push(source.slice(cursor, edit.start), edit.text);
 		cursor = edit.end;
@@ -144,7 +151,7 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 	if (!Buffer.from(text, "utf8").equals(source)) throw new Error("approval preview requires valid UTF-8 source bytes");
-	await requireValidSyntax(options, working);
+	await requireValidSyntax(options, working, display);
 
 	const plans    = await plansFor(options, working, text)                                                                            ;
 	const matching = plans.filter(plan => lookupKeyOf(options.language, plan.group.context, plan.group.kind, plan.group.axes) === key) ;
@@ -202,7 +209,7 @@ function verifyOwnedLines(before: string, after: string, language: PublicLanguag
 
 	for (let index = 0; index < left.length; index += 1) {
 		if (left[index] === right[index]) continue;
-		if (!selected.some(({ group }) => containsLine(group, index + 1))) throw new Error(`alignment changed a line outside the approved selection: L${index + 1}`);
+		if (!selected.some(({ group }) => containsLine(group, index + 1))) throw new PipelineSafetyError(`alignment changed a line outside the approved selection: L${index + 1}`);
 	}
 }
 
@@ -210,9 +217,9 @@ function description(group: SkippedAlignmentGroup): string {
 	return `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`;
 }
 
-async function requireValidSyntax(options: FormatPipelineOptions, working: string): Promise<void> {
+async function requireValidSyntax(options: FormatPipelineOptions, working: string, display: string): Promise<void> {
 	const syntax = await validateSyntax({ root: options.root, file: working, language: options.language });
-	if (syntax.status !== "valid") throw new Error(`input does not parse (${syntax.tool}): ${syntax.diagnostics.join(", ")}`);
+	if (syntax.status !== "valid") throw new PipelineError(`input does not parse (${syntax.tool}): ${syntax.diagnostics.join(", ")}`, operationRecovery(display, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
 }
 
 /** Applies only the original approved groups and proves that their identities survive each pass. */
@@ -220,7 +227,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 
-	await requireValidSyntax(options, working);
+	await requireValidSyntax(options, working, display);
 
 	const plans                                   = await plansFor(options, working, text) ;
 	const selection                               = new Map<string, TablePlan>()           ;
@@ -267,7 +274,11 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	}
 
 	if (approvals.size === 0) {
-		if (skippedGroups.length === 0) throw new Error("no verified approval rule applies to this file");
+		if (skippedGroups.length === 0) {
+			const reason  = "no verified approval rule applies to this file"                                          ;
+			const missing = plans.map(({ group }) => approvalRecovery(display, group, keyOf(group), proofFor(group))) ;
+			throw new PipelineError(reason, missing.length ? boundedRecovery(missing) : operationRecovery(display, "unsupported", reason));
+		}
 		const first   = skippedGroups[0]!                                                        ;
 		const visible = skippedGroups.slice(0, 5).map(description)                               ;
 		const rest    = skippedGroups.length - visible.length                                    ;
@@ -287,23 +298,23 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 
 		if (options.language === "typescript") {
 			const layout = await compareTypeScriptLayout(options.root, working, current, candidate);
-			if (layout.status !== "preserved") throw new Error(`layout preservation failed: ${layout.reason}`);
+			if (layout.status !== "preserved") throw new PipelineSafetyError(`layout preservation failed: ${layout.reason}`);
 		}
 		if (options.language === "python") {
 			const structure = comparePythonStructure(current, candidate);
-			if (structure.status !== "ok") throw new Error(`Python AST preservation failed: ${structure.delta.join(", ")}`);
+			if (structure.status !== "ok") throw new PipelineSafetyError(`Python AST preservation failed: ${structure.delta.join(", ")}`);
 		}
 
 		writeFileSync(working, candidate);
 		current = candidate;
 
-		await requireValidSyntax(options, working);
+		await requireValidSyntax(options, working, display);
 		const verified = await plansFor(options, working, candidate);
 		for (const [index, [id, initial]] of [...selection].entries()) {
 			const same = verified.filter(plan => identity(plan.group) === id) ;
 			const plan = same[0]                                              ;
 			if (!plan || same.length !== 1 || plan.group.state === "REFUSE" || plan.group.state === "SUGGEST" || plan.vertical || conflicts(plan, verified)) {
-				throw new Error(`alignment selection changed at L${initial.group.startLine}-${initial.group.endLine}`);
+				throw new PipelineSafetyError(`alignment selection changed at L${initial.group.startLine}-${initial.group.endLine}`);
 			}
 			selected[index] = plan;
 		}
@@ -317,9 +328,9 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 			const approval = proofFor(group);
 			return approval.status === "approved" && approval.writable;
 		});
-		if (nextEligible) throw new Error("alignment introduced a newly eligible group");
+		if (nextEligible) throw new PipelineSafetyError("alignment introduced a newly eligible group");
 	}
 
-	if (selected.some(plan => plan.edits.length > 0)) throw new Error("alignment did not reach a byte fixed point");
+	if (selected.some(plan => plan.edits.length > 0)) throw new PipelineSafetyError("alignment did not reach a byte fixed point");
 	return { approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalTypeScriptSource };
 }

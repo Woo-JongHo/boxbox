@@ -96,6 +96,26 @@ Dry-run records changed lines as `{line, before, after}` before restoring the wo
 atomic replacement checks remain required. Write/Refactor occur in the host agent and use separate syntax/type,
 behavior and relevant performance verification; see [the workflow contract](../user/modes.md).
 
+### Recovery and incremental hooks
+
+Source Check reports up to 20 recovery issues in `formatReadiness.recovery` and counts further issues in
+`omitted`. A finding carries the file, line range, category, reason, responsible owner and next action.
+Syntax diagnostics use the reported source line where the parser provides one. A line range after formatter
+execution describes the formatted candidate. Refused writes return `error.recovery`, failed canonical checks
+return `canonical.recovery`, and failed batch items carry their own `recovery`. Selective Align retains
+`skippedGroups` and supplies recovery for the skipped ranges, including when other approved groups are written.
+Approval findings carry the exact lookup key. Advice to continue an authorized Write or Refactor grants no
+automatic-write approval.
+
+PostToolUse can reuse TypeScript, JSON and YAML source results within a session. It checks the source path
+and contents, mode, effective project roots with their config and approval proof, engine, rules, runtime,
+parser and environment. The TypeScript parser records the filesystem values it actually observes.
+The hook checks these dependencies and the context again before publishing a result. A valid hit preserves
+the existing cache entry. An uncertain fingerprint, corrupt entry or unavailable parser triggers inspection.
+Python files receive a fresh inspection. Stop freshly inspects all supported session changes and never writes
+source. Receipt sidecars ending in `.json.inspection` record fresh inspections, cache hits, misses and elapsed
+inspection time. The receipt's checked-file count includes reused results.
+
 ### Language matrix
 
 | Language | Detector | Parser tool used by the engine write gate | Public format |
