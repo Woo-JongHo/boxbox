@@ -35,7 +35,7 @@ export interface TablePlan {
 	readonly vertical : boolean         ;
 }
 
-type SkipCategory = "approval" | "structural" | "safety" | "overlap";
+type SkipCategory = "approval" | "structural" | "safety" | "overlap" | "outside-request";
 
 export interface SkippedAlignmentGroup {
 	readonly kind      : string            ;
@@ -127,14 +127,15 @@ function applyPlans(source: string, plans: readonly TablePlan[]): string {
 }
 
 export interface AlignmentProposal {
-	readonly key        : string                                                                                                   ;
-	readonly groups     : readonly { readonly startLine: number; readonly endLine: number; readonly kind: string }[]               ;
-	readonly examples   : readonly { readonly label: "fixed" | "preservation"; readonly before: string; readonly after: string }[] ;
-	readonly sourceHash : string                                                                                                   ;
+	readonly key           : string                                                                                                   ;
+	readonly groups        : readonly { readonly startLine: number; readonly endLine: number; readonly kind: string }[]               ;
+	readonly examples      : readonly { readonly label: "fixed" | "preservation"; readonly before: string; readonly after: string }[] ;
+	readonly candidateHash : string                                                                                                   ;
+	readonly sourceHash    : string                                                                                                   ;
 }
 
 /** Builds a read-only proposal only from an exact fixable engine selection on the current source bytes. */
-export async function prepareAlignmentProposal(options: FormatPipelineOptions, working: string, display: string, key: string): Promise<AlignmentProposal> {
+export async function prepareAlignmentProposal(options: FormatPipelineOptions, working: string, display: string, key: string, includeApproved = false): Promise<AlignmentProposal> {
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 	if (!Buffer.from(text, "utf8").equals(source)) throw new Error("approval preview requires valid UTF-8 source bytes");
@@ -149,7 +150,7 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 	if (selected.some(plan => plans.some(other => other !== plan && overlaps(plan.group, other.group)))) throw new Error("exact rule key overlaps another detected group");
 
 	const approval = evaluateApproval(options.registry, { key, file: display }, options.resolveDocument);
-	if (approval.status === "approved" && approval.writable) throw new Error("exact rule key is already approved for this file");
+	if (!includeApproved && approval.status === "approved" && approval.writable) throw new Error("exact rule key is already approved for this file");
 	if (approval.status === "rejected" || approval.status === "conflict") throw new Error(`exact rule key cannot be proposed: ${approval.reasons.join(", ")}`);
 
 	const candidate = applyPlans(text, selected)                                                                           ;
@@ -182,9 +183,10 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 
 	return {
 		key,
-		groups     : selected.map(({ group }) => ({ startLine: group.startLine, endLine: group.endLine, kind: group.kind }))             ,
-		examples   : [...fixed, { label: "preservation", before: unchanged || before.join("\n"), after: unchanged || after.join("\n") }] ,
-		sourceHash : `sha256:${createHash("sha256").update(source).digest("hex")}`                                                       ,
+		groups        : selected.map(({ group }) => ({ startLine: group.startLine, endLine: group.endLine, kind: group.kind }))             ,
+		examples      : [...fixed, { label: "preservation", before: unchanged || before.join("\n"), after: unchanged || after.join("\n") }] ,
+		candidateHash : `sha256:${createHash("sha256").update(candidate).digest("hex")}`                                                    ,
+		sourceHash    : `sha256:${createHash("sha256").update(source).digest("hex")}`                                                       ,
 	};
 }
 
@@ -232,6 +234,10 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 
 	for (const plan of plans) {
 		const { group } = plan;
+		if (options.approvalSelection && keyOf(group) !== options.approvalSelection.key) {
+			if (group.state !== "PASS") skip(group, "outside-request", ["outside the requested rule"]);
+			continue;
+		}
 		if (group.state === "SUGGEST" || group.state === "REFUSE") {
 			skip(group, group.state === "SUGGEST" ? "structural" : "safety", [group.reason ?? "engine safety refusal"]);
 			continue;
@@ -304,6 +310,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 		// An edit may expose a newly eligible shape outside the selected ranges.
 		const nextEligible = verified.some(plan => {
 			const { group } = plan;
+			if (options.approvalSelection && keyOf(group) !== options.approvalSelection.key) return false;
 			if (group.state !== "FIXABLE" || selection.has(identity(group)) || plan.vertical || conflicts(plan, verified)) return false;
 
 			const approval = proofFor(group);

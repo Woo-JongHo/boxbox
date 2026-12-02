@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import      { readFileSync, realpathSync, writeFileSync       } from "node:fs"                             ;
 import      { relative, resolve                               } from "node:path"                           ;
 import      { resolveFormatterExecutable, runFormatterProcess } from "@/common/14_formatter-process.ts"    ;
@@ -65,6 +66,8 @@ export interface FormatPipelineOptions {
 	/** Restricts edits to horizontal whitespace between tokens and prohibits external formatters. */
 	readonly alignmentOnly?  : boolean          ;
 	readonly registry        : ApprovalRegistry ;
+	/** Constrain a one-time host reply to the exact proposed rule and input/output bytes. */
+	readonly approvalSelection?: { readonly key: string; readonly sourceHash: string; readonly candidateHash: string };
 	readonly resolveDocument : DocumentResolver ;
 	/** Runs the same working-copy verification but restores the working copy before replacing the original. */
 	readonly dryRun?         : boolean           ;
@@ -206,6 +209,7 @@ async function cycle(options: FormatPipelineOptions, working: string, display: s
 
 /** Applies the optional formatter and BoxBox twice to the working copy to prove a fixed point, then replaces the original exactly once. */
 export async function runFormatPipeline(given: FormatPipelineOptions): Promise<FormatPipelineResult> {
+	if (given.approvalSelection && !given.alignmentOnly) throw new PipelineSafetyError("An approval request requires alignment-only mode");
 	if (given.alignmentOnly && given.formatter) throw new PipelineSafetyError("alignment-only mode cannot execute an external formatter");
 	// The working-copy path resolves to its real path, so resolve the root once too and use the same base in every step.
 	const options = { ...given, root: realpathSync(resolve(given.root)) };
@@ -218,6 +222,7 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 	let alignmentEdits : FormatPipelineResult["alignmentEdits"] ;
 	let skippedGroups  : FormatPipelineResult["skippedGroups"]  ;
 	const written = await updateFileAtomically(absolute, async ({ initial, working }) => {
+		if (options.approvalSelection && `sha256:${createHash("sha256").update(initial).digest("hex")}` !== options.approvalSelection.sourceHash) throw new PipelineSafetyError("Approval source changed before alignment");
 		if (options.language === "python") {
 			const source = initial.toString("utf8");
 			if (!Buffer.from(source, "utf8").equals(initial) || source.startsWith("\uFEFF") || /\r(?!\n)/u.test(source)) {
@@ -230,6 +235,7 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 			first = { formatter: null, formatterChanged: false, approvals: aligned.approvals, boxboxChanged: aligned.boxboxChanged };
 		} else first = await cycle(options, working, display);
 		const firstOutput = readFileSync(working);
+		if (options.approvalSelection && `sha256:${createHash("sha256").update(firstOutput).digest("hex")}` !== options.approvalSelection.candidateHash) throw new PipelineSafetyError("Alignment differs from the approved preview");
 		canonicalChanged = !firstOutput.equals(initial);
 		if (aligned) assertAlignmentOnly(initial, firstOutput, options.language, aligned.originalTypeScriptSource);
 		if (options.alignmentOnly && options.dryRun) {
