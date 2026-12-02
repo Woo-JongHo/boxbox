@@ -61,6 +61,11 @@ test.each([
 		expect(form.params.message).toContain(proposal.projectRoot) ;
 		expect(form.params.message).toContain(proposal.digest     ) ;
 		expect(form.params.message).toContain("preservation"      ) ;
+		expect(form.params.message.split("\n").slice(0, 3)).toEqual([
+			'Align "nested/pilot.ts" · L2–4 · 1 changed line',
+			"Rule key",
+			"Approve writes the shown alignment. Keep preview leaves the file unchanged.",
+		]);
 		expect(form.params.requestedSchema.properties.choice.default).toBeUndefined();
 		host.send({ id: "unrelated", result: { action: "accept", content: { choice: "Approve" } } });
 		host.send({ id: form.id, result: answer });

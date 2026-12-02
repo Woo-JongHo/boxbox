@@ -43,9 +43,20 @@ function inputOf(value: unknown) {
 	return { file, key };
 }
 
-function display(root: string, request: ApprovalRequest): string {
+function display(root: string, file: string, request: ApprovalRequest): string {
+	const ranges = request.groups.slice(0, 3).map(({ startLine, endLine }) => startLine === endLine ? `L${startLine}` : `L${startLine}–${endLine}`);
+	if (request.groups.length > ranges.length) ranges.push(`+${request.groups.length - ranges.length} more groups`);
+	let edits = 0;
+	for (const example of request.examples) {
+		if (example.label !== "fixed") continue;
+		const after = example.after.split("\n");
+		edits += example.before.split("\n").filter((line, index) => line !== after[index]).length;
+	}
+	// Claude initially shows three lines of the elicitation message.
 	return [
-		"Review this BoxBox file-scoped alignment proposal. Approve applies the shown edits if existing rule proof and safety checks pass.",
+		`Align ${JSON.stringify(file)} · ${ranges.join(", ")} · ${edits} changed ${edits === 1 ? "line" : "lines"}`,
+		`Rule ${request.ruleKey}`,
+		"Approve writes the shown alignment. Keep preview leaves the file unchanged.",
 		JSON.stringify({ workspace: root, project: request.projectRoot, file: request.projectRelativeFile, scope: request.fileScope, key: request.ruleKey, groups: request.groups, examples: request.examples, source: request.targetSha256 }, null, 2),
 		`Proposal ${request.digest} (${request.correlation})`,
 	].join("\n");
@@ -126,7 +137,7 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, transport
 			const requestedSchema = {
 				type: "object", properties: { choice: { type: "string", title: "Alignment decision", enum: ["Keep preview", "Approve"] } }, required: ["choice"],
 			};
-			const question = { ...(version === "2025-11-25" ? { mode: "form" } : {}), message: display(root, request), requestedSchema } ;
+			const question = { ...(version === "2025-11-25" ? { mode: "form" } : {}), message: display(root, file, request), requestedSchema } ;
 			const choice   = formChoice(await exchange("elicitation/create", question, signal))                                          ;
 			if (signal.aborted) return;
 			const current = choice === "approve" ? workspace(await exchange("roots/list", {}, signal)) : root;

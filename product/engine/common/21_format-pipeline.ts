@@ -239,7 +239,7 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 	let alignmentEdits : FormatPipelineResult["alignmentEdits"] ;
 	let skippedGroups  : FormatPipelineResult["skippedGroups"]  ;
 	const written = await updateFileAtomically(absolute, async ({ initial, working }) => {
-		if (options.approvalSelection && `sha256:${createHash("sha256").update(initial).digest("hex")}` !== options.approvalSelection.sourceHash) throw new Error("Approval source changed before alignment");
+		if (options.approvalSelection && `sha256:${createHash("sha256").update(initial).digest("hex")}` !== options.approvalSelection.sourceHash) throw new PipelineSafetyError("Approval source changed before alignment");
 		if (options.language === "python") {
 			const source = initial.toString("utf8");
 			if (!Buffer.from(source, "utf8").equals(initial) || source.startsWith("\uFEFF") || /\r(?!\n)/u.test(source)) {
@@ -252,7 +252,7 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 			first = { formatter: null, formatterChanged: false, approvals: aligned.approvals, boxboxChanged: aligned.boxboxChanged };
 		} else first = await cycle(options, working, display);
 		const firstOutput = readFileSync(working);
-		if (options.approvalSelection && `sha256:${createHash("sha256").update(firstOutput).digest("hex")}` !== options.approvalSelection.candidateHash) throw new Error("Alignment differs from the approved preview");
+		if (options.approvalSelection && `sha256:${createHash("sha256").update(firstOutput).digest("hex")}` !== options.approvalSelection.candidateHash) throw new PipelineSafetyError("Alignment differs from the approved preview");
 		canonicalChanged = !firstOutput.equals(initial);
 		if (aligned) assertAlignmentOnly(initial, firstOutput, options.language, aligned.originalTypeScriptSource);
 		if (options.alignmentOnly && options.dryRun) {
