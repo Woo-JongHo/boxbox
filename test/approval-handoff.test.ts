@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { approvalDelivery, approvalReply, approvalRequest, consumeApproval, registerApproval } from "@/common/42_approval-handoff.ts";
 
 const request = () => approvalRequest({
-	projectRoot: "/project",
+	projectRoot         : "/project"                                                                                                                                                ,
 	projectRelativeFile : "src/pilot.ts"                                                                                                                                            ,
 	targetSha256        : "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"                                                                                 ,
 	ruleKey             : "v1|typescript|SourceFile|declaration-equals|equals>semicolon"                                                                                            ,
@@ -32,19 +32,19 @@ describe("approval handoff", () => {
 test("a conversation decision requires the exact explicit choice and a live session request", () => {
 	const directory = mkdtempSync(join(tmpdir(), "boxbox-approval-expiry-"));
 	try {
-		const first = request();
-		const second = request();
-		expect(first.correlation).not.toBe(second.correlation);
-		expect(first.digest).toBe(second.digest);
-		expect(approvalReply(`BoxBox Approve ${first.correlation} ${first.digest}`)).toEqual({ choice: "approve", correlation: first.correlation, digest: first.digest });
+		const first  = request() ;
+		const second = request() ;
+		expect(first.correlation                                                   ).not.toBe   (second.correlation                                                         ) ;
+		expect(first.digest                                                        )    .toBe   (second.digest                                                              ) ;
+		expect(approvalReply(`BoxBox Approve ${first.correlation} ${first.digest}`))    .toEqual({ choice: "approve", correlation: first.correlation, digest: first.digest }) ;
 		expect(approvalReply(`Approve ${first.digest}`)).toBeUndefined();
 		expect(approvalReply(`BoxBox Approve ${first.correlation} ${first.digest} and more`)).toBeUndefined();
 
 		registerApproval(directory, first);
 		registerApproval(directory, second);
 		expect(() => consumeApproval(directory, first.correlation, first.digest)).toThrow("does not match");
-		const path = join(directory, "approval.pending");
-		const expired = { ...JSON.parse(readFileSync(path, "utf8")), expiresAt: Date.now() - 1 };
+		const path    = join(directory, "approval.pending")                                      ;
+		const expired = { ...JSON.parse(readFileSync(path, "utf8")), expiresAt: Date.now() - 1 } ;
 		writeFileSync(path, JSON.stringify(expired));
 		expect(() => consumeApproval(directory, second.correlation, second.digest)).toThrow("expired");
 		expect(() => consumeApproval(directory, second.correlation, second.digest)).toThrow("No active");

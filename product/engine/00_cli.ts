@@ -101,10 +101,10 @@ Write and Refactor are agent skill workflows, not automatic CLI rewrites.`;
 async function alignmentRequest(root: string, parsed: ParsedFileCommand, key: string, includeApproved: boolean) {
 	const config = resolveConfig(root);
 	if (!config.effective.languages.includes(parsed.language)) throw new CliError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
-	const context = preparedPipelineContext(root, config.fingerprint);
-	const display = parsed.file.split(sep).join("/");
-	const options = { ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true };
-	const proposal = await prepareAlignmentProposal(options, resolve(root, parsed.file), display, key, includeApproved);
+	const context  = preparedPipelineContext(root, config.fingerprint)                                                  ;
+	const display  = parsed.file.split(sep).join("/")                                                                   ;
+	const options  = { ...context, root, file: parsed.file, language: parsed.language, alignmentOnly: true }            ;
+	const proposal = await prepareAlignmentProposal(options, resolve(root, parsed.file), display, key, includeApproved) ;
 	context.provenance?.();
 	const request = approvalRequest({
 		projectRoot         : root                ,
@@ -120,9 +120,9 @@ async function alignmentRequest(root: string, parsed: ParsedFileCommand, key: st
 }
 
 async function nativeApprovalRequest(root: string, file: string, key: string): Promise<ApprovalRequest> {
-	const workspace = realpathSync(assertRoot(root));
-	const scope = fileProjectScope(workspace, ["--file", file]);
-	const parsed = parseFileCommand(scope.args, false, scope.root);
+	const workspace = realpathSync    (assertRoot(root)             ) ;
+	const scope     = fileProjectScope(workspace, ["--file", file]  ) ;
+	const parsed    = parseFileCommand(scope.args, false, scope.root) ;
 	return (await alignmentRequest(scope.root, parsed, key, true)).request;
 }
 
@@ -137,9 +137,9 @@ interface ApprovalTarget {
 async function applyHostChoice(workspace: string, target: ApprovalTarget, choice: ApprovalChoice): Promise<string> {
 	if (choice === "keep-preview") return "[boxbox] Kept the preview. No file was written.";
 	if (choice !== "approve") throw new Error("Unknown BoxBox approval choice");
-	const file = relative(workspace, resolve(target.project, target.file));
-	const scope = fileProjectScope(workspace, ["--file", file]);
-	const parsed = parseFileCommand(scope.args, false, scope.root);
+	const file   = relative        (workspace, resolve(target.project, target.file)) ;
+	const scope  = fileProjectScope(workspace, ["--file", file]                    ) ;
+	const parsed = parseFileCommand(scope.args, false, scope.root                  ) ;
 	if (scope.root !== target.project || parsed.file.split(sep).join("/") !== target.file) throw new Error("Approval project scope changed");
 
 	const { request, proposal, options } = await alignmentRequest(scope.root, parsed, target.key, true);
@@ -159,8 +159,8 @@ async function conversationApprovalChoice(project: string, session: string, prom
 	const reply = approvalReply(prompt);
 	if (!reply) return undefined;
 
-	const active = activeApprovalSession(project, session);
-	const pending = consumeApproval(active.directory, reply.correlation, reply.digest);
+	const active  = activeApprovalSession(project, session                                 ) ;
+	const pending = consumeApproval      (active.directory, reply.correlation, reply.digest) ;
 	return applyHostChoice(active.root, pending, reply.choice);
 }
 
@@ -174,15 +174,15 @@ async function approvalPreview(args: readonly string[], root: string): Promise<n
 		options.splice(at, 2);
 		return value;
 	};
-	const key = take("--key");
-	const session = take("--session");
+	const key     = take("--key"    ) ;
+	const session = take("--session") ;
 	if (!key) throw new CliError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
-	const active = session ? activeApprovalSession(root, session) : undefined;
-	const base = active?.root ?? realpathSync(root);
-	const at = options.indexOf("--file");
+	const active = session ? activeApprovalSession(root, session) : undefined ;
+	const base   = active?.root ?? realpathSync(root)                         ;
+	const at     = options.indexOf("--file")                                  ;
 	if (active && at >= 0 && options[at + 1]) options[at + 1] = relative(base, insideRoot(root, options[at + 1]!));
-	const scope = fileProjectScope(base, options);
-	const parsed = parseFileCommand(scope.args, false, scope.root);
+	const scope  = fileProjectScope(base, options                ) ;
+	const parsed = parseFileCommand(scope.args, false, scope.root) ;
 	const { request } = await alignmentRequest(scope.root, parsed, key, Boolean(session));
 	if (active) registerApproval(active.directory, request);
 	const delivery = approvalDelivery(request, { interactiveControls: false, requestAccepted: false, visibleConfirmed: false });
@@ -1122,10 +1122,10 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			const original = parseFileCommand(["--file", file], false, project).file;
 			return { result: { ...result, file: result.file === parsed.file ? original : original.split(sep).join("/") }, syntax };
 		}, {
-			approvalReply     : conversationApprovalChoice,
-			version           : CLI_VERSION           ,
-			align             : alignApprovedHook     ,
-			inspectionContext : hookInspectionContext ,
+			approvalReply     : conversationApprovalChoice ,
+			version           : CLI_VERSION                ,
+			align             : alignApprovedHook          ,
+			inspectionContext : hookInspectionContext      ,
 		});
 		if (command === "hooks" && tail[0] === "workflow") return runHookWorkflow(tail.slice(1), assertRoot(root));
 		if (command === "hooks"                          ) return installHooks(tail);

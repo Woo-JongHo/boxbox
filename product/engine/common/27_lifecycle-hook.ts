@@ -228,8 +228,8 @@ export function activeApprovalSession(start: string, key: string): { root: strin
 	if (!(outside === ".." || outside.startsWith(`..${sep}`) || isAbsolute(outside))) throw new Error("Approval data must be outside the workspace");
 	const baseline = baselinePath(root, parts[1]!, data);
 	if (!existsSync(baseline)) throw new Error("No matching active BoxBox session");
-	const directory = stateDirectory(root, parts[1]!, data);
-	const status = lstatSync(baseline);
+	const directory = stateDirectory(root, parts[1]!, data) ;
+	const status    = lstatSync     (baseline             ) ;
 	if (!status.isFile() || status.isSymbolicLink()) throw new Error("Unsafe approval session baseline");
 
 	return { root, directory };

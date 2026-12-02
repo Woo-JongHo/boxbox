@@ -120,11 +120,11 @@ function applyPlans(source: string, plans: readonly TablePlan[]): string {
 }
 
 export interface AlignmentProposal {
-	readonly key        : string                                                                                                   ;
-	readonly groups     : readonly { readonly startLine: number; readonly endLine: number; readonly kind: string }[]               ;
-	readonly examples   : readonly { readonly label: "fixed" | "preservation"; readonly before: string; readonly after: string }[] ;
-	readonly candidateHash: string;
-	readonly sourceHash : string                                                                                                   ;
+	readonly key           : string                                                                                                   ;
+	readonly groups        : readonly { readonly startLine: number; readonly endLine: number; readonly kind: string }[]               ;
+	readonly examples      : readonly { readonly label: "fixed" | "preservation"; readonly before: string; readonly after: string }[] ;
+	readonly candidateHash : string                                                                                                   ;
+	readonly sourceHash    : string                                                                                                   ;
 }
 
 /** Builds a read-only proposal only from an exact fixable engine selection on the current source bytes. */
@@ -176,10 +176,10 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 
 	return {
 		key,
-		groups     : selected.map(({ group }) => ({ startLine: group.startLine, endLine: group.endLine, kind: group.kind }))             ,
-		examples   : [...fixed, { label: "preservation", before: unchanged || before.join("\n"), after: unchanged || after.join("\n") }] ,
-		candidateHash: `sha256:${createHash("sha256").update(candidate).digest("hex")}`,
-		sourceHash : `sha256:${createHash("sha256").update(source).digest("hex")}`                                                       ,
+		groups        : selected.map(({ group }) => ({ startLine: group.startLine, endLine: group.endLine, kind: group.kind }))             ,
+		examples      : [...fixed, { label: "preservation", before: unchanged || before.join("\n"), after: unchanged || after.join("\n") }] ,
+		candidateHash : `sha256:${createHash("sha256").update(candidate).digest("hex")}`                                                    ,
+		sourceHash    : `sha256:${createHash("sha256").update(source).digest("hex")}`                                                       ,
 	};
 }
 

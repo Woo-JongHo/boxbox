@@ -4,7 +4,7 @@ import { lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, unlinkSync, 
 import { join } from "node:path";
 
 export interface ApprovalPreview {
-	readonly projectRoot: string;
+	readonly projectRoot         : string                                                                        ;
 	readonly projectRelativeFile : string                                                                        ;
 	readonly targetSha256        : string                                                                        ;
 	readonly ruleKey             : string                                                                        ;
@@ -89,7 +89,7 @@ export function registerApproval(directory: string, request: ApprovalRequest): v
 		key         : request.ruleKey             ,
 		digest      : request.digest              ,
 		correlation : request.correlation         ,
-		expiresAt   : Date.now() + 15 * 60_000     ,
+		expiresAt   : Date.now() + 15 * 60_000    ,
 	};
 	withRequestLock(directory, path => {
 		const temporary = `${path}.${randomUUID()}.tmp`;
