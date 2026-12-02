@@ -1,6 +1,6 @@
 # BoxBox CLI development candidate
 
-This private package is a Node-only CLI development candidate that checks TypeScript, Python, strict JSON and YAML 1.2 projects and runs
+This private package is a Node-only CLI development candidate that checks TypeScript, Python, strict JSON, YAML 1.2 and CSS projects and runs
 initial setup and environment diagnostics. `format` aligns approved tables directly. An external formatter is optional;
 when configured, it runs before BoxBox in both format and dry-run, and failures stop the operation. Exact human approval proof, parsing, preservation
 and a two-run byte fixed point must all pass before the original file is replaced.
@@ -16,6 +16,12 @@ Write and Refactor are agent skill workflows, not CLI generation commands. Struc
 `.yaml` and `.yml`; its alignment engine handles only runs of at least three adjacent, same-level, single-line scalar
 mapping entries. YAML multiline values, block scalars, anchors, aliases, tags, complex keys, flow collections,
 sequences, directives and document markers are unsupported for alignment and stay unchanged.
+
+CSS Check uses PostCSS 8.5.34 and recognizes at least three adjacent, single-line declarations in one block at the
+same indentation. It reports the `css-declaration` shape with a `colon` axis. Blank lines, comments, mixed indentation,
+multiline declarations and nested nodes break groups. Custom properties are reported as unsupported; CSS-in-JS and
+preprocessor files are outside `.css` discovery.
+CSS Align changes only whitespace before declaration colons and requires complete applicable project approval proof.
 
 The recommended preset still includes only two narrowly approved rules: top-level TypeScript single-call variable declarations
 (two or more rows, `.ts`) and Python simple name assignments (three or more rows at the same indentation). Other patterns
@@ -44,7 +50,7 @@ boxbox status --root /absolute/project --json
 ```
 
 `run` uses the same public check engine. After confirming doctor's runtimeUsable, it stores the code SHAs,
-runs the child command in that root, and checks only the TypeScript, Python, JSON and YAML files that changed. It never fixes anything automatically.
+runs the child command in that root, and checks only the TypeScript, Python, JSON, YAML and CSS files that changed. It never fixes anything automatically.
 Command arguments, environment variables and stdout/stderr are not stored as evidence. A normal run passes the terminal straight to the child. With `--json` the child's output goes to stderr, so
 stdout under `--json` carries only the final result object.
 
@@ -62,7 +68,7 @@ as completed. These records are local observations, not a security audit ledger 
 
 The scope is below the root, excluding `.git`, `.boxbox`, `node_modules`, `.venv`, `venv`, `__pycache__`, `dist` and `build`.
 Runtime and scratchpad folders are not excluded. Directory symlinks are not followed. For file symlinks the
-target hash is observed, but a changed symlink is never approved. Only `.ts/.tsx/.mts/.cts/.py/.json/.yaml/.yml` are supported by the public check;
+target hash is observed, but a changed symlink is never approved. Only `.ts/.tsx/.mts/.cts/.py/.json/.yaml/.yml/.css` are supported by the public check;
 changes to JS, Java, Go, Rust, C/C++, Swift, Kotlin or shell are recorded as UNSUPPORTED.
 Documents, binaries and files with other extensions are not code-check targets.
 

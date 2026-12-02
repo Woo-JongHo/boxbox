@@ -182,7 +182,7 @@ const ALARM_LABELS: Readonly<Record<AlarmId, string>> = {
 };
 
 function patternName(language: string, group: ResultGroup): string | undefined {
-	const match = patternOf(language, { kind: language === "typescript" ? group.kind : undefined, axes: group.axes });
+	const match = patternOf(language, { kind: language === "typescript" || language === "css" ? group.kind : undefined, axes: group.axes });
 	return match ? [match.pattern, ...match.alternatives].join("|") : undefined;
 }
 
@@ -298,11 +298,11 @@ function alarmsOf(input: ReportInput, limits: ReportLimits): readonly ReportAlar
 
 		const displayKind = group.semanticKind ? `${group.semanticKind} (${group.kind})` : group.kind;
 		const byState: Readonly<Partial<Record<GroupState, readonly [AlarmId, string, string]>>> = {
-			FIXABLE : ["A0", `${displayKind} ${group.rows} rows, pending edits ${group.edits}`, `fixable by whitespace alignment (safe): ${result.language === "typescript" ? "07_align-tables.ts" : result.language === "python" ? "02_align-tables.ts" : "06_align-tables.ts"} --file <file> --write`] ,
+			FIXABLE : ["A0", `${displayKind} ${group.rows} rows, pending edits ${group.edits}`, result.language === "css" ? "fixable by whitespace alignment (safe): boxbox align --file <file>" : `fixable by whitespace alignment (safe): ${result.language === "typescript" ? "07_align-tables.ts" : result.language === "python" ? "02_align-tables.ts" : "06_align-tables.ts"} --file <file> --write`] ,
 			REFUSE  : group.reason === "wide-characters"
 				? ["A4", `${displayKind}: a column would follow wide characters`, "move the wide text out of the compared cells, for example into a named constant"]
 				: ["A4", `${displayKind}: cannot split losslessly`              , "check the row structure; if it is an engine bug, add a fixture"                ],
-			SUGGEST : ["A6", `${displayKind} ${group.rows} rows`                              , "a human decides whether to make it a table"                                   ]                                                                                                                         ,
+			SUGGEST : ["A6", `${displayKind} ${group.rows} rows`                              , "a human decides whether to make it a table"                                   ]                                                                                                                                                                                                                            ,
 		};
 		const stateAlarm = byState[group.state];
 		if (stateAlarm) push(stateAlarm[0], ...span, stateAlarm[1], stateAlarm[2]);

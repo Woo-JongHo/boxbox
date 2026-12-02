@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, JSON, and YAML files one at a time against tabular readability rules.
+description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, JSON, YAML, and CSS files one at a time against tabular readability rules.
 ---
 
 # BoxBox Code Readability
@@ -217,6 +217,28 @@ node <SKILL>/engine/typescript/06_inspect-hover.mjs \
 ```
 
 `06_inspect-hover.mjs` finds the actual declaration from the TypeScript LSP document symbols, then requests a hover. It can check JSDoc on properties such as `resumeThreadId`, not just types. When two or more declarations share a name, an ambiguous request fails, so select by source order as in `resumeThreadId#1`. Without JSDoc the check fails even when a function signature was shown.
+
+## Check native CSS declarations
+
+Use the public CLI for `.css` files. PostCSS parsing in `engine/css/00_index.ts` detects the `css-declaration`
+shape with one `colon` axis. A candidate needs at least three adjacent, single-line declarations in one block at the
+same indentation; ordinary properties and descriptors such as `@font-face` entries are eligible. Blank lines,
+comments, mixed indentation, multiline declarations and nested nodes split groups. Custom properties remain unchanged
+and are reported as unsupported. CSS-in-JS and preprocessor files are outside `.css` discovery; parser errors are
+syntax failures, not unsupported declaration rows.
+
+```bash
+boxbox check --source --file <target.css> --json
+boxbox guide --file <target.css> --json
+boxbox align --file <target.css> --dry-run --json
+boxbox align --file <target.css> --json
+```
+
+Check is read-only. Align changes only horizontal whitespace before each declaration colon, preserving value bytes,
+spacing after the colon, comments, order, indentation and line endings. Engine support does not authorize a write:
+CSS Align requires a complete applicable project approval proof. After an authorized write, reparse, confirm that the
+diff contains only the permitted whitespace, run Align again for zero edits and run the project's production CSS build
+when available.
 
 ## Done criteria
 

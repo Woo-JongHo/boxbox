@@ -34,7 +34,7 @@ Only behavior confirmed in the repository's scripts, tests and manifests counts 
 columns. The product and display names are `boxbox` / `BoxBox`, confirmed on 2026-10-16, and
 [`package.json`](../../package.json) is `private: true`, version `0.2.1`.
 
-The usable development surfaces include TypeScript 7 AST tools, Python AST-backed source analysis on the shared line engine, strict JSON/YAML adapters, version 1 Result JSON, TypeScript and Python reports, Claude Code observation hooks, corpus verdict and fixture promotion tools, and an install script for the skill and inspector on Claude Code, ZCode, Codex and Pi. Public language support remains TypeScript, Python, JSON and YAML.
+The usable development surfaces include TypeScript 7 AST tools, Python AST-backed source analysis on the shared line engine, strict JSON/YAML adapters, a PostCSS 8.5.34 declaration adapter, version 1 Result JSON, TypeScript and Python reports, Claude Code observation hooks, corpus verdict and fixture promotion tools, and an install script for the skill and inspector on Claude Code, ZCode, Codex and Pi. Public language support is TypeScript, Python, JSON, YAML and CSS. CSS exposes only the `css-declaration` shape's `colon` axis; write authorization requires complete applicable project proof.
 
 A public CLI foundation and the config, approval and formatter cores were added. `init`, `doctor` and `check` in `00_cli.ts`
 were verified on a Node-only isolated install. Config is Base → recommended Preset → User → Project, and

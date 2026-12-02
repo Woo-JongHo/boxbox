@@ -83,12 +83,17 @@ Check 和 Format 还支持重复的 `--file` 或有界递归 `--directory` 选�
 用 `boxbox mode off` 关闭检查。显式选择 `boxbox mode align` 可启用编辑后的自动对齐。
 参见[工作流程选择与验证限制](docs/user/modes.md)。
 
-CLI 现在可以检查 TypeScript、Python、严格 JSON 和 YAML 1.2，并将语法状态报告为 valid、invalid 或
+未发布检出版本的 CLI 可以检查 TypeScript、Python、严格 JSON、YAML 1.2 和 CSS，并将语法状态报告为 valid、invalid 或
 parser error。JSON/YAML 对齐范围刻意限制为：
 同一层级中至少三个相邻的单行标量映射条目。引擎会单独报告不支持的行，并保持其原样。
 YAML 块标量、锚点、别名、标签、复杂键、流式集合、序列、指令和文档标记不在本次对齐范围内。
 结构化文档的 Align 引擎路径已经实现，但推荐预设仍只授权下述 TypeScript 和 Python 规则写入；
 JSON/YAML 写入需要完整的本地批准证据或未来单独批准的预设规则。
+
+未发布检出版本的 CSS Check 检测同一块、相同缩进中至少三个相邻的单行声明。注释、空行、混合缩进、
+多行声明和嵌套节点会分隔候选组。自定义属性会被报告并保持不变；
+CSS-in-JS 和预处理器文件不属于 `.css` 发现范围。CSS Align 只改变声明冒号前的空白，并需要完整且适用的
+项目批准证据；默认没有 CSS 写入批准。
 
 ## 安装插件
 
@@ -204,14 +209,15 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 | 范围 | 覆盖情况 |
 | --- | --- |
-| 已实现的公开 CLI Check/Align 引擎 | TypeScript、Python、严格 JSON 和 YAML 1.2（`.yaml`/`.yml`） |
+| 已实现的检出版本 CLI Check/Align 引擎 | TypeScript、Python、严格 JSON、YAML 1.2（`.yaml`/`.yml`）和 CSS（`.css`，未发布） |
 | 默认预设写入授权 | 仅五条规则：四种 TypeScript 声明形式和 Python 简单赋值 |
-| 开发版对齐引擎 | 与上述相同的四种语言（其他行引擎语言已于 2026-10-22 移除） |
+| 开发版对齐引擎 | 与上述相同的五种语言（其他行引擎语言已于 2026-10-22 移除） |
 | TypeScript 检测 | TypeScript 7 AST 工具和表格类型注册表 |
 | JSON/YAML 检测 | 同一层级中至少三个相邻的单行标量映射条目 |
 | Python 检测 | 按文档进行 CPython AST/令牌分析，再交给共享行引擎和有界行配置 |
+| CSS 检测 | PostCSS 8.5.34；至少三个相邻单行声明，使用 `colon` 轴 |
 
-所支持的四种语言并不具有相同的发布支持程度：默认预设的写入授权仅覆盖 TypeScript 和 Python。写入前的检查需要相应的解析器工具。各语言的具体边界请参阅[实现映射](docs/development/implementation.md)。
+未发布检出版本包含五种引擎处理范围，而上面的已发布 0.2.8 功能表仍准确表示四种语言的版本。默认预设的写入授权仅覆盖 TypeScript 和 Python。JSON/YAML 和 CSS 写入需要完整且适用的批准证据。写入前的检查需要相应的解析器工具。各语言的具体边界请参阅[实现映射](docs/development/implementation.md)。
 
 ## 项目设置与规则
 

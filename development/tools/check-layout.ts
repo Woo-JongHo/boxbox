@@ -3,8 +3,11 @@ import      { dirname, extname, isAbsolute, relative, resolve,               } f
 import      { SyntaxKind                                                     } from "typescript/unstable/ast"         ;
 import      { createScanner                                                  } from "typescript/unstable/ast/scanner" ;
 
-const ROOT                       = resolve(import.meta.dir, "../..")                                                    ;
-const ENGINE_RELATIVE_EXCEPTIONS = new Set(["typescript/14_layout-policy.ts\0../../rules/base/typescript-layout.json"]) ;
+const ROOT = resolve(import.meta.dir, "../..");
+const ENGINE_RELATIVE_EXCEPTIONS = new Set([
+	"typescript/14_layout-policy.ts\0../../rules/base/typescript-layout.json",
+	"common/20_authoring-guide.ts\0../../rules/base/css-layout.json",
+]);
 
 export function containedRelative(value: string, absolute = isAbsolute(value)): boolean {
 	if (absolute) return false;
@@ -90,9 +93,9 @@ export function engineNamingViolations(root = ROOT): readonly string[] {
 	const engine = resolve(root, "product/engine");
 	if (!existsSync(engine)) return [];
 
-	const failures: string[] = []                                                        ;
-	const folders            = new Set(["common", "typescript", "python", "structured"]) ;
-	const ids                = new Map<string, Set<number>>()                            ;
+	const failures: string[] = []                                                               ;
+	const folders            = new Set(["common", "typescript", "python", "structured", "css"]) ;
+	const ids                = new Map<string, Set<number>>()                                   ;
 
 	for (const entry of readdirSync(engine, { recursive: true, withFileTypes: true })) {
 		const path  = resolve(entry.parentPath, entry.name)      ;

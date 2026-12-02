@@ -23,6 +23,7 @@ import type { ResultGroup                } from "@/common/24_result-json.ts"    
 
 import      { PYTHON_ALIGNER              } from "@/python/03_profile.ts"                   ;
 import      { analyzeStructured           } from "@/structured/00_index.ts"                 ;
+import      { analyzeCss                  } from "@/css/00_index.ts"                        ;
 import      { planTypeScriptAlignment     } from "@/typescript/12_align.ts"                   ;
 import      { compareTypeScriptLayout     } from "@/typescript/17_layout-preservation.ts"    ;
 import      { loadSourceFile              } from "@/typescript/15_load-source-file.ts"       ;
@@ -98,6 +99,17 @@ async function plansFor(options: FormatPipelineOptions, working: string, source:
 			})),
 			...aligned.refused.map(table => ({ group: toTableGroup(table, "REFUSE"), edits: [], vertical: false })),
 		].sort((left, right) => left.group.startLine - right.group.startLine);
+	}
+
+	if (options.language === "css") {
+		const aligned   = analyzeCss          (source, working                                                                          ) ;
+		const candidate = aligned.output.split("\n"                                                                                     ) ;
+		const edits     = lines         .map  ((line, index) => line === candidate[index] ? undefined : editAt(index, candidate[index]!)) ;
+		return aligned.result.groups.map(group => ({
+			group                                                                                                                          ,
+			edits    : group.state === "FIXABLE" ? edits.slice(group.startLine - 1, group.endLine).filter(edit => edit !== undefined) : [] ,
+			vertical : false                                                                                                               ,
+		}));
 	}
 
 	const aligned   = analyzeStructured   (source, options.language, working, config                                                ) ;

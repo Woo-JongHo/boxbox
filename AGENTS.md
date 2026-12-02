@@ -16,7 +16,7 @@ before release (M1.8 S8, done on 2026-10-07).
 - Recorded evidence (`development/harness/evidence/`, `docs/development/reviews/*-evidence/`) is machine output kept as recorded and is not rewritten.
 - Outside the localized root README set, keep new repository prose in English; preserve CJK fixture data and recorded evidence.
 
-`test/plugin-contract.test.ts` pins the discovery text `TypeScript, Python, JSON, and YAML`. Change it together with the manifests and the `SKILL.md` frontmatter.
+`test/plugin-contract.test.ts` pins the discovery text `TypeScript, Python, JSON, YAML, and CSS`. Change it together with the manifests and the `SKILL.md` frontmatter.
 
 ## Product name
 
@@ -45,8 +45,9 @@ The core value is conservatism: a row whose structure cannot be decomposed lossl
 Supported languages:
 
 - **TypeScript** — AST + LSP tooling (TypeScript 7), table-kind registry in `13_grid-kinds.ts`.
-- **Python** — CPython `ast`/`tokenize` source analysis feeds the shared line engine and Python profile (string/comment masking + row-slot rules). The grouping, measurement and alignment tools use the same Python analysis and planner. Line-engine profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22; the public scope remains TypeScript, Python, JSON and YAML.
+- **Python** — CPython `ast`/`tokenize` source analysis feeds the shared line engine and Python profile (string/comment masking + row-slot rules). The grouping, measurement and alignment tools use the same Python analysis and planner. Line-engine profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22; the public scope remains TypeScript, Python, JSON, YAML and CSS.
 - **JSON and YAML** — strict document validation and bounded scalar-mapping candidates in `product/engine/structured`; source ranges, unsupported reasons and horizontal-only preservation feed the same public approval/write pipeline. Public preset approval is separate from adapter support.
+- **CSS** — PostCSS parsing feeds bounded declaration groups in `product/engine/css`; ordinary properties and descriptors are candidates, while comments, blank lines, mixed indentation, multiline declarations and nested nodes split groups. Custom properties stay unchanged and are reported as unsupported; CSS-in-JS and preprocessor files are outside `.css` discovery. CSS write approval requires a complete applicable project rule.
 
 ## Structure map
 
@@ -65,6 +66,7 @@ product/                         canonical product sources
       04_assignment-envelope.ts; 05_analysis.ts; 06_analysis-script.ts; 07_string-ranges.ts
       08_kind-vocabulary.ts
     structured/                  JSON/YAML parser-backed scalar mapping adapter
+    css/                         PostCSS-backed declaration adapter
     05_rule-data.ts             rule paths shared by source and bundled engines
   models.json                    model and effort per AI-judgment role and host; sync:plugin stamps the agent definitions
   rules/
@@ -103,7 +105,7 @@ dist/                            generated engine packages and npm installer; gi
 - **Model and effort.** `product/models.json` is the only place a model or effort for the plugin's agent roles is written; `bun run sync:plugin` stamps the Claude and Codex agent definitions from it (`development/tools/model-assignments.ts`). Never hand-edit those fields, and never assign the `author` role. Values are `unevaluated-default` until an evaluation selects them ([proposal](docs/development/proposals/2026-10-22-model-effort-assignment.md)).
 - **Roles.** Engine filenames have unique contiguous numeric IDs per folder; IDs follow file order and are for navigation, not workflow or execution order. See `docs/development/layout.md` before adding an engine file. The read-only inspector investigates one product file; the main agent authors and verifies product changes within the current authorized task. Parallel workers must have disjoint ownership.
 - **Subagent briefing.** Spawn prompts follow `docs/development/subagent-brief.md`: the task, owned and excluded paths, acceptance commands and the few applicable facts are written into the brief. A worker reads only cited sections of `plan.md` or `status.md` when historical context or the harness table is needed. The brief states the current authorized task. General read and re-run discipline lives in the global coding guidelines.
-- **Adding a language** (needs a scope decision first; the public scope is four languages): create `product/engine/<lang>/NN_profile.ts` exporting a `LineProfiler`, then add language tools with unique per-folder numeric IDs, add `test/fixtures/<lang>/{tables,tables.aligned,tricky}.*`, add `test/<lang>-align.test.ts` using `lang-harness.ts`, then update the language list in manifests, `SKILL.md` and `plugin-contract.test.ts`.
+- **Adding a language** (needs a scope decision first; the public scope is five languages): create `product/engine/<lang>/NN_profile.ts` exporting a `LineProfiler`, then add language tools with unique per-folder numeric IDs, add `test/fixtures/<lang>/{tables,tables.aligned,tricky}.*`, add `test/<lang>-align.test.ts` using `lang-harness.ts`, then update the language list in manifests, `SKILL.md` and `plugin-contract.test.ts`.
 - **Adding a TypeScript table kind:** register its detector in `13_grid-kinds.ts`, its descriptive axes in `rules/base/typescript-layout.json` and implemented-kind validation in `14_layout-policy.ts`; add fixtures and tests. Only declaration grouping gap/minimum-row policy is currently data-executed; row boundary extraction stays code-owned.
 
 ## Verification budget

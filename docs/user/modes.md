@@ -2,8 +2,8 @@
 
 BoxBox helps an agent compose code as comparable rows and columns, then checks the result. Choose a workflow by the
 change you want to permit. The public engine checks and has alignment implementations for TypeScript, Python, strict
-JSON and YAML 1.2. Write authorization remains rule-specific; the default preset contains only a few approved
-TypeScript and Python rules.
+JSON, YAML 1.2 and CSS. Write authorization remains rule-specific; the default preset contains only a few approved
+TypeScript and Python rules. CSS writes require complete applicable project approval proof.
 
 | Workflow | Use it for | Who changes the file? |
 |---|---|---|
@@ -134,6 +134,18 @@ complex keys, flow collections, sequence entries, directives and document marker
 alignment. Multiline mapping values and non-scalar mapping values are also unsupported. These boundaries describe
 engine coverage, not default permission: the recommended preset has no approved JSON or YAML rule, so ordinary
 structured Align remains ineligible until a complete applicable approval proof is supplied.
+
+### CSS declarations
+
+For `.css`, Check uses PostCSS 8.5.34 and detects at least three adjacent, single-line declarations in one block at
+the same indentation. Ordinary properties and descriptors such as `@font-face` entries produce the `css-declaration`
+shape with a `colon` axis. Blank lines, comments, mixed indentation, multiline declarations and nested nodes split
+groups. Custom properties remain unchanged and are reported as unsupported. CSS-in-JS and preprocessor files are
+outside `.css` discovery.
+
+Align changes only horizontal whitespace before each declaration colon. Values, spacing after the colon, comments,
+declaration order, indentation and line endings are preserved. CSS has no default preset write approval: an application
+requires a complete applicable project approval proof, followed by reparsing, preservation and fixed-point checks.
 
 ## Formatter projects and multiple files
 

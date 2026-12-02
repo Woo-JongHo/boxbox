@@ -92,9 +92,12 @@ describe("public CLI local package artifact", () => {
 		expect(provenance.cliSha256).toBe(createHash("sha256").update(readFileSync(join(installed, "dist/cli.js"))).digest("hex"));
 		expect(manifest.exports     ).toBeUndefined()               ;
 		expect(existsSync(join(installed, "dist/internal-runner.js"))).toBe(false);
-		const yamlLicense = readFileSync(join(root, "node_modules/yaml/LICENSE"), "utf8");
-		expect(readFileSync(join(installed, "THIRD_PARTY_NOTICES"), "utf8")).toBe(`yaml 2.9.1 (ISC)\n\n${yamlLicense}`);
+		const notices = readFileSync(join(installed, "THIRD_PARTY_NOTICES"), "utf8");
+		for (const identity of ["yaml 2.9.1 (ISC)", "postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
+			expect(notices).toContain(identity);
+		}
 		expect(existsSync(join(installed, "node_modules/yaml"))).toBe(false);
+		expect(existsSync(join(installed, "node_modules/postcss"))).toBe(false);
 		for (const [name, rows] of [["conventions.jsonl", 5], ["examples.jsonl", 10], ["decisions.jsonl", 5]] as const) {
 			const records = readFileSync(join(installed, "rules/presets/recommended", name), "utf8").trim().split("\n").map(line => JSON.parse(line));
 			expect(records).toHaveLength(rows);
@@ -203,6 +206,21 @@ describe("public CLI local package artifact", () => {
 		const invalidYaml = run(executable, ["check", "--file", "invalid.yaml", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(invalidYaml, 2);
 		expect(JSON.parse(invalidYaml.stdout)).toMatchObject({ syntax: { status: "invalid", tool: "yaml@2.9.1" }, formatReadiness: { approvalEligible: false } });
+
+		const cssTarget = join(project, "card.css")                                                ;
+		const cssSource = ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n" ;
+		writeFileSync(cssTarget, cssSource);
+		const cssCheck = run(executable, ["check", "--file", "card.css", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(cssCheck, 1);
+		expect(JSON.parse(cssCheck.stdout)).toMatchObject({ syntax: { status: "valid", tool: "postcss@8.5.34" }, formatReadiness: { approvalEligible: false }, results: [{ language: "css", summary: { misaligned: 1 } }] });
+		const cssAlign = run(executable, ["align", "--file", "card.css", "--dry-run", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(cssAlign, 2);
+		expect(JSON.parse(cssAlign.stdout)).toMatchObject({ ok: false, error: { code: "ALIGN_NOT_ELIGIBLE" } });
+		expect(readFileSync(cssTarget, "utf8")).toBe(cssSource);
+		writeFileSync(join(project, "invalid.css"), ".card {\n  color: red;\n");
+		const invalidCss = run(executable, ["check", "--file", "invalid.css", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(invalidCss, 2);
+		expect(JSON.parse(invalidCss.stdout)).toMatchObject({ syntax: { status: "invalid", tool: "postcss@8.5.34" }, formatReadiness: { approvalEligible: false } });
 
 		const target = join(project, "sample.ts");
 		writeFileSync(target, "const a = make(1);\nconst muchLonger = make(22);\nconst mid = make(333);\n");

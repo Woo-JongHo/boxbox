@@ -81,11 +81,12 @@ describe("project target selection", () => {
 			mkdirSync(join(root, directory));
 			file(root, `${directory}/ignored.ts`);
 		}
-		for (const path of ["src/z.py", "src/a.ts", "src/nested/space name.YAML", "src/readme.md", "formatter.js"]) file(root, path);
+		for (const path of ["src/z.py", "src/a.ts", "src/nested/space name.YAML", "src/theme.css", "src/readme.md", "formatter.js"]) file(root, path);
 
 		expect(selectProjectTargets(root, ["."])).toEqual([
 			{ file : "src/a.ts"                   , language : "typescript" },
 			{ file : "src/nested/space name.YAML" , language : "yaml"       },
+			{ file : "src/theme.css"              , language : "css"        },
 			{ file : "src/z.py"                   , language : "python"     },
 		]);
 		expect(selectProjectTargets(root, ["src/z.py", "src/a.ts"]).map(target => target.file)).toEqual(["src/z.py", "src/a.ts"]);
@@ -93,10 +94,10 @@ describe("project target selection", () => {
 
 	test("recognizes the same public extensions as the single-file CLI", () => {
 		const root = workspace();
-		for (const extension of [".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml"]) file(root, `src/input${extension}`);
+		for (const extension of [".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml", ".css"]) file(root, `src/input${extension}`);
 
 		expect(selectProjectTargets(root, ["src"]).map(target => target.language)).toEqual([
-			"typescript", "json", "typescript", "python", "typescript", "typescript", "yaml", "yaml",
+			"css", "typescript", "json", "typescript", "python", "typescript", "typescript", "yaml", "yaml",
 		]);
 	});
 

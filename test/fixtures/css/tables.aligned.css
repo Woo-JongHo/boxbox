@@ -1,0 +1,11 @@
+.card {
+  display : grid;
+  gap     : 0.75rem;
+  padding : 1rem;
+}
+
+@font-face {
+  font-family  : "Example";
+  src          : url(example.woff2) format("woff2");
+  font-display : swap;
+}

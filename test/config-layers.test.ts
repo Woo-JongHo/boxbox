@@ -115,7 +115,7 @@ describe("config layers", () => {
 		const user   = join         (root, "missing", "config.json") ;
 		const first  = resolveConfig(root, { userConfigPath: user }) ;
 		const second = resolveConfig(root, { userConfigPath: user }) ;
-		expect(first.effective.languages).toEqual(["typescript", "python", "json", "yaml"]);
+		expect(first.effective.languages).toEqual(["typescript", "python", "json", "yaml", "css"]);
 		expect(first.fingerprint).toBe(second.fingerprint);
 		const path = join(root, ".boxbox", "config.json");
 		writeConfig(path, { schemaVersion: 2 });

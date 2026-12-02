@@ -16,21 +16,34 @@ import      { fileURLToPath                            } from "node:url"        
 import      { buildReport, compareAlarms, renderReport } from "@/common/23_report.ts"      ;
 import      { loadConventions                          } from "@/common/16_conventions.ts" ;
 import type { FileResult, ResultEnvelope               } from "@/common/24_result-json.ts" ;
+import      { analyzeCss                               } from "@/css/00_index.ts"          ;
 
 const LANGUAGES: readonly (readonly [RegExp, string])[] = [
 	[/\.[cm]?ts$/u, "typescript"],
 	[/\.py$/u     , "python"    ],
+	[/\.css$/u    , "css"       ],
 ];
 
 function languageOf(file: string): string {
 	const found = LANGUAGES.find(([extension]) => extension.test(file));
-	if (!found) throw new Error(`outside the first scope (TypeScript, Python): ${file}`);
+	if (!found) throw new Error(`unsupported report language: ${file}`);
 
 	return found[1];
 }
 
+function sourceText(language: string, file: string): string {
+	const bytes = readFileSync(file);
+	if (language !== "css") return bytes.toString("utf8");
+	try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+	catch { throw new Error(`CSS source is not valid UTF-8: ${file}`); }
+}
+
 /** Runs the aligner with --json to get one file result. The aligner exits 1 when edits are pending, so the exit code is ignored. */
 function runAligner(language: string, file: string, write: boolean): FileResult {
+	if (language === "css") {
+		if (write) throw new Error("CSS report writes are disabled; use `boxbox align --file <file>` for the approval-gated workflow");
+		return analyzeCss(sourceText(language, file), file).result;
+	}
 	const script = fileURLToPath(new URL(`./${language}/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`, import.meta.url)) ;
 	const args   = [script, "--file", file, "--json", ...(write ? ["--write"] : [])]                                                                   ;
 	const run    = spawnSync(process.execPath, args, { encoding: "utf8" })                                                                             ;
@@ -58,7 +71,7 @@ function baselineOf(args: readonly string[], language: string, current: ReturnTy
 	if (path === "none") return { ...current, comparison: compareAlarms(current.alarms, []) };
 	if (!existsSync(path)) throw new Error(`baseline not found: ${path} (use --baseline none for a new file)`);
 
-	const baseline = buildReport({ result: runAligner(language, path, false), text: readFileSync(path, "utf8") });
+	const baseline = buildReport({ result: runAligner(language, path, false), text: sourceText(language, path) });
 
 	return { ...current, comparison: compareAlarms(current.alarms, baseline.alarms) };
 }
@@ -73,7 +86,7 @@ function main(): void {
 	const language = languageOf(file)                                                                                       ;
 	const result   = runAligner(language, file, write)                                                                      ;
 	const recheck  = write ? runAligner(language, file, false) : undefined                                                  ;
-	const current  = buildReport({ result, text: readFileSync(file, "utf8"), recheck, db: loadConventions(process.cwd()) }) ;
+	const current  = buildReport({ result, text: sourceText(language, file), recheck, db: loadConventions(process.cwd()) }) ;
 	const report   = baselineOf(args, language, current)                                                                    ;
 
 	console.log(args.includes("--json") ? JSON.stringify(report, null, 2) : renderReport(report));
