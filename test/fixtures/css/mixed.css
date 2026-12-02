@@ -1,0 +1,16 @@
+.mixed {
+  color: red;
+  /* boundary */
+  margin: 0;
+  padding: 0;
+  display: block;
+
+  --custom: keep  exact;
+  background:
+    linear-gradient(red, blue);
+  & .nested {
+    left: 0;
+    right: 0;
+    inset: 0;
+  }
+}
