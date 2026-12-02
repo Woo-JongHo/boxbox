@@ -1,0 +1,32 @@
+{
+	"repository"    : "pytest-dev/pytest",
+	"revision"      : "f0b067d1921ab1fcb96aa484aa9ce0574e1fe8c0",
+	"file"          : "src/_pytest/fixtures.py",
+	"license"       : "MIT",
+	"sourceSha256"  : "be088dc8421fbdf2d141927d3f5584b200d636220fd1973b1efefed5a7a58bf8",
+	"issue"         : 81,
+	"boxboxBaseline": "6e34e5f874beca061aa2ba8020fe7fa29c56e083",
+	"groupsBefore"  : 68,
+	"groupsAfter"   : 69,
+	"fieldLines": [
+		272,
+		274,
+		277,
+		279
+	],
+	"axes": [
+		"name",
+		"colon",
+		"documented-type"
+	],
+	"additionalEditedLines": [
+		272,
+		274,
+		277,
+		279
+	],
+	"commentsAndTokensPreserved"        : true,
+	"astPreserved"                      : true,
+	"secondWriteIdentical"              : true,
+	"publicPreviewSkipsDocumentedFields": true
+}

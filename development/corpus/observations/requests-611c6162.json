@@ -1,0 +1,59 @@
+{
+	"repository"    : "psf/requests",
+	"revision"      : "611c6162cbc4ac2020a2f91c7cfa4f3abf9bbb60",
+	"license"       : "Apache-2.0",
+	"selection"     : "git ls-files -z -- '*.py'",
+	"boxboxBaseline": "ae7e0bd8c454c5947192bdd27da4e5de3e05943a",
+	"issue"         : 79,
+	"runtime": {
+		"bun": "1.4.0",
+		"python": "3.14.2"
+	},
+	"metrics": {
+		"before": {
+			"selectedFiles"               : 37,
+			"filesReportedInBatch"        : 1,
+			"groupsAcrossIndividualChecks": 307,
+			"groupStates": {
+				"FIXABLE": 138,
+				"PASS"   : 4,
+				"REFUSE" : 2,
+				"SUGGEST": 163
+			},
+			"unsupportedRanges": 526
+		},
+		"after": {
+			"selectedFiles"               : 37,
+			"filesReportedInBatch"        : 37,
+			"groupsAcrossIndividualChecks": 308,
+			"groupStates": {
+				"FIXABLE": 139,
+				"PASS"   : 4,
+				"REFUSE" : 2,
+				"SUGGEST": 163
+			},
+			"unsupportedRanges": 526
+		}
+	},
+	"changedSingleFileReports": [
+		"src/requests/help.py"
+	],
+	"newGroup": {
+		"file"     : "src/requests/help.py",
+		"startLine": 80,
+		"endLine"  : 83,
+		"axes": [
+			"initialization-target",
+			"equal",
+			"initialization-value"
+		],
+		"state": "FIXABLE",
+		"presetApproval": "unknown"
+	},
+	"verification": {
+		"batchEqualsIndividualReports"  : true,
+		"repeatedBatchIdentical"        : true,
+		"filesWithPreservedAstAndTokens": 37,
+		"filesWithIdenticalSecondWrite" : 37
+	}
+}

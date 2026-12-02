@@ -8,6 +8,10 @@ BoxBox's product direction is owned by [`design.md`](design.md), current impleme
 [`implementation.md`](implementation.md), the short resume screen by [`status.md`](status.md), and the work order and
 completion verdicts up to release by this document.
 
+## Checker principle clarification
+
+The five alternatives in the TypeScript argument guard exposed a gap between authoring guidance and source inspection. The charter records how detectors choose rows and columns. The readability contract owns language-specific thresholds and examples. [Issue #85](https://github.com/Woo-JongHo/boxbox/issues/85) records the reproduction and acceptance criteria.
+
 ## Session handoff — 2026-10-23
 
 Read this first when resuming. It records where the 0.2.5 release stands; older sections below are history.

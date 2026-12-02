@@ -95,6 +95,67 @@ def add(n, owner, kind):
 
 	rows.append([n.lineno - 1, owner, kind, a, b])
 
+def initialization_slots(n):
+	if n.lineno != n.end_lineno: return None
+	if isinstance(n, ast.Assign):
+		if len(n.targets) != 1 or not isinstance(n.targets[0], ast.Name): return None
+		target = n.targets[0]
+		target_end = loc(target)[1]
+		style = 'plain'
+	elif isinstance(n, ast.AnnAssign):
+		if not isinstance(n.target, ast.Name) or n.value is None or n.simple != 1: return None
+		def reference(a):
+			return isinstance(a, ast.Name) or isinstance(a, ast.Attribute) and reference(a.value)
+		def annotation(a):
+			if reference(a): return True
+			if isinstance(a, ast.Subscript): return annotation(a.value) and annotation(a.slice)
+			if isinstance(a, ast.Tuple): return bool(a.elts) and all(annotation(e) for e in a.elts)
+			if isinstance(a, ast.BinOp) and isinstance(a.op, ast.BitOr): return annotation(a.left) and annotation(a.right)
+			return isinstance(a, ast.Constant) and (isinstance(a.value, str) or a.value is None)
+		if not annotation(n.annotation): return None
+		target = n.target
+		target_end = loc(n.annotation)[1]
+		style = 'annotated'
+	else: return None
+
+	value = n.value
+	zero_call = (
+		isinstance(value, ast.Call)
+		and isinstance(value.func, ast.Name)
+		and not value.args
+		and not value.keywords
+	)
+	def reference(v):
+		return isinstance(v, ast.Name) or isinstance(v, ast.Attribute) and reference(v.value)
+	def scalar(v):
+		if isinstance(v, ast.Constant): return True
+		if reference(v): return True
+		return isinstance(v, ast.UnaryOp) and isinstance(v.op, (ast.UAdd, ast.USub)) and isinstance(v.operand, ast.Constant)
+	flat_dict = (
+		isinstance(value, ast.Dict)
+		and bool(value.keys)
+		and all(
+			isinstance(k, ast.Constant)
+			and isinstance(k.value, str)
+			and scalar(v)
+			for k, v in zip(value.keys, value.values)
+		)
+	)
+	if not (zero_call or flat_dict): return None
+
+	statement_start, statement_end = loc(n)
+	target_start = statement_start
+	value_start, value_end = loc(value)
+	if loc(target)[0] != target_start or value_end != statement_end: return None
+	if any(t[2] >= statement_end for t in line_tokens.get(n.lineno, [])): return None
+	items = [t for t in line_tokens.get(n.lineno, []) if target_start <= t[2] and t[3] <= value_start]
+	equals = [t for t in items if t[:2] == (token.OP, '=')]
+	if len(equals) != 1: return None
+
+	equal = equals[0]
+	if any(target_end <= t[2] and t[3] <= equal[2] for t in items): return None
+	return ['initialization', style, target_start, target_end, equal[2], equal[3], value_start, value_end]
+
 def special_slots(n, kind):
 	if n.lineno != n.end_lineno: return None
 
@@ -160,6 +221,8 @@ def visit(n):
 
 				if isinstance(child, (ast.Assign, ast.AnnAssign)) and field in ('body', 'orelse', 'finalbody'):
 					add(child, owner, 'statement')
+					slots = initialization_slots(child)
+					if slots: rows[-1].append(slots)
 				elif isinstance(child, (ast.Import, ast.ImportFrom)) and field in ('body', 'orelse', 'finalbody'):
 					a = byte(child.lineno, child.col_offset)
 					b = cp(child.lineno, len(lines[child.lineno - 1].rstrip('\r\n')))

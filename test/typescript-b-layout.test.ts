@@ -15,10 +15,11 @@ const SCRIPT                = resolve(ROOT, "product/engine/typescript/07_align-
 const workspaces : string[] = []                                                            ;
 
 interface Aligned {
-	readonly before : string                 ;
-	readonly text   : string                 ;
-	readonly groups : readonly ResultGroup[] ;
-	readonly passes : number                 ;
+	readonly before       : string                 ;
+	readonly text         : string                 ;
+	readonly groups       : readonly ResultGroup[] ;
+	readonly beforeGroups : readonly ResultGroup[] ;
+	readonly passes       : number                 ;
 }
 
 afterEach(() => {
@@ -41,10 +42,11 @@ function run(source: string): Aligned {
 	const report      = JSON.parse(second.stdout.toString()) as ResultEnvelope ;
 	const firstReport = JSON.parse(first.stdout.toString()) as ResultEnvelope  ;
 	return {
-		before : source                                                                                          ,
-		text                                                                                                     ,
-		groups : report.results[0]!.groups                                                                       ,
-		passes : firstReport.results[0]!.parse.status === "ok" ? (firstReport.results[0]!.parse.passes ?? 0) : 0 ,
+		before : source ,
+		text            ,
+		beforeGroups : firstReport.results[0]!.groups                                                                  ,
+		groups       : report.results[0]!.groups                                                                       ,
+		passes       : firstReport.results[0]!.parse.status === "ok" ? (firstReport.results[0]!.parse.passes ?? 0) : 0 ,
 	};
 }
 
@@ -551,6 +553,56 @@ describe("TypeScript B-layout regions", () => {
 		expect(preservesTokensWithBreaks(result.before, result.text))    .toBe     (true                                                                                                   ) ;
 	}, 60_000);
 
+	test("measures five guard alternatives and realigns a shifted leading operator", () => {
+		const source = [
+			"function parse(args: string[]) {",
+			"\tconst [flag, file, format] = args;",
+			"\tif (",
+			"\t\t    (args.length !== 2 && args.length !== 3)",
+			"\t\t||  flag !== '--file'",
+			"\t\t|| !file",
+			"\t\t||  file.startsWith('--')",
+			"\t\t||  (args.length === 3 && format !== '--json')",
+			"\t) throw Error();",
+			"}",
+			"",
+		].join("\n");
+		const aligned = run  (source                   ) ;
+		const guard   = group(aligned, "logical-chains") ;
+
+		expect(guard.rows      ).toBe   (5                                                     ) ;
+		expect(guard.state     ).toBe   ("PASS"                                                ) ;
+		expect(axisNames(guard)).toEqual(["logical-operator", "logical-not", "logical-operand"]) ;
+		expect(aligned.text    ).toBe   (source                                                ) ;
+
+		const shifted   = source.replace("|| !file", " || !file") ;
+		const corrected = run           (shifted                ) ;
+
+		const before = corrected.beforeGroups.find(candidate => candidate.kind === "logical-chains");
+		expect(before?.state).toBe("FIXABLE");
+
+		expect(corrected.text                                   ).not.toBe(shifted) ;
+		expect(preservesTokensWithBreaks(source, corrected.text))    .toBe(true   ) ;
+		expect(group(corrected, "logical-chains").state         )    .toBe("PASS" ) ;
+	}, 60_000);
+
+	test("counts an ungrouped conjunction, a call and an explicit subexpression as three guard rows", () => {
+		const source = [
+			"if (",
+			"\t   a !== b && c === d",
+			"\t|| accepts(e || f, '||')",
+			"\t|| (g || h)",
+			") issue();",
+			"",
+		].join("\n");
+		const result = run  (source                  ) ;
+		const guard  = group(result, "logical-chains") ;
+
+		expect(guard.rows      ).toBe   (3                                                     ) ;
+		expect(axisNames(guard)).toEqual(["logical-operator", "logical-not", "logical-operand"]) ;
+		expect(result.text     ).toBe   (source                                                ) ;
+	}, 60_000);
+
 	test("aligns leading && chains whose first operand stays on a return or declaration line", () => {
 		const result = run([
 			"function enabled(first: boolean, second: boolean, third: boolean) {",
@@ -623,6 +675,8 @@ describe("TypeScript B-layout regions", () => {
 			"\t\ta",
 			"\t\t|| b",
 			"\t\t&& c",
+			"\t\t&& a",
+			"\t\t|| c",
 			"\t) return;",
 			"\tif (",
 			"\t\ta",
