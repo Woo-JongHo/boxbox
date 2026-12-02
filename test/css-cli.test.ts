@@ -1,4 +1,5 @@
 import      { afterEach, expect, test } from "bun:test"                                  ;
+import      { createHash              } from "node:crypto"                               ;
 import      { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs" ;
 import      { join, resolve            } from "node:path"                                ;
 
@@ -20,13 +21,14 @@ function workspace(): string {
 	return path;
 }
 
-function invoke(root: string, args: readonly string[]) {
+function invoke(root: string, args: readonly string[], environment: Record<string, string> = {}, input?: object) {
 	const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`;
 	const result = Bun.spawnSync([process.execPath, "-e", source], {
-		cwd    : root                                                       ,
-		env    : { ...process.env, BOXBOX_TEST_ARGS: JSON.stringify(args) } ,
-		stdout : "pipe"                                                     ,
-		stderr : "pipe"                                                     ,
+		cwd    : root                                                                       ,
+		env    : { ...process.env, ...environment, BOXBOX_TEST_ARGS: JSON.stringify(args) } ,
+		stdin  : input ? Buffer.from(JSON.stringify(input)) : "ignore"                      ,
+		stdout : "pipe"                                                                     ,
+		stderr : "pipe"                                                                     ,
 	});
 	return { status: result.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString() };
 }
@@ -133,6 +135,39 @@ test("CSS syntax errors are refused without guessed groups or writes", () => {
 	expect(readFileSync(join(root, "broken.css"), "utf8")).toBe   (source   ) ;
 });
 
+test("CSS approval preview binds one rule context to the original bytes and an affirmative host reply still requires proof", () => {
+	const root        = workspace()                                                                                                                                   ;
+	const data        = workspace()                                                                                                                                   ;
+	const environment = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") } ;
+	const key         = lookupKeyOf("css", "rule", "css-declaration", ["colon"])                                                                                      ;
+	const file        = "mixed.css"                                                                                                                                   ;
+	const target      = join(root, file)                                                                                                                              ;
+	const source      = readFileSync(new URL("fixtures/css/tables.css", import.meta.url))                                                                             ;
+	const sourceHash  = `sha256:${createHash("sha256").update(source).digest("hex")}`                                                                                 ;
+	enableCss(root);
+	writeFileSync(target, source);
+
+	const hook    = (mode: string, input: object) => invoke(root, ["hook", mode], environment, { session_id: "css-review", cwd: root, ...input }) ;
+	const start   = hook("session", { hook_event_name: "SessionStart" })                                                                          ;
+	const context = JSON.parse(start.stdout).hookSpecificOutput.additionalContext                                                                 ;
+	const session = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(context)![1]!                                                  ;
+	const preview = invoke(root, ["approval-preview", "--file", file, "--key", key, "--session", session, "--json"], environment)                 ;
+	expect(preview.status).toBe(0);
+	const { delivery, pending, authorization } = JSON.parse(preview.stdout);
+	expect(pending).toBe(true);
+	expect(authorization).toBe(false);
+	expect(delivery.request).toMatchObject({
+		ruleKey: key, projectRelativeFile: file, fileScope: file, targetSha256: sourceHash,
+		groups: [{ startLine: 2, endLine: 4, kind: "css-declaration" }],
+	});
+	expect(readFileSync(target)).toEqual(source);
+
+	const { correlation, digest } = delivery.request;
+	const reply = hook("approval", { hook_event_name: "UserPromptSubmit", prompt: `BoxBox Approve ${correlation} ${digest}` });
+	expect(JSON.parse(reply.stdout).hookSpecificOutput.additionalContext).toContain("approval denied");
+	expect(readFileSync(target)).toEqual(source);
+}, 60_000);
+
 test("CSS checks reject invalid UTF-8 and preserve the original bytes", () => {
 	const root   = workspace  ()                                                                      ;
 	const target = join       (root, "bytes.css"                                                    ) ;
@@ -146,11 +181,12 @@ test("CSS checks reject invalid UTF-8 and preserve the original bytes", () => {
 	]) {
 		const checked = invoke    (root, args    ) ;
 		const report  = JSON.parse(checked.stdout) ;
-		expect(checked.status           ).toBe   (2                             ) ;
-		expect(report.syntax.status     ).toBe   ("error"                       ) ;
-		expect(report.syntax.diagnostics).toEqual(["input is not valid UTF-8"]  ) ;
-		expect(report.results[0].groups ).toEqual([]                            ) ;
-		expect(readFileSync(target)     ).toEqual(source                        ) ;
+		expect(checked.status                           ).toBe         (2                                                           ) ;
+		expect(report.syntax.status                     ).toBe         ("error"                                                     ) ;
+		expect(report.syntax.diagnostics                ).toEqual      (["input is not valid UTF-8"]                                ) ;
+		expect(report.results[0].groups                 ).toEqual      ([]                                                          ) ;
+		expect(report.formatReadiness.recovery.issues[0]).toMatchObject({ file: "bytes.css", category: "tool", owner: "maintainer" }) ;
+		expect(readFileSync(target)                     ).toEqual      (source                                                      ) ;
 	}
 });
 
