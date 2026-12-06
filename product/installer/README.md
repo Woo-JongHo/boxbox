@@ -113,9 +113,9 @@ An explicit `boxbox mode align` enables only approved horizontal alignment after
 by reinspection; `check` and `refactor` keep hooks read-only, `off` skips inspection, and Stop never writes source.
 PostToolUse checks all session changes after matched file-edit or shell calls, including read-only shell calls;
 it does not infer which command wrote a file. Codex exposes `exec_command` and a completed `write_stdin` through the
-hook name `Bash`. Shell feedback is advisory: inspection failures add context while preserving the command's output
-and exit status, so guidance, previews and tests remain readable. File-edit feedback retains its existing blocking
-behavior. Stop checks session changes again and requests at most one continuation. Other tool paths may not match.
+hook name `Bash`. File-edit and shell hook findings are advisory and preserve the tool's output and exit status.
+Stop inspects session changes without writing. Explicit CLI Check and Align retain their failure exits.
+Other tool paths may not match.
 A receipt with `NO_GROUPS` means
 the file was inspected but no supported table groups were found, rather than whole-file alignment coverage.
 Claude's generated Windows engine commands use a Node bridge that works from Bash or PowerShell and preserves paths and

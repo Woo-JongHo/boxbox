@@ -169,6 +169,10 @@ or controller. Capture its full report from the host result channel and save it 
 authorized permissions. Keep the inspector read-only. Return only a 3–5 line verdict and the saved path in the main
 conversation.
 
+For several files, batch the original-source and final checks with repeated `--file` arguments and retain each
+per-file result. Keep unsupported coverage visible and avoid repeating an unchanged refusal. Reinspect when the
+source or approval context changes.
+
 1. Run `check --source --json`. Read `syntax.status` (`valid`, `invalid` or parser `error`), `formatReadiness` (approval
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused

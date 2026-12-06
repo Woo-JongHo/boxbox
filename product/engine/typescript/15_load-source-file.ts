@@ -93,9 +93,9 @@ export async function loadSourceFile(root: string, value: string): Promise<Loade
 
 /**
  * Syntactic (parse) diagnostics of a repository file as `line:code` keys, read from disk by a fresh TypeScript 7
- * server. Columns are left out because alignment moves columns but never lines.
+ * server. Validation can request parser messages while preservation compares only stable keys.
  */
-export async function syntacticDiagnostics(root: string, absolute: string, text: string): Promise<readonly string[]> {
+export async function syntacticDiagnostics(root: string, absolute: string, text: string, format: "key" | "message" = "key"): Promise<readonly string[]> {
 	const api = new API({ cwd: root, fs: inspectionFileSystem(root) });
 
 	let source      : SourceFile | undefined        ;
@@ -109,7 +109,10 @@ export async function syntacticDiagnostics(root: string, absolute: string, text:
 		if (!project) throw new Error(`cannot find a TypeScript project: ${absolute}`);
 		if (scope) source = await project.program.getSourceFile(absolute);
 		const found = await project.program.getSyntacticDiagnostics(absolute);
-		diagnostics = found.map(diagnostic => `${text.slice(0, diagnostic.pos).split("\n").length}:${diagnostic.code}`).sort();
+		diagnostics = found.map(diagnostic => {
+			const line = text.slice(0, diagnostic.pos).split("\n").length;
+			return format === "message" ? `line ${line}, TS${diagnostic.code}: ${diagnostic.text}` : `${line}:${diagnostic.code}`;
+		}).sort();
 	} finally {
 		await api.close();
 	}

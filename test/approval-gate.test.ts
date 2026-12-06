@@ -5,6 +5,7 @@ import      { join                                                       } from 
 import      {
               APPROVAL_VERSIONS                                        ,
               documentResolver                                         ,
+              documentSnapshot                                 ,
               evaluateApproval                                         ,
               evaluateDetected                                         ,
               loadApprovalRegistry                                     ,
@@ -66,6 +67,37 @@ afterEach(() => {
 });
 
 describe("approval write gate", () => {
+	test("proof snapshots retain one operation's document while a fresh operation observes edits", () => {
+		const root     = workspace()                     ;
+		const ref      = "docs/rules.md#Table alignment" ;
+		const captured = documentSnapshot(root)          ;
+		const before   = captured(ref)                   ;
+
+		writeFileSync(join(root, "docs/rules.md"), "# Rules\n\n## Table alignment\nChanged proof\n");
+
+		expect(captured(ref)                       ).toEqual  (before         ) ;
+		expect(documentSnapshot(root)(ref).document).toContain("Changed proof") ;
+		expect(documentResolver(root)(ref).document).toContain("Changed proof") ;
+	});
+
+	test("proof snapshots keep convention layers separate and never cache a failed resolution", () => {
+		const project  = workspace()                           ;
+		const preset   = workspace()                           ;
+		const ref      = "docs/rules.md#Table alignment"       ;
+		const captured = documentSnapshot({ project, preset }) ;
+
+		writeFileSync(join(project, "docs/rules.md"), "# Rules\n\n## Table alignment\nProject proof\n");
+		writeFileSync(join(preset, "docs/rules.md"), "# Rules\n\n## Table alignment\nPreset proof\n");
+
+		expect(captured(ref, "project").document).toContain("Project proof");
+		expect(captured(ref, "preset").document).toContain("Preset proof");
+		expect(() => captured("docs/later.md#Later", "project")).toThrow();
+
+		writeFileSync(join(project, "docs/later.md"), "# Later\nProof\n");
+
+		expect(captured("docs/later.md#Later", "project").document).toContain("Proof");
+	});
+
 	test("only an exact key with complete human approval proof allows writing, and GUIDE gets only after-better", () => {
 		const root = workspace();
 		const data = registry(root, { examples: new Map([
