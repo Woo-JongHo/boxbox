@@ -1,0 +1,51 @@
+{
+	"schemaVersion": 1,
+	"observedAt": "2026-12-01",
+	"source": {
+		"id"        : "requests",
+		"repository": "psf/requests",
+		"commit"    : "611c6162cbc4ac2020a2f91c7cfa4f3abf9bbb60",
+		"license"   : "Apache-2.0",
+		"language"  : "python",
+		"files"     : 37
+	},
+	"result": {
+		"groups": 307,
+		"states": {
+			"FIXABLE": 138,
+			"SUGGEST": 163,
+			"PASS"   : 4,
+			"REFUSE" : 2
+		},
+		"unsupportedRows"                          : 526,
+		"batchEqualsIndividualRuns"                : true,
+		"repeatedBatchIsIdentical"                 : true,
+		"checkoutRemainedClean"                    : true,
+		"alignedCopyAstEquivalent"                 : true,
+		"alignedCopyTokenTypesAndStringsEquivalent": true
+	},
+	"coverageGaps": [
+		{
+			"path"       : "src/requests/help.py",
+			"startLine"  : 80,
+			"endLine"    : 83,
+			"observed"   : "no combined table",
+			"reason"     : "mixed plain and annotated targets with container-literal right-hand sides are outside the bounded assignment-envelope contract",
+			"disposition": "recorded-only; no detector widening, fixture promotion, verdict, or approval"
+		}
+	],
+	"refusals": [
+		{
+			"path"     : "tests/test_utils.py",
+			"startLine": 816,
+			"endLine"  : 818,
+			"reason"   : "wide-characters"
+		},
+		{
+			"path"     : "tests/test_requests.py",
+			"startLine": 2764,
+			"endLine"  : 2766,
+			"reason"   : "wide-characters"
+		}
+	]
+}

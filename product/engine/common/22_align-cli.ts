@@ -39,6 +39,17 @@ function readOptionValues(args: readonly string[], name: string, fallback: reado
 	return values.length > 0 ? values : fallback;
 }
 
+/** The first operand is a literal path. Additional paths stop at the next option. */
+function readFileOptions(args: readonly string[]): readonly string[] {
+	const files: string[] = [];
+	for (let index = 0; index < args.length; index += 1) {
+		if (args[index] !== "--file" || index + 1 >= args.length) continue;
+		files.push(args[++index]!);
+		while (index + 1 < args.length && !args[index + 1]!.startsWith("--")) files.push(args[++index]!);
+	}
+	return files;
+}
+
 function readNumberOptions(args: readonly string[], name: string, fallback: readonly number[]): readonly number[] {
 	const values = readOptionValues(args, name, []).map(Number).filter(value => Number.isFinite(value));
 	return values.length > 0 ? values : fallback;
@@ -62,12 +73,12 @@ function readCliOptions(args: readonly string[], overrides: { readonly groupsOnl
 	const writeFlag  = readBoolOption(args, "--write" , false               ) ;
 
 	return {
-		files      : readOptionValues (args, "--file"    , []        ) ,
-		minRows    : readNumberOption (args, "--min-rows", 3         ) ,
-		explain    : readNumberOptions(args, "--explain" , []        ) ,
-		groupsOnly : groupsOnly                                        ,
-		json       : readBoolOption   (args, "--json"    , false     ) ,
-		write      : writeFlag && !groupsOnly                          ,
+		files      : readFileOptions  (args                            ) ,
+		minRows    : readNumberOption (args, "--min-rows", 3         )   ,
+		explain    : readNumberOptions(args, "--explain" , []        )   ,
+		groupsOnly : groupsOnly                                          ,
+		json       : readBoolOption   (args, "--json"    , false     )   ,
+		write      : writeFlag && !groupsOnly                            ,
 	};
 }
 

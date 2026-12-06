@@ -61,6 +61,18 @@ afterEach(() => {
 });
 
 describe("project target selection", () => {
+	test("the shared align CLI accepts lists, repeated file options and literal first operands", () => {
+		const root   = workspace()                                                             ;
+		const script = resolve(import.meta.dir, "../product/engine/python/02_align-tables.ts") ;
+		const paths  = ["--literal.py", "src/second.py", "src/third.py"]                       ;
+		for (const path of paths) file(root, path);
+
+		const run    = Bun.spawnSync([process.execPath, script, "--file", paths[0]!, paths[1]!, "--json", "--file", paths[2]!], { cwd: root }) ;
+		const report = JSON.parse(run.stdout.toString()) as ResultEnvelope                                                                     ;
+		expect(run.exitCode).toBe(1);
+		expect(report.results.map(result => result.file)).toEqual(paths);
+	});
+
 	test("walks supported files in lexical order and skips generated, host and dependency directories", () => {
 		const root = workspace();
 		mkdirSync(join(root, "src/nested"));
