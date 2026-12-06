@@ -13,10 +13,12 @@ import      {
               writeFileSync
                                                                            } from "node:fs"                           ;
 import      { dirname, extname, isAbsolute, join, relative, resolve        } from "node:path"                         ;
+import      { displayWidth                                                 } from "@/common/01_display-width.ts"      ;
 import      { snapshot, changed, supported                                 } from "@/common/25_guarded-run.ts"        ;
 import      { encodeLifecycleReceipt                                       } from "@/common/29_lifecycle-receipt.ts"  ;
 import type { Inspection                                                   } from "@/common/25_guarded-run.ts"        ;
 import type { LifecycleEvent, LifecycleReceiptV2                           } from "@/common/29_lifecycle-receipt.ts"  ;
+import type { FileResult                                                   } from "@/common/24_result-json.ts"        ;
 import      { resolveMode                                                  } from "@/common/35_mode.ts"               ;
 import type { Mode                                                         } from "@/common/35_mode.ts"               ;
 import      { updateNotice                                                 } from "@/common/37_update.ts"             ;
@@ -29,7 +31,7 @@ import      {
               writeInspectionCache
                                                                            } from "@/common/39_lifecycle-cache.ts"    ;
 import type { ObservedInspection                                           } from "@/common/39_lifecycle-cache.ts"    ;
-import      { mergeRecovery, PipelineError, renderRecovery, resultRecovery } from "@/common/38_recovery.ts"           ;
+import      { PipelineError, resultRecovery                                } from "@/common/38_recovery.ts"           ;
 import type { RecoveryIssue                                                } from "@/common/38_recovery.ts"           ;
 
 export interface LifecycleHookOptions {
@@ -198,8 +200,57 @@ function currentFileHash(root: string, file: string): string {
 	return createHash("sha256").update(readFileSync(absolute)).digest("hex");
 }
 
+function fileNames(files: readonly string[]): string {
+	const names = files.slice(0, 3).join(", ");
+	return files.length > 3 ? `${names}, +${files.length - 3} more` : names;
+}
+
+/** Keep wrapped values in the same column. Receipt paths stay outside the report for copying. */
+function diagnosticBox(fields: readonly (readonly [label: string, value: string])[]): string {
+	const column         = Math.max(...fields.map(([label]) => label.length)) + 2 ;
+	const rows: string[] = []                                                     ;
+	for (const [label, value] of fields) {
+		let prefix = label.padEnd(column);
+		for (const line of value.replaceAll("\t", "    ").split(/\r\n?|\n/u)) {
+			let row = "";
+			for (const character of line) {
+				if (column + displayWidth(row + character) > 80) {
+					const space = row.lastIndexOf(" ");
+					rows.push(prefix + (space > 0 ? row.slice(0, space) : row));
+					row = space > 0 ? row.slice(space + 1) : "";
+					prefix = " ".repeat(column);
+				}
+				row += character;
+			}
+			rows.push(prefix + row);
+			prefix = " ".repeat(column);
+		}
+	}
+	const width = rows.reduce((maximum, row) => Math.max(maximum, displayWidth(row)), 32);
+	return ["-boxbox ".padEnd(width, "-"), ...rows, "-".repeat(width)].join("\n");
+}
+
 function alignmentMessage(aligned: LifecycleReceiptV2["aligned"]): string {
 	return aligned.length ? ` Aligned ${aligned.map(item => `${item.file} (${item.edits} changed lines)`).join(", ")}; re-read before editing.` : "";
+}
+
+const blockingIssue = (issue: RecoveryIssue): boolean =>
+	issue.category === "syntax" || issue.category === "safety" || issue.category === "tool";
+
+/**
+ * Findings remain FAIL evidence, but only source-safety failures require the host to continue authoring.
+ *
+ * FIXABLE groups report unresolved style. Approval recovery reports why automatic Align did not write. Both
+ * remain advisory: neither proves invalid source nor authorizes the hook to force more work. REFUSE covers
+ * syntax and preservation refusals from inspection. An attempted automatic alignment also blocks only when
+ * its recovery records a syntax, preservation/safety, or tool failure; approval and style recovery stay advisory.
+ */
+function automaticContinuationRequired(
+	checked         : readonly { readonly result: FileResult }[] ,
+	alignmentIssues : readonly RecoveryIssue[]
+): boolean {
+	return checked.some(item => item.result.summary.refused > 0)
+		|| alignmentIssues.some(blockingIssue);
 }
 
 export async function lifecycleHook(args: readonly string[], inspect: Inspection, options: LifecycleHookOptions = {}): Promise<number> {
@@ -267,6 +318,11 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 
 		const files = changed(before, after);
 
+		const verifySnapshot = (phase: string) => {
+			const differences = changed(after, sourceSnapshot());
+			if (differences.length) throw new Error(`Source changed during ${phase}: ${fileNames(differences)}`);
+		};
+
 		const checked                           = []                                                                                        ;
 		const unsupported                       = []                                                                                        ;
 		const deleted                           = files.filter(file => !after[file])                                                        ;
@@ -301,7 +357,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			if (!after[file]) continue;
 			if (
 				after[file]?.startsWith("symlink:") || before[file]?.startsWith("symlink:")
-			) throw new Error("Changed symlink");
+			) throw new Error(`Changed symlink: ${file}`);
 			if (!supported.has(extname(file).toLowerCase())) {
 				unsupported.push(file);
 				continue;
@@ -310,18 +366,18 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			checked.push({ file, result: await inspectCurrent(file, mode === "post") });
 		}
 
-		if (changed(after, sourceSnapshot()).length) throw new Error("Source changed during check");
+		verifySnapshot("check");
 		if (setting === "align" && mode === "post" && options.align) {
 			for (const item of checked) {
 				if (!item.result.summary.misaligned) continue;
-				if (currentFileHash(root, item.file) !== after[item.file]) throw new Error("Source changed before alignment");
+				if (currentFileHash(root, item.file) !== after[item.file]) throw new Error(`Source changed before alignment: ${item.file}`);
 				let outcome: Awaited<ReturnType<NonNullable<LifecycleHookOptions["align"]>>>;
 				try { outcome = await options.align(root, item.file); }
 				catch (error) {
 					if (error instanceof PipelineError) { alignmentIssues.push(...error.recovery.issues); alignmentOmitted += error.recovery.omitted; }
 					else alignmentIssues.push({ file: item.file, startLine: 1, endLine: 1, kind: "alignment-pipeline", category: "tool", reason: String(error).slice(0, 500), owner: "maintainer", next: "Inspect the alignment failure without bypassing approval or safety; continue only independently authorized authoring." });
 					// A refused public pipeline leaves bytes unchanged; the existing failed check remains the result.
-					if (currentFileHash(root, item.file) !== after[item.file]) throw new Error("Source changed during alignment");
+					if (currentFileHash(root, item.file) !== after[item.file]) throw new Error(`Source changed during alignment: ${item.file}`);
 
 					continue;
 				}
@@ -335,7 +391,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 				after[item.file] = fingerprint;
 				item.result = await inspectCurrent(item.file, false);
 			}
-			if (changed(after, sourceSnapshot()).length) throw new Error("Source changed during alignment");
+			verifySnapshot("alignment");
 		}
 
 
@@ -347,11 +403,11 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		if (aligned.length > 0 && invalidated.length > 0 && invalidated.every(dependency =>
 			dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
 			for (const item of checked) item.result = await inspectCurrent(item.file, false);
-			if (changed(after, sourceSnapshot()).length) throw new Error("Source changed during alignment recheck");
+			verifySnapshot("alignment recheck");
 		}
 
 		for (const item of observations.values()) {
-			if (!inspectionDependenciesCurrent(item.observed.dependencies)) throw new Error("Inspection dependencies changed during check");
+			if (!inspectionDependenciesCurrent(item.observed.dependencies)) throw new Error(`Inspection dependencies changed during check for ${item.file}`);
 		}
 		if (initialContext !== null && await contextOf() !== initialContext) throw new Error("Inspection context changed during check");
 		if (mode === "post") for (const item of observations.values()) {
@@ -361,9 +417,12 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 			}
 		}
 
-		if (changed(after, sourceSnapshot()).length) throw new Error("Source changed during check");
+		verifySnapshot("check");
 
-		const failed = checked.some(item => item.result.summary.misaligned || item.result.summary.refused);
+		// A FAIL receipt records any unresolved finding. Blocking is intentionally narrower: style and approval
+		// findings are visible without converting a read-only inspection into a forced authoring continuation.
+		const failed               = checked.some                 (item => item.result.summary.misaligned || item.result.summary.refused) ;
+		const continuationRequired = automaticContinuationRequired(checked, alignmentIssues                                             ) ;
 
 		const groups          = checked.reduce((total, item) => total + item.result.summary.groups, 0)    ;
 		const suggested       = checked.reduce((total, item) => total + item.result.summary.suggested, 0) ;
@@ -409,29 +468,58 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 		try {
 			writeFileSync(`${receipt}.inspection`, JSON.stringify({ schemaVersion: 1, event, cacheHits, cacheMisses, inspections, elapsedMs: performance.now() - started }), { flag: "wx", mode: 0o600 });
 		} catch { /* Optional performance evidence never changes the hook decision. */ }
-		const recovery     = mergeRecovery ([{ issues: alignmentIssues, omitted: alignmentOmitted }, ...checked.map(item => resultRecovery(item.result, item.file))]) ;
-		const recoveryText = renderRecovery({ issues: recovery.issues.slice(0, 3), omitted: recovery.omitted + Math.max(0, recovery.issues.length - 3) }            ) ;
-
 		const edited   = input.tool_input?.file_path                                               ;
 		const editBase = typeof input.cwd === "string" && isAbsolute(input.cwd) ? input.cwd : root ;
 		let editPath   = typeof edited === "string" ? resolve(editBase, edited) : root             ;
 		try { editPath = realpathSync(editPath); }
 		catch { /* Deleted or unavailable edit targets retain their lexical scope; inspection is unchanged. */ }
-		const editRelative = relative(root, editPath)                                                                                                                                                                                                          ;
-		const outside      = editRelative === ".." || editRelative.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(editRelative)                                                                                                    ;
-		const scope        = outside ? " Edited file is outside the session project; only session changes were checked." : ""                                                                                                                                  ;
-		const attention    = checked.filter(item => item.result.summary.misaligned || item.result.summary.refused).map(item => item.file)                                                                                                                      ;
-		const names        = attention.length ? ` attention=${attention.slice(0, 3).join(",")}${attention.length > 3 ? `,+${attention.length - 3}` : ""};` : ""                                                                                                ;
-		const reason       = `[boxbox] ${event}: ${state}; checked=${checked.length}, groups=${groups}, filesWithGroups=${filesWithGroups}. ${receipt} mode=${setting};${names}${alignmentMessage(aligned)}${scope}${recoveryText ? `\n${recoveryText}` : ""}` ;
+		const editRelative = relative(root, editPath)                                                                                                       ;
+		const outside      = editRelative === ".." || editRelative.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(editRelative) ;
+		const attention    = checked.filter(item => item.result.summary.misaligned || item.result.summary.refused).map(item => item.file)                   ;
+		const reports = checked.map(({ result, file }) => {
+			if (!result.summary.refused) return resultRecovery(result, file);
+			// Keep a refusal visible even when the per-file recovery limit is reached.
+			const groups = result.groups.toSorted((a, b) => Number(b.state === "REFUSE") - Number(a.state === "REFUSE"));
+			return resultRecovery({ ...result, groups }, file);
+		});
+		const displayPriority = (issue: RecoveryIssue): number => Number(blockingIssue(issue)) + Number(issue.category === "syntax")     ;
+		const issues          = [...alignmentIssues, ...reports.flatMap(report => report.issues)]                                        ;
+		const visible         = issues.sort((a, b) => displayPriority(b) - displayPriority(a)).slice(0, 3)                               ;
+		const omitted         = alignmentOmitted + reports.reduce((n, report) => n + report.omitted, 0) + issues.length - visible.length ;
 
-		// Unsupported files are only reported. Stop blocks at most once per session: this breaks endless continuation
-		// even on Codex, which has no Claude-style stop_hook_active.
+		const findings = visible.map(issue => {
+			const range = issue.startLine === issue.endLine ? issue.startLine : `${issue.startLine}-${issue.endLine}`                 ;
+			const file  = issue.kind === "syntax" || issue.kind === "syntax-validation-error" ? issue.file : `${issue.file}:${range}` ;
+			return { file, cause: `[${issue.category}] ${issue.reason.slice(0, 500)}` };
+		});
+		const others = attention.filter(file => !visible.some(issue => issue.file === file));
+		const summary = state === "FAIL" ? diagnosticBox([
+			["Hook", `${event}: ${state}`],
+			...findings.flatMap(({ file, cause }) => [["File", file], ["Cause", cause]] as const),
+			...(others.length ? [["Files", fileNames(others)] as const] : []),
+		]) : [
+			`[boxbox] ${event}: ${state}`,
+			...findings.map(({ file, cause }) => `${file} ${cause}`),
+		].join("\n");
+
+		const reason = [
+			summary,
+			...new Set(visible.map(issue => `Next (${issue.owner}): ${issue.next}`)),
+			omitted ? `${omitted} further findings omitted.` : "",
+			alignmentMessage(aligned).trim(),
+			outside ? "Edited file is outside the session project; only session changes were checked." : "",
+			`Checked ${checked.length} file${checked.length === 1 ? "" : "s"} in ${setting} mode. Groups: ${groups}.`,
+			`Receipt: ${receipt}`,
+		].filter(Boolean).join("\n");
+
+		// Unsupported, style and approval findings are reported only. Safety continuations block at most once per
+		// session, including hosts or inputs without stop_hook_active, to break endless continuation.
 		let blocked = false;
 		if (mode === "post" && failed) {
-			const feedbackIdentity = createHash("sha256").update(JSON.stringify({ checked, alignmentIssues })).digest("hex") ;
-			const fingerprint      = lifecyclePostFingerprint(`${setting}:${feedbackIdentity}`, after)                       ;
-			const report           = join(directory, `post-reported-${fingerprint}`)                                         ;
-			const mayBlock         = input.tool_name !== "Bash" && MUTATING_POST_TOOLS.has(input.tool_name)                  ;
+			const feedbackIdentity = createHash("sha256").update(JSON.stringify({ checked, alignmentIssues })).digest("hex")        ;
+			const fingerprint      = lifecyclePostFingerprint(`${setting}:${feedbackIdentity}`, after)                              ;
+			const report           = join(directory, `post-reported-${fingerprint}`)                                                ;
+			const mayBlock         = continuationRequired && input.tool_name !== "Bash" && MUTATING_POST_TOOLS.has(input.tool_name) ;
 			if (mayBlock) {
 				blocked = claimMarker(join(directory, `post-blocked-${fingerprint}`));
 				if (blocked) claimMarker(report);
@@ -442,7 +530,7 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 
 				return 0;
 			}
-		} else if (mode === "stop" && failed)
+		} else if (mode === "stop" && continuationRequired)
 			blocked = input.stop_hook_active !== true && claimStopBlock(directory);
 
 		console.log(JSON.stringify(
@@ -459,7 +547,8 @@ export async function lifecycleHook(args: readonly string[], inspect: Inspection
 				}
 		));
 	} catch (error) {
-		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}${alignmentMessage(aligned)}`;
+		const cause  = error instanceof Error ? error.message : String(error)                                                                            ;
+		const reason = [diagnosticBox([["Hook", `${event} hook error`], ["Cause", cause]]), alignmentMessage(aligned).trim()].filter(Boolean).join("\n") ;
 		// Errors stay advisory; any completed approved alignments are reported rather than described as a no-write refusal.
 		console.log(JSON.stringify(
 			mode === "stop"

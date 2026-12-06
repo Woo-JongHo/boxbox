@@ -154,7 +154,8 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		expect(hook(value, "post", "controls-session", "Bash").decision).toBeUndefined();
 		expect(receipts(value).at(-1)).toMatchObject({ mode: "check", state: "FAIL", automaticFixPerformed: false });
 		run(value, ["mode", "refactor"]);
-		expect(hook(value, "post").decision).toBe("block");
+		expect(hook(value, "post").decision).toBeUndefined();
+		expect(receipts(value).at(-1)         ).toMatchObject({ mode: "refactor", state: "FAIL", automaticFixPerformed: false });
 		expect(readFileSync(join(value.root, "approved.py"), "utf8")).toBe(SOURCE);
 		run(value, ["mode", "align"]);
 		expect(hook(value, "post").decision).toBeUndefined();
@@ -168,7 +169,7 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		expect(hook(value, "post", "controls-session", "Bash").decision).toBeUndefined();
 		expect(readFileSync(join(value.root, "denied.py"), "utf8")).toBe         (DENIED                                                      ) ;
 		expect(receipts(value).at(-1)                             ).toMatchObject({ state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
-		expect(hook(value, "stop").decision                       ).toBe         ("block"                                                     ) ;
+		expect(hook(value, "stop").decision                       ).toBeUndefined(                                                            ) ;
 		expect(hook(value, "stop").decision).toBeUndefined();
 	}, 60_000);
 

@@ -1,9 +1,11 @@
 import      { afterEach, expect, test } from "bun:test"           ;
+import      { createHash              } from "node:crypto"        ;
 import      {
               chmodSync             ,
               existsSync            ,
               mkdtempSync           ,
               readFileSync          ,
+              readdirSync           ,
                                       } from "node:fs"            ;
 import      { rmSync, writeFileSync   } from "node:fs"            ;
 import      { join, resolve           } from "node:path"          ;
@@ -53,11 +55,17 @@ test("hooks.json commands run the configured local CLI through the shim and leav
 	run("SessionStart", { session_id: "plugin" });
 	writeFileSync(join(project, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
 
-	expect(run("PostToolUse", { session_id: "plugin", tool_name: "Write" }).decision ).toBe("block")                ;
-	expect(run("Stop", { session_id: "plugin" }).decision                            ).toBe("block")                ;
-	expect(run("Stop", { session_id: "plugin" }).decision                            ).toBeUndefined()              ;
-	expect(existsSync(join(project, ".boxbox"))                                         ).toBe(false)                  ;
-	expect(readFileSync(log, "utf8").trim().split("\n")[0]                           ).toBe(ENTRY) ;
+	const post      = run("PostToolUse", { session_id: "plugin", tool_name: "Write" })                                                                                                          ;
+	const receiptAt = join(data, "hooks", createHash("sha256").update(project).digest("hex").slice(0, 16), createHash("sha256").update("plugin").digest("hex"))                                 ;
+	const receipt   = JSON.parse(readFileSync(join(receiptAt, readdirSync(receiptAt).find(name => name.endsWith(".json") && name !== "baseline.json")!), "utf8")) as { readonly state: string } ;
+
+	expect(post.decision                                       ).toBeUndefined()          ;
+	expect(JSON.stringify(post)                                ).toContain("PostToolUse: FAIL") ;
+	expect(receipt.state                                       ).toBe         ("FAIL"   ) ;
+	expect(run("Stop", { session_id: "plugin" }).decision   ).toBeUndefined()          ;
+	expect(readFileSync(join(project, "sample.py"), "utf8")).toBe         ("a = 1\nlonger = 22\nmid = 333\n") ;
+	expect(existsSync(join(project, ".boxbox"))            ).toBe         (false                            ) ;
+	expect(readFileSync(log, "utf8").trim().split("\n")[0] ).toBe         (ENTRY                            ) ;
 }, 60_000);
 
 test("without an engine, hooks never block the host and only the session hook explains the setup", () => {

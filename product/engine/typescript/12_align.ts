@@ -8,13 +8,14 @@
  * (import rule B) takes the vertical form instead: its arguments one per line under the opening `(`, which only
  * inserts line breaks, so such a group passes the break-preserving variant of the token check.
  */
-import      { isInterfaceDeclaration                     } from "typescript/unstable/ast"                ;
+import      { isIfStatement, isInterfaceDeclaration      } from "typescript/unstable/ast"                ;
 import type { Node, SourceFile                           } from "typescript/unstable/ast"                ;
 import      { writeFileSync                              } from "node:fs"                                ;
 
 import      {
               ROW_KINDS                                ,
               displayColumn                            ,
+              ifDisjunctionOperands                    ,
               runsOf                                   ,
               syntaxKindName                           ,
               verticalCallText                         ,
@@ -335,15 +336,36 @@ interface CollectResult {
 	readonly unsupportedParameters? : ResultGroup[]                                                                  ;
 }
 
-/** Finds interfaces whose member table is compressed onto one physical line. Expanding is a structural change, so it is not fixed automatically. */
-function collectCompressed(source: SourceFile, node: Node, result: CollectResult): void {
+/** Finds same-role rows compressed onto one physical line for structural advice. */
+function collectCompressed(source: SourceFile, node: Node, result: CollectResult, inlineGuards?: ResultGroup[]): void {
 	if (isInterfaceDeclaration(node) && node.members.length >= 2) {
 		const startLine = source.getLineAndCharacterOfPosition(node.getStart(source)).line ;
 		const endLine   = source.getLineAndCharacterOfPosition(node.getEnd() - 1).line     ;
 		if (startLine === endLine) result.compressed.push({ line: startLine + 1, members: node.members.length });
 	}
+	if (inlineGuards && isIfStatement(node)) {
+		const condition = node.expression;
+
+		const startLine = source.getLineAndCharacterOfPosition(condition.getStart(source)).line + 1 ;
+		const endLine   = source.getLineAndCharacterOfPosition(condition.getEnd() - 1).line + 1     ;
+		if (startLine === endLine) {
+			const operands = ifDisjunctionOperands(source, condition);
+			if (operands && operands.length >= 4) inlineGuards.push({
+				kind      : "logical-chains" ,
+				context   : "IfStatement"    ,
+				startLine : startLine        ,
+				endLine   : endLine          ,
+				rows      : operands.length  ,
+
+				axes   : []                                                 ,
+				state  : "SUGGEST"                                          ,
+				edits  : 0                                                  ,
+				reason : "Place each top-level alternative on its own row." ,
+			});
+		}
+	}
 	node.forEachChild(child => {
-		collectCompressed(source, child, result);
+		collectCompressed(source, child, result, inlineGuards);
 		return undefined;
 	});
 }
@@ -428,36 +450,104 @@ function refusalReason(group: TableGroup, overlaps: ReadonlySet<TableGroup>): st
 
 /** Read-only observation of the registered runs and plans used by the aligner. */
 export function measureTypeScriptGroups(source: SourceFile, minRows = 3): readonly MeasurementGroup[] {
-	const observed : { group: TableGroup; run: readonly DetectedRow[]; aligned: AlignedRows }[] = []                                                                                                                       ;
-	const result   : CollectResult                                                              = { groups: [], candidates: [], compressed: [], observe: (group, run, aligned) => observed.push({ group, run, aligned }) } ;
+	const observed: {
+		group   : TableGroup             ;
+		run     : readonly DetectedRow[] ;
+		aligned : AlignedRows            ;
+	}[] = [];
+
+	const result: CollectResult = {
+		groups     : [] ,
+		candidates : [] ,
+		compressed : [] ,
+		observe    : (group, run, aligned) => observed.push({ group, run, aligned })
+	};
+
 	collect(source, source, minRows, new Set<Node>(), undefined, result);
 	collectCompressed(source, source, result);
 	const overlaps = overlapConflicts(result.groups);
+
+	function unmeasurableReason(group: TableGroup, missingTarget: boolean): string | undefined {
+		if (overlaps.has(group)                                     ) return "alignment edits overlap another group";
+		if (group.vertical                                          ) return "vertical outlier requires structural authoring";
+		if (group.skipped.length || missingTarget                   ) return "axis has no horizontal planner target";
+		if (group.edits.length > 0 && !groupPreserved(source, group)) return "preservation refused the group";
+
+		return undefined;
+	}
+
 	const groups: MeasurementGroup[] = observed.map(({ group, run, aligned }) => {
 		const axes = new Map<string, MeasurementPoint[]>();
 		for (const row of run) for (const boundary of row.boundaries) {
 			const points = axes.get(boundary.axis) ?? []                                               ;
 			const line   = source.getLineAndCharacterOfPosition(boundary.at).line + 1                  ;
 			const target = row.vertical === undefined ? aligned.targets.get(boundary.axis) : undefined ;
-			points.push({ rowLine: line, currentColumn: boundary.alignColumn ?? displayColumn(source, boundary.at), targetColumn: target ?? null, anchor: boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical", editable: !boundary.measureOnly, ...(target === undefined ? { reason: "axis has no horizontal planner target" } : {}) });
+
+			points.push({
+				rowLine       : line                                                                                ,
+				currentColumn : boundary.alignColumn ?? displayColumn(source, boundary.at)                          ,
+				targetColumn  : target ?? null                                                                      ,
+				anchor        : boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical" ,
+				editable      : !boundary.measureOnly                                                               ,
+				...(target === undefined ? { reason: "axis has no horizontal planner target" } : {})
+			});
 			axes.set(boundary.axis, points);
 		}
-		const missing = [...axes.values()].some(points => points.some(point => point.targetColumn === null))                                                                                                                                                                                                                                                          ;
-		const reason  = group.conflict ?? (overlaps.has(group) ? "alignment edits overlap another group" : group.vertical ? "vertical outlier requires structural authoring" : aligned.skipped.length || missing ? "axis has no horizontal planner target" : group.edits.length > 0 && !groupPreserved(source, group) ? "preservation refused the group" : undefined) ;
-		return { kind: group.kind, rowLines: run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1), axes: [...axes].map(([axis, points]) => ({ axis, points })), state: reason ? "UNMEASURABLE" : group.edits.length ? "MISMATCH" : "MATCH", ...(reason ? { reason } : {}) };
+
+		const missing = [...axes.values()].some(points => points.some(point => point.targetColumn === null)) ;
+		const reason  = group.conflict ?? unmeasurableReason(group, missing)                                 ;
+
+		return {
+			kind     : group.kind                                                                               ,
+			rowLines : run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1) ,
+			axes     : [...axes].map(([axis, points]) => ({ axis, points }))                                    ,
+			state    :
+				reason             ? "UNMEASURABLE" :
+				group.edits.length ? "MISMATCH"     :
+				                     "MATCH",
+			...(reason ? { reason } : {})
+		};
 	});
-	const pairs: CollectResult = { groups: [], candidates: [], compressed: [], observe: (group, run) => {
-		if (run.length !== 2 || observed.some(item => item.run.some(row => run.some(pair => pair.node === row.node)))) return;
-		const axes = new Map<string, MeasurementPoint[]>();
-		for (const row of run) for (const boundary of row.boundaries) {
-			const points = axes.get(boundary.axis) ?? [];
-			points.push({ rowLine: source.getLineAndCharacterOfPosition(boundary.at).line + 1, currentColumn: boundary.alignColumn ?? displayColumn(source, boundary.at), targetColumn: null, anchor: boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical", editable: !boundary.measureOnly, reason: "pair below minimum row count" });
-			axes.set(boundary.axis, points);
+
+	const pairs: CollectResult = {
+		groups     : [] ,
+		candidates : [] ,
+		compressed : [] ,
+		observe    : (group, run) => {
+			if (run.length !== 2 || observed.some(item => item.run.some(row => run.some(pair => pair.node === row.node)))) return;
+
+			const axes = new Map<string, MeasurementPoint[]>();
+			for (const row of run) for (const boundary of row.boundaries) {
+				const points = axes.get(boundary.axis) ?? [];
+
+				points.push({
+					rowLine       : source.getLineAndCharacterOfPosition(boundary.at).line + 1                          ,
+					currentColumn : boundary.alignColumn ?? displayColumn(source, boundary.at)                          ,
+					targetColumn  : null                                                                                ,
+					anchor        : boundary.alignColumn !== undefined || boundary.measureOnly ? "virtual" : "physical" ,
+					editable      : !boundary.measureOnly                                                               ,
+					reason        : "pair below minimum row count"
+				});
+				axes.set(boundary.axis, points);
+			}
+
+			groups.push({
+				kind     : group.kind                                                                               ,
+				rowLines : run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1) ,
+				axes     : [...axes].map(([axis, points]) => ({ axis, points }))                                    ,
+				state    : "UNMEASURABLE"                                                                           ,
+				reason   : "pair below minimum row count"
+			});
 		}
-		groups.push({ kind: group.kind, rowLines: run.map(row => source.getLineAndCharacterOfPosition(row.node.getStart(source)).line + 1), axes: [...axes].map(([axis, points]) => ({ axis, points })), state: "UNMEASURABLE", reason: "pair below minimum row count" });
-	} };
+	};
 	collect(source, source, 2, new Set<Node>(), undefined, pairs);
-	for (const entry of result.compressed) groups.push({ kind: "compressed-interface", rowLines: [entry.line], axes: [], state: "UNMEASURABLE", reason: "interface members share one physical line" });
+	for (const entry of result.compressed) groups.push({
+		kind     : "compressed-interface" ,
+		rowLines : [entry.line]           ,
+		axes     : []                     ,
+		state    : "UNMEASURABLE"         ,
+		reason   : "interface members share one physical line"
+	});
 	return groups;
 }
 
@@ -561,9 +651,11 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 	const say = (line: string): void => { if (!json) emit(line); };
 	const { source, relative } = await loadSourceFile(root, file);
 
+	const inlineGuards: ResultGroup[] = [];
+
 	const result: CollectResult = { groups: [], candidates: [], compressed: [], unsupportedParameters: [] };
 	collect(source, source, minRows, new Set<Node>(), explainLine === undefined ? undefined : explainLine, result);
-	collectCompressed(source, source, result);
+	collectCompressed(source, source, result, inlineGuards);
 	const detected = [...result.groups].sort((left, right) => left.startLine - right.startLine);
 
 	const overlaps = overlapConflicts(detected);
@@ -580,6 +672,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 	say(`align-tables file=${relative} groups=${groups.length} misaligned=${groups.filter(group => group.edits.length > 0).length} edits=${totalEdits} compressed=${result.compressed.length} compressed-members=${compressedMembers} refused=${refused.length + result.unsupportedParameters!.length}${write ? " write=true" : ""}`);
 	for (const group of refused) say(`  ${String(group.startLine).padStart(4)}-${group.endLine}  ${group.kind} refused — ${refusalReason(group, overlaps)}`);
 	for (const group of result.unsupportedParameters!) say(`  ${group.startLine}-${group.endLine}  ${group.kind} refused — ${group.reason}`);
+	for (const guard of inlineGuards) say(`  suggest  ${guard.kind}  line=${guard.startLine} rows=${guard.rows} — ${guard.reason}`);
 	for (const entry of result.compressed) say(`  compressed  interface-members  line=${entry.line} members=${entry.members} — expanding is a structural change, so it is not fixed automatically`);
 	for (const group of groups) {
 		const range    = group.startLine === group.endLine ? `${group.startLine}` : `${group.startLine}-${group.endLine}` ;
@@ -644,6 +737,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 				depth   : group.depth
 			})),
 			...result.unsupportedParameters!,
+			...inlineGuards,
 			...result.compressed.map(entry => ({
 				kind : "interface-members-compressed",
 

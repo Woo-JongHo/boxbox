@@ -112,14 +112,22 @@ Write/Refactor edits remain the host agent's responsibility and must be checked 
    Then build a boundary inventory for the requested rows: name each cell, its syntax boundary and its comparison region.
    For a member call, inspect `receiver | final . | method | ( | arguments | )`; for a guard, inspect `condition | return | value`.
    Match roles and nesting depth before matching punctuation. Function signatures, bodies and call sites have separate
-   regions. Per-field JSDoc alone does not change the role of ordinary data properties: same-role fields
+   regions. For a vertical call, put one argument per row and align the existing commas within that argument list.
+   For a TypeScript `if` disjunction, read each outer alternative as one row. Source Check suggests splitting four or more inline alternatives and measures groups of three or more existing rows.
+   Give a nested call its own comma column and preserve the final argument's original comma presence.
+   Per-field JSDoc alone does not change the role of ordinary data properties: same-role fields
    share one name/colon/type table. The bounded `documented-data-members` kind handles required properties in data-only
    interfaces; documented Port methods and optional capabilities retain their separate boundaries. Read the rule's
    actual scope and a counterexample before applying an exception. For member calls, early returns or nested type members, read
    [column-sharing regions](references/readability-contract.md#column-sharing-regions) before choosing widths or moving rows.
 3. Author the requested implementation or structural improvement. Preserve execution order, public contracts and meaningful
-   differences. An overlong exception is a reason to inspect responsibility and data flow, not permission to add abstractions
-   just to shorten a column. Structural guidance is advisory; report unsupported patterns instead of inventing approval data.
+   differences. Separate adjacent declarations by role with blank lines before measuring widths. A long lookup
+   initializer sets the width of its own group. Cursor state and output arrays each use their own widths.
+   Keep a simple value choice such as `enabled ? on : off` on one row. When a conditional hides a state change,
+   write the guarded steps in execution order and keep fallbacks lazy. If two paths perform the same state transition,
+   consider naming it once. When a private helper consumes fields from one existing spec, consider passing the spec
+   and deriving its offsets inside the helper. Introduce helpers only for an identifiable responsibility.
+   Structural guidance is advisory; report unsupported patterns instead of inventing approval data.
    An explicit user request for local row-and-column authoring permits measured local layout edits in this pass, including
    kinds without a reusable approved convention. Record the comparison purpose, axes and preservation checks; do not
    claim that these edits were made by Align or that the request approved a reusable rule. Automatic Align/Format keeps
@@ -174,6 +182,13 @@ or controller. Capture its full report from the host result channel and save it 
 authorized permissions. Keep the inspector read-only. Return only a 3–5 line verdict and the saved path in the main
 conversation.
 
+For several files, batch the original-source preflight with repeated `--file` arguments and retain every per-file
+result. In an authorized Align workflow, preview and apply only files with detected fixable groups and complete
+approval eligibility. Keep ineligible files unresolved without repeatedly attempting the same refused write; files
+with no detected misalignment need no alignment write. Eligibility is not write verification: each selected write
+still requires its successful dry-run and guarded pipeline. Preserve unsupported/undetected coverage in the report,
+and batch the final source checks after the authorized writes. Reinspect inputs whose source or approval context changed.
+
 1. Run `check --source --json`. Read `syntax.status` (`valid`, `invalid` or parser `error`), `formatReadiness` (approval
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
@@ -202,8 +217,11 @@ Read the documents in this folder when a judgment is needed.
 The plugin defaults to `check` mode: inspect session changes and report without writing source. `refactor` mode also
 keeps hooks read-only; the agent owns structural edits. `off` skips hook inspection. Only the user's explicit
 `boxbox mode align` choice enables PostToolUse alignment, through the approved horizontal-whitespace pipeline and
-after-write recheck. A refusal leaves that file unchanged. Stop always inspects without writing and can request at
-most one continuation. Project mode overrides the global default; a valid `BOXBOX_MODE` overrides both for the process.
+after-write recheck. A refusal leaves that file unchanged. Misalignment and missing automatic-write approval are
+reported as unresolved without blocking an edit or completion. Safety, syntax and tool refusals retain blocking
+feedback for file edits; Stop inspects without writing and can request at most one continuation for those blockers.
+Explicit CLI checks and alignment retain their failure exits. Project mode overrides the global default; a valid
+`BOXBOX_MODE` overrides both for the process.
 Do not select `align` mode merely because a user requested a Check or Refactor workflow.
 
 The npm-installed launcher requires the host's plugin data folder and writes versioned receipts there. Direct CLI

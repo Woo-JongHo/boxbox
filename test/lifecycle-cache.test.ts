@@ -455,11 +455,11 @@ test("the real approved hook keeps structural PipelineError recovery when anothe
 	const initial = readFileSync(first, "utf8") + "interface Compact { a: string; b: number; c: boolean }\n" ;
 	writeFileSync(first, initial);
 	const output = configuredAlignHook(root, "post");
-	expect(JSON.stringify(output)                       ).not.toContain("hook error"                                   ) ;
-	expect(JSON.stringify(output)                       )    .toContain("[structural-prerequisite]"                    ) ;
-	expect(JSON.stringify(output)                       )    .toContain("Write/Refactor"                               ) ;
-	expect(JSON.stringify(output)                       )    .toContain("owner=agent"                                  ) ;
-	expect(JSON.stringify(output)                       )    .toContain("Aligned second.ts"                            ) ;
-	expect(readFileSync(first, "utf8")                  )    .toBe     (initial                                        ) ;
-	expect(readFileSync(join(root, "second.ts"), "utf8")).not.toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n") ;
+	expect(JSON.stringify(output)                       ).not.toContain("hook error"                                    ) ;
+	expect(JSON.stringify(output)                       )    .toContain("[structural-prerequisite]"                     ) ;
+	expect(JSON.stringify(output)                       )    .toContain("Write/Refactor"                                ) ;
+	expect(JSON.stringify(output)                       )    .toContain("Next (agent)"                                  ) ;
+	expect(JSON.stringify(output)                       )    .toContain("Aligned second.ts"                             ) ;
+	expect(readFileSync(first, "utf8")                  )    .toBe     (initial                                         ) ;
+	expect(readFileSync(join(root, "second.ts"), "utf8")).not.toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n" ) ;
 }, 60_000);

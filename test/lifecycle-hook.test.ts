@@ -53,7 +53,7 @@ function pluginDataHook(root: string, mode: "session" | "post" | "stop", input: 
 function receiptOf(output: Record<string, unknown>): Record<string, unknown> {
 	const specific = output.hookSpecificOutput as { additionalContext?: unknown } | undefined           ;
 	const context  = String(output.reason ?? output.systemMessage ?? specific?.additionalContext ?? "") ;
-	const path     = /filesWithGroups=\d+\. (.+?\.json) mode=/u.exec(context)?.[1]                      ;
+	const path     = /^Receipt: (.+\.json)$/mu.exec(context)?.[1]                                       ;
 	if (!path) throw new Error(`receipt path missing: ${context}`);
 	return readLifecycleReceipt(path) as unknown as Record<string, unknown>;
 }
@@ -103,16 +103,19 @@ test("changes to unsupported files do not block later PostToolUse or Stop", () =
 	expect(hook(root, "stop", { session_id: "one" }).decision                    ).toBeUndefined();
 }, 60_000);
 
-test("Stop does not block again with stop_hook_active even when an alignment failure remains", () => {
+test("style findings retain FAIL receipts without PostToolUse or Stop continuation", () => {
 	const root = project();
 	hook(root, "session", { session_id: "two" });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	const source = "a = 1\nlonger = 22\nmid = 333\n";
+	writeFileSync(join(root, "sample.py"), source);
 
 	const firstPost = hook(root, "post", { session_id: "two", tool_name: "Write" });
-	expect(firstPost.decision                                          ).toBe     ("block"              ) ;
-	expect(JSON.stringify(firstPost)                                   ).toContain("attention=sample.py") ;
-	expect(hook(root, "post", { session_id: "two", tool_name: "Edit" })).toEqual  ({}                   ) ;
-	expect(hook(root, "stop", { session_id: "two" }).decision          ).toBe     ("block"              ) ;
+	expect(firstPost.decision                                          ).toBeUndefined(                     ) ;
+	expect(JSON.stringify(firstPost)                                   ).toContain("File   sample.py"             ) ;
+	expect(hook(root, "post", { session_id: "two", tool_name: "Edit" })).toEqual  ({}                             ) ;
+	expect(receiptOf(firstPost).state                                  ).toBe     ("FAIL"                         ) ;
+	expect(readFileSync(join(root, "sample.py"), "utf8")               ).toBe     (source                         ) ;
+	expect(hook(root, "stop", { session_id: "two" }).decision          ).toBeUndefined(                     ) ;
 	expect(hook(root, "stop", { session_id: "two", stop_hook_active: true }).decision ).toBeUndefined() ;
 	expect(hook(root, "stop", { session_id: "two" }).decision                         ).toBeUndefined() ;
 }, 60_000);
@@ -123,7 +126,7 @@ test("plugin hooks use the cwd input and write records to the plugin data folder
 	hook(root, "session", { session_id: "three" }, data);
 	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
 
-	expect(hook(root, "post", { session_id: "three", tool_name: "apply_patch" }, data).decision).toBe("block") ;
+	expect(hook(root, "post", { session_id: "three", tool_name: "apply_patch" }, data).decision).toBeUndefined() ;
 	expect(existsSync(join(root, ".boxbox"))                                                   ).toBe(false  ) ;
 	expect(readdirSync(join(data, "hooks")).length                                             ).toBe(1      ) ;
 }, 60_000);
@@ -384,18 +387,62 @@ test("deleted-only changes receive an explicit state and partition coverage", ()
 	expect(receipt.coverage).toMatchObject({ changedFiles: 1, checkedFiles: 0, unsupportedFiles: 0, deletedFiles: 1 }) ;
 }, 60_000);
 
-test("real invalid syntax produces a refused FAIL receipt with a legal parse status", () => {
+test("real invalid syntax leads with the file and diagnostic before the receipt", () => {
 	const root = project();
 	hook(root, "session", { session_id: "refused-result" });
-	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
+	writeFileSync(join(root, "invalid.ts"), "// Valid first line.\nconst = ;\n");
 
 	const output  = hook     (root, "post", { session_id: "refused-result", tool_name: "Write" })                ;
 	const receipt = receiptOf(output                                                                          )  ;
 	const checked = receipt.checked as { result: { summary: { refused: number }; parse: { status: string } } }[] ;
-	expect(output.decision                        ).toBe     ("block"                        ) ;
-	expect(receipt.state                          ).toBe     ("FAIL"                         ) ;
-	expect(checked[0]?.result.summary.refused     ).toBe     (1                              ) ;
-	expect(["ok", "changed", "skipped", "not-run"]).toContain(checked[0]?.result.parse.status) ;
+	const lines   = String(output.reason).split("\n")                                                            ;
+	expect(lines[0]).toMatch(/^-boxbox -+$/u);
+	expect(lines.slice(1, 4)).toEqual([
+		"Hook   PostToolUse: FAIL",
+		"File   invalid.ts",
+		"Cause  [syntax] line 2, TS1134: Variable declaration expected.",
+	]);
+	expect(lines[4]                               ).toBe     ("-".repeat(lines[0]!.length)                          ) ;
+	expect(lines.at(-1)                           ).toMatch  (/^Receipt: .+\.json$/u                                ) ;
+	expect(output.decision                        ).toBe     ("block"                                               ) ;
+	expect(receipt.state                          ).toBe     ("FAIL"                                                ) ;
+	expect(checked[0]?.result.summary.refused     ).toBe     (1                                                     ) ;
+	expect(["ok", "changed", "skipped", "not-run"]).toContain(checked[0]?.result.parse.status                       ) ;
+}, 60_000);
+
+test("Stop wraps a wide filename inside an 80-column box and keeps the receipt outside", () => {
+	const root = project()                   ;
+	const file = "\uac00".repeat(48) + ".ts" ;
+	hook(root, "session", { session_id: "wide-box" });
+	writeFileSync(join(root, file), "const = ;\n");
+
+	const output = hook(root, "stop", { session_id: "wide-box" }) ;
+	const lines  = String(output.reason).split("\n")              ;
+	const end    = lines.findIndex(line => /^-+$/u.test(line))    ;
+	expect(end                                                                ).toBeGreaterThan    (4                      ) ;
+	expect(lines[0]!.length                                                   ).toBe               (lines[end]!.length     ) ;
+	expect(Math.max(...lines.slice(0, end).map(line => Bun.stringWidth(line)))).toBeLessThanOrEqual(80                     ) ;
+	expect(lines[2]                                                           ).toStartWith        ("File   "              ) ;
+	expect(lines[3]                                                           ).toStartWith        ("       "              ) ;
+	expect(lines[2]!.slice(7) + lines[3]!.slice(7)                            ).toBe               (file                   ) ;
+	expect(lines.at(-1)                                                       ).toMatch            (/^Receipt: .+\.json$/u ) ;
+}, 60_000);
+
+test("a blocking syntax error leads the hook report even after several other refusals", () => {
+	const root = project();
+	hook(root, "session", { session_id: "mixed" });
+	const mapping = 'row = {\n    "\u754c": 1,\n    "second": 2,\n    "third": 3,\n}\n';
+	for (const file of ["a.py", "b.py", "c.py"]) writeFileSync(join(root, file), mapping);
+	writeFileSync(join(root, "z.ts"), "const = ;\n");
+
+	const output = hook(root, "post", { session_id: "mixed", tool_name: "Edit" }) ;
+	const lines  = String(output.reason).split("\n")                              ;
+	expect(output.decision).toBe       ("block"                               ) ;
+	expect(lines[1]       ).toBe       ("Hook   PostToolUse: FAIL"            ) ;
+	expect(lines[2]       ).toBe       ("File   z.ts"                         ) ;
+	expect(lines[3]       ).toStartWith("Cause  [syntax] line 1, TS1134"      ) ;
+	expect(lines[5]       ).toContain  ("[safety] wide-characters"            ) ;
+	expect(lines.at(-1)   ).toMatch    (/^Receipt: .+\.json$/u                ) ;
 }, 60_000);
 
 test("a failing Bash post stays advisory while an edit post still blocks", () => {
@@ -409,7 +456,7 @@ test("a failing Bash post stays advisory while an edit post still blocks", () =>
 	expect(bash.decision).toBeUndefined();
 	expect(receipt.state                                                                  ).toBe     ("FAIL"                                  ) ;
 	expect(context                                                                        ).toContain("PostToolUse: FAIL"                     ) ;
-	expect(context                                                                        ).toContain("checked=1, groups=1, filesWithGroups=1") ;
+	expect(context                                                                        ).toContain("Checked 1 file in check mode"          ) ;
 	expect(hook(root, "post", { session_id: "bash-advisory", tool_name: "Bash" })         ).toEqual  ({}                                      ) ;
 	expect(hook(root, "post", { session_id: "bash-advisory", tool_name: "Edit" }).decision).toBe     ("block"                                 ) ;
 }, 60_000);
@@ -420,7 +467,7 @@ test("a dangling PostToolUse marker is a losing claim and never creates its exte
 	const session  = "dangling-post-marker"          ;
 	const external = join(outside, "must-not-exist") ;
 	hook(root, "session", { session_id: session });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
 	expect(hook(root, "post", { session_id: session, tool_name: "Write" }).decision).toBe("block");
 	const directory = stateDirectory(root, session)                                         ;
@@ -437,7 +484,7 @@ test("a dangling PostToolUse marker is a losing claim and never creates its exte
 test("concurrent PostToolUse hooks atomically emit one block for an unchanged snapshot", async () => {
 	const root = project();
 	hook(root, "session", { session_id: "concurrent-post" });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
 	const outputs = await Promise.all(Array.from({ length: 8 }, () => concurrentHook(root, "post", { session_id: "concurrent-post", tool_name: "Write" })));
 	expect(outputs.filter(output => output.decision === "block")).toHaveLength(1);
@@ -449,7 +496,7 @@ test("an active-first Stop does not consume the later exclusive claim", () => {
 	const session = "active-first"                                      ;
 	const marker  = join(stateDirectory(root, session), "stop-blocked") ;
 	hook(root, "session", { session_id: session });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
 	expect(hook(root, "stop", { session_id: session, stop_hook_active: true }).decision).toBeUndefined();
 	expect(existsSync(marker)                                  ).toBe(false  ) ;
@@ -464,7 +511,7 @@ test("a dangling Stop marker symlink is a losing claim and never creates its ext
 	const marker   = join(stateDirectory(root, session), "stop-blocked") ;
 	const external = join(outside, "must-not-exist")                     ;
 	hook(root, "session", { session_id: session });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 	symlinkSync(external, marker);
 
 	expect(hook(root, "stop", { session_id: session }).decision).toBeUndefined();
@@ -475,7 +522,7 @@ test("a dangling Stop marker symlink is a losing claim and never creates its ext
 test("concurrent Stop hooks atomically emit at most one block for a session", async () => {
 	const root = project();
 	hook(root, "session", { session_id: "concurrent-stop" });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
 	const outputs = await Promise.all(Array.from({ length: 8 }, () => concurrentHook(root, "stop", { session_id: "concurrent-stop" })));
 	expect(outputs.filter(output => output.decision === "block")                            ).toHaveLength(1   ) ;
@@ -504,7 +551,7 @@ unsupported: [{ line: 1, reason: "x".repeat(8 * 1024 * 1024) }]
 
 	expect(run.status).toBe(0);
 	expect(output.decision).toBeUndefined();
-	expect(JSON.stringify(output)).toContain("hook error: lifecycle receipt: exceeds");
+	expect(JSON.stringify(output)).toContain("lifecycle receipt: exceeds");
 }, 60_000);
 
 test("hook errors never block work; they are only reported", () => {
@@ -512,5 +559,9 @@ test("hook errors never block work; they are only reported", () => {
 	const output = hook   (root, "post", { session_id: "missing" }) ;
 
 	expect(output.decision                        ).toBeUndefined()            ;
-	expect(JSON.stringify(output.hookSpecificOutput)).toContain("hook error") ;
+	const context = (output.hookSpecificOutput as { additionalContext: string }).additionalContext;
+	expect(context.split("\n")[0]    ).toMatch  (/^-boxbox -+$/u                      ) ;
+	expect(context                   ).toContain("PostToolUse hook error"             ) ;
+	expect(context                   ).toContain("Missing SessionStart baseline"      ) ;
+	expect(context.split("\n").at(-1)).toMatch  (/^-+$/u                              ) ;
 }, 60_000);

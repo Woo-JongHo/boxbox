@@ -48,6 +48,7 @@ import { dirname, join } from "node:path";
 import { lifecycleHook } from ${JSON.stringify(modulePath("common/27_lifecycle-hook.ts"))};
 import { runFormatPipeline } from ${JSON.stringify(modulePath("common/21_format-pipeline.ts"))};
 import { documentResolver, loadApprovalRegistry } from ${JSON.stringify(modulePath("common/18_approval-gate.ts"))};
+import { operationRecovery, PipelineError } from ${JSON.stringify(modulePath("common/38_recovery.ts"))};
 import { ruleData } from ${JSON.stringify(modulePath("05_rule-data.ts"))};
 import { runAlignCli } from ${JSON.stringify(modulePath("common/22_align-cli.ts"))};
 import { PYTHON_ALIGNER } from ${JSON.stringify(modulePath("python/03_profile.ts"))};
@@ -61,7 +62,12 @@ const inspect = async (project, file) => {
  let report;
  if (file.endsWith(".py")) report = runAlignCli(PYTHON_ALIGNER, ["--file", join(project, file), "--json"]).report;
  else await runTypeScriptAlign(["--file", file, "--json"], {root: project, emit: text => {report = text;}});
- const result = JSON.parse(report).results[0];
+ const inspected = JSON.parse(report).results[0];
+ const result = scenario === "mixed-refuse" ? {
+  ...inspected,
+  summary: {...inspected.summary, groups: inspected.summary.groups + 1, refused: inspected.summary.refused + 1},
+  groups: [...inspected.groups, {kind: "forced-refuse", startLine: 1, endLine: 3, rows: 3, axes: [], state: "REFUSE", edits: 0, reason: "test safety refusal"}],
+ } : inspected;
  trace("summary", String(result.summary.edits));
  if (scenario === "runtime-drift") {
   const runtime = join(project, process.env.TEST_DRIFT_FILE);
@@ -73,6 +79,10 @@ const inspect = async (project, file) => {
 };
 const align = async (project, file) => {
  trace("align", file);
+ if (scenario === "alignment-safety" || scenario === "alignment-tool") {
+  const category = scenario === "alignment-safety" ? "safety" : "tool";
+  throw new PipelineError("injected " + category + " failure", operationRecovery(file, category, "injected " + category + " recovery"));
+ }
  const preset = ruleData("presets/recommended/");
  const options = {
   root: project, file, language: file.endsWith(".py") ? "python" : "typescript", alignmentOnly: true,
@@ -144,12 +154,13 @@ test("off captures the original baseline and stays silent until checks are enabl
 	expect(JSON.stringify(hook(value, "session", "off"))).toContain("Mode off");
 	const before = baseline(value);
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
-	expect(hook(value, "post", "off")           ).toEqual      ({}                                                                                           ) ;
-	expect(hook(value, "stop", "off")           ).toEqual      ({}                                                                                           ) ;
-	expect(trace(value)                         ).toEqual      ([]                                                                                           ) ;
-	expect(records(value)                       ).toEqual      ([]                                                                                           ) ;
-	expect(hook(value, "post", "check").decision).toBe         ("block"                                                                                      ) ;
+	expect(hook(value, "post", "off")).toEqual      ({}                                                                                           ) ;
+	expect(hook(value, "stop", "off")).toEqual      ({}                                                                                           ) ;
+	expect(trace(value)              ).toEqual      ([]                                                                                           ) ;
+	expect(records(value)            ).toEqual      ([]                                                                                           ) ;
+	expect(hook(value, "post", "check").decision).toBeUndefined(                                                                                               ) ;
 	expect(latest(value)                        ).toMatchObject({ schemaVersion: 2, mode: "check", state: "FAIL", aligned: [], automaticFixPerformed: false }) ;
+	expect(hook(value, "stop", "check").decision).toBeUndefined();
 	expect(baseline(value)                      ).toBe         (before                                                                                       ) ;
 }, 60_000);
 
@@ -157,11 +168,13 @@ for (const mode of ["check", "refactor"]) test(`${mode} inspects without calling
 	const value = fixture();
 	hook(value, "session", mode);
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
-	hook(value, "post", mode);
-	const record = latest(value);
+	const output = hook  (value, "post", mode) ;
+	const record = latest(value              ) ;
+	expect(output.decision                                         ).toBeUndefined()                                                            ;
 	expect(record                                                 ).toMatchObject({ mode, state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
 	expect(trace(value).filter(item => item.operation === "align")).toEqual      ([]                                                                ) ;
 	expect(readFileSync(join(value.root, "sample.py"), "utf8")    ).toBe         (SOURCE                                                            ) ;
+	expect(hook(value, "stop", mode).decision                     ).toBeUndefined()                                                            ;
 	const { mode: _mode, aligned: _aligned, ...shared } = record;
 	expect(parseLifecycleReceipt(JSON.stringify({ ...shared, schemaVersion: 1 })).schemaVersion).toBe(1);
 }, 60_000);
@@ -184,16 +197,49 @@ test("align records actual changed lines from the approved callback and rechecks
 	expect(baseline(value)                                                      ).toBe           (before                                                                                                              ) ;
 }, 60_000);
 
-test("unapproved align callbacks preserve bytes and keep failed Bash feedback advisory", () => {
+test("unapproved Align findings preserve bytes and remain advisory through PostToolUse and Stop", () => {
 	const value = fixture();
 	hook(value, "session", "align");
 	writeFileSync(join(value.root, "sample.py"), DENIED);
-	const bash = hook(value, "post", "align", { tool: "Bash" });
-	expect(bash.decision).toBeUndefined();
-	expect(latest(value)                                          ).toMatchObject({ mode: "align", state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
-	expect(readFileSync(join(value.root, "sample.py"), "utf8")    ).toBe         (DENIED                                                                     ) ;
-	expect(hook(value, "post", "align", { tool: "Edit" }).decision).toBe         ("block"                                                                    ) ;
+	const post = hook(value, "post", "align");
+	expect(post.decision).toBeUndefined();
+	expect(latest(value)                                      ).toMatchObject({ mode: "align", state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
+	expect(readFileSync(join(value.root, "sample.py"), "utf8")).toBe         (DENIED                                                                     ) ;
+	expect(hook(value, "post", "align", { tool: "Bash" })     ).toEqual      ({}                                                                         ) ;
+	expect(hook(value, "stop", "align").decision                  ).toBeUndefined(                                                                           ) ;
 	expect(trace(value).filter(item => item.operation === "align")).toHaveLength (2                                                                          ) ;
+}, 60_000);
+
+for (const category of ["safety", "tool"] as const) test(`an injected ${category} alignment recovery requires one PostToolUse continuation`, () => {
+	const value = fixture();
+	hook(value, "session", "align");
+	writeFileSync(join(value.root, "sample.py"), SOURCE);
+	const post    = hook  (value, "post", "align", { scenario: `alignment-${category}` }) ;
+	const receipt = latest(value                                                        ) ;
+
+	expect(post.decision                                                      ).toBe         ("block"                       ) ;
+	expect(JSON.stringify(post)                                               ).toContain    (`[${category}]`               ) ;
+	expect(receipt                                                            ).toMatchObject({ state: "FAIL", aligned: [] }) ;
+	expect(readFileSync(join(value.root, "sample.py"), "utf8")                ).toBe         (SOURCE                        ) ;
+	expect(trace(value).filter(item => item.operation === "align")            ).toHaveLength (1                             ) ;
+	expect(hook(value, "post", "align", { scenario: `alignment-${category}` })).toEqual      ({}                            ) ;
+	expect(hook(value, "stop", "align", { scenario: `alignment-${category}` }).decision).toBeUndefined(                            ) ;
+}, 60_000);
+
+test("a mixed FIXABLE style finding and REFUSE safety finding require continuation", () => {
+	const value = fixture();
+	hook(value, "session", "align");
+	writeFileSync(join(value.root, "sample.py"), SOURCE);
+	const post    = hook  (value, "post", "align", { scenario: "mixed-refuse", callback: false }) ;
+	const receipt = latest(value)                                                                 ;
+	const summary = receipt.checked[0]?.result.summary                                            ;
+
+	expect(post.decision                                                                       ).toBe           ("block"                       ) ;
+	expect(receipt                                                                             ).toMatchObject  ({ state: "FAIL", aligned: [] }) ;
+	expect(summary?.misaligned                                                                 ).toBeGreaterThan(0                             ) ;
+	expect(summary?.refused                                                                    ).toBeGreaterThan(0                             ) ;
+	expect(readFileSync(join(value.root, "sample.py"), "utf8")                                 ).toBe           (SOURCE                        ) ;
+	expect(hook(value, "stop", "align", { scenario: "mixed-refuse", callback: false }).decision).toBe           ("block"                       ) ;
 }, 60_000);
 
 test("a completed approved file and a refused file retain their separate outcomes", () => {
@@ -204,7 +250,7 @@ test("a completed approved file and a refused file retain their separate outcome
 	const output = hook  (value, "post", "align") ;
 	const record = latest(value                 ) ;
 
-	expect(output.decision                                                                      )    .toBe           ("block"                                                                                     ) ;
+	expect(output.decision                                                                      )    .toBeUndefined(                                                                                              ) ;
 	expect(record                                                                               )    .toMatchObject  ({ state: "FAIL", automaticFixPerformed: true, aligned: [{ file: "approved.py", edits: 2 }] }) ;
 	expect(record.checked.find(item => item.file === "approved.py")?.result.summary.misaligned  )    .toBe           (0                                                                                           ) ;
 	expect(record.checked.find(item => item.file === "unapproved.py")?.result.summary.misaligned)    .toBeGreaterThan(0                                                                                           ) ;
@@ -213,11 +259,11 @@ test("a completed approved file and a refused file retain their separate outcome
 	expect(JSON.stringify(output)                                                               )    .toContain      ("Aligned approved.py (2 changed lines)"                                                     ) ;
 }, 60_000);
 
-test("align Stop never calls the writer and retains the one-continuation claim", () => {
+test("align Stop never calls the writer and reports unresolved style without a continuation claim", () => {
 	const value = fixture();
 	hook(value, "session", "align");
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
-	expect(hook(value, "stop", "align").decision).toBe("block");
+	expect(hook(value, "stop", "align").decision).toBeUndefined();
 	expect(hook(value, "stop", "align").decision).toBeUndefined();
 	expect(latest(value)                                          ).toMatchObject({ mode: "align", state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
 	expect(trace(value).filter(item => item.operation === "align")).toEqual      ([]                                                                         ) ;
@@ -228,7 +274,7 @@ test("align without a writer callback remains a read-only failing inspection", (
 	const value = fixture();
 	hook(value, "session", "align");
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
-	expect(hook(value, "post", "align", { callback: false }).decision).toBe         ("block"                                                                    ) ;
+	expect(hook(value, "post", "align", { callback: false }).decision).toBeUndefined(                                                                           ) ;
 	expect(latest(value)                                             ).toMatchObject({ mode: "align", state: "FAIL", automaticFixPerformed: false, aligned: [] }) ;
 	expect(readFileSync(join(value.root, "sample.py"), "utf8")       ).toBe         (SOURCE                                                                     ) ;
 }, 60_000);
@@ -254,7 +300,7 @@ test("a concurrent other-file write is not blessed by an approved alignment's ha
 	hook(value, "session", "align");
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
 	const output = hook(value, "post", "align", { scenario: "other-file-drift" });
-	expect(JSON.stringify(output)).toContain("Source changed during alignment");
+	expect(JSON.stringify(output)).toContain("Source changed during alignment: concurrent.py");
 	expect(JSON.stringify(output)).toContain("Aligned sample.py");
 	expect(output.decision).toBeUndefined();
 	expect(records(value)                                         )    .toEqual([]                        ) ;
@@ -267,9 +313,9 @@ test("source drift during inspection prevents any alignment callback", () => {
 	hook(value, "session", "align");
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
 	const output = hook(value, "post", "align", { scenario: "inspection-drift" });
-	expect(JSON.stringify(output)                                 ).toContain("Source changed during check") ;
-	expect(trace(value).filter(item => item.operation === "align")).toEqual  ([]                           ) ;
-	expect(readFileSync(join(value.root, "sample.py"), "utf8")    ).toBe     (SOURCE                       ) ;
+	expect(JSON.stringify(output)                                 ).toContain("Source changed during check: concurrent.py") ;
+	expect(trace(value).filter(item => item.operation === "align")).toEqual  ([]                                          ) ;
+	expect(readFileSync(join(value.root, "sample.py"), "utf8")    ).toBe     (SOURCE                                      ) ;
 }, 60_000);
 
 for (const sample of [

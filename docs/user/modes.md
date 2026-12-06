@@ -130,6 +130,12 @@ structured Align remains ineligible until a complete applicable approval proof i
 
 ## Formatter projects and multiple files
 
+For changed-file inspection, use one `check --source` invocation with repeated `--file` arguments and read every
+per-file result. Before an authorized Align pass, select only approval-eligible files with detected misalignment;
+report the other findings and coverage gaps without repeating known-ineligible previews or writing files that have
+no detected changes. Run the guarded preview/application pipeline for each selected file, then batch the final source
+checks. Source or approval changes invalidate the corresponding preflight; eligibility never substitutes for write verification.
+
 A formatter such as Prettier, Black or Ruff can remove BoxBox padding. Configure one formatter for the language, then
 have your editor, pre-commit hook and CI call BoxBox instead of invoking that formatter directly:
 
@@ -185,9 +191,11 @@ boxbox statusline --install-shim
 Project mode overrides the global default; a valid `BOXBOX_MODE` overrides both for that process. Choosing `align`
 explicitly enables the bounded PostToolUse write path; it does not approve a new rule or let hooks run a structural
 refactor. Automatic plugin inspection still covers session changes, rather than replacing your project's explicit
-formatter/CI command. A failing PostToolUse report names up to three affected files and suppresses later matched-tool
-feedback while the observed source snapshot is unchanged; a new source change is inspected normally. Stop still
-rechecks and can request at most one continuation; it never writes source.
+formatter/CI command. A failed inspection starts with a `-boxbox` divider. Each of the first three findings has aligned File and Cause rows. Next steps follow below the closing divider,
+and the last line gives the receipt path. If the hook fails before saving a receipt, the same block shows the event and cause. PostToolUse suppresses later matched-tool feedback while the observed source snapshot is unchanged; a new source change is inspected normally. Misalignment
+and missing automatic-write approval remain unresolved findings without blocking an edit or completion. Safety,
+syntax and tool refusals retain blocking feedback for file edits; Stop rechecks without writing and can request at
+most one continuation for those blockers. Explicit CLI checks and alignment keep their existing failure exits.
 
 In a Git working tree, automatic lifecycle snapshots exclude untracked files and directories ignored by Git,
 including generated runtime state. Ignore rules do not remove tracked files from the existing snapshot scope, and
