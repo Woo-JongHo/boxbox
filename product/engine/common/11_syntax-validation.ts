@@ -33,10 +33,10 @@ export async function validateSyntax(input: SyntaxValidationInput, dependencies:
 	const typescriptDiagnostics = dependencies.typeScriptDiagnostics ?? typeScriptDiagnostics ;
 	const { tool, diagnose } = {
 		typescript : { tool: "typescript", diagnose: (source: string) => typescriptDiagnostics(input.root, absolute, source, "message") } ,
-		python     : { tool: "python3"   , diagnose: (source: string) => syntaxDiagnostics("python", source).diagnostics     } ,
-		json       : { tool: "JSON.parse", diagnose: (source: string) => structuredDiagnostics(source, "json")              }  ,
-		yaml       : { tool: "yaml@2.9.1", diagnose: (source: string) => structuredDiagnostics(source, "yaml")              }  ,
-		css        : { tool: "postcss@8.5.34", diagnose: (source: string) => cssDiagnostics(source)                          } ,
+		python     : { tool: "python3"   , diagnose: (source: string) => syntaxDiagnostics("python", source).diagnostics     }            ,
+		json       : { tool: "JSON.parse", diagnose: (source: string) => structuredDiagnostics(source, "json")              }             ,
+		yaml       : { tool: "yaml@2.9.1", diagnose: (source: string) => structuredDiagnostics(source, "yaml")              }             ,
+		css        : { tool: "postcss@8.5.34", diagnose: (source: string) => cssDiagnostics(source)                          }            ,
 	}[input.language];
 	try {
 		const raw    = readFileSync(absolute) ;

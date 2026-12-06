@@ -1,9 +1,9 @@
 {
-  "$schema": "../issue.schema.json",
+  "$schema"      : "../issue.schema.json",
   "schemaVersion": 1,
-  "id": "BBX-20261114-029",
-  "title": "Consumer diagnosis conflated source misalignment with missing write authority",
-  "category": "verification-gap",
+  "id"           : "BBX-20261114-029",
+  "title"        : "Consumer diagnosis conflated source misalignment with missing write authority",
+  "category"     : "verification-gap",
   "tags": [
     "consumer-integration",
     "approval",
@@ -40,9 +40,9 @@
   ],
   "verification": [
     {
-      "name": "Consumer completion acceptance",
+      "name"  : "Consumer completion acceptance",
       "status": "not-run",
-      "scope": "Final consumer candidate, remaining unapproved exact key/file pairs, canonical generation and immutable history.",
+      "scope" : "Final consumer candidate, remaining unapproved exact key/file pairs, canonical generation and immutable history.",
       "evidence": [
         "docs/development/issue-library/evidence/consumer-integration-observations-20261114.json"
       ],
@@ -79,27 +79,27 @@
   "history": [
     {
       "sequence": 1,
-      "date": "2026-11-14",
-      "event": "reported",
-      "summary": "A consumer integration reported repeated source failures across generated JSON and TypeScript.",
+      "date"    : "2026-11-14",
+      "event"   : "reported",
+      "summary" : "A consumer integration reported repeated source failures across generated JSON and TypeScript.",
       "evidence": [
         "docs/development/issue-library/evidence/consumer-integration-observations-20261114.json"
       ]
     },
     {
       "sequence": 2,
-      "date": "2026-11-14",
-      "event": "diagnosed",
-      "summary": "A registry-free fixture refusal had been generalized to the consumer. Inspection of its actual project proof corrected that diagnosis; valid JSON authority had already existed.",
+      "date"    : "2026-11-14",
+      "event"   : "diagnosed",
+      "summary" : "A registry-free fixture refusal had been generalized to the consumer. Inspection of its actual project proof corrected that diagnosis; valid JSON authority had already existed.",
       "evidence": [
         "docs/development/issue-library/evidence/consumer-integration-observations-20261114.json"
       ]
     },
     {
       "sequence": 3,
-      "date": "2026-11-14",
-      "event": "decision",
-      "summary": "Preserve the actual 28-key/86-pair answer and keep the larger candidate delta unapproved. Do not manufacture approval or treat staging as production completion.",
+      "date"    : "2026-11-14",
+      "event"   : "decision",
+      "summary" : "Preserve the actual 28-key/86-pair answer and keep the larger candidate delta unapproved. Do not manufacture approval or treat staging as production completion.",
       "evidence": [
         "docs/development/issue-library/evidence/consumer-integration-observations-20261114.json"
       ]
