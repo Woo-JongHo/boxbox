@@ -51,6 +51,31 @@ afterEach(() => {
 });
 
 describe("public project commands", () => {
+	test("source check counts only outer alternatives in a single-line if guard", () => {
+		const root   = workspace()                     ;
+		const target = join     (root, "src/guard.ts") ;
+		const source = [
+			'if (args.length !== 2 && args.length !== 3 || args[0] !== "--file" || !args[1] || args[1].startsWith("--") || args.length === 3 && args[2] !== "--json") throw Error();',
+			"if (a || (b || c) || test(x || y) || d) stop();",
+			"if (a || b && c && d || e) stop();",
+			"const value = a || b || c || d;",
+		].join("\n");
+		writeFileSync(target, source);
+
+		const args   = ["check", "--source", "--file", "src/guard.ts"] ;
+		const result = invoke(root, [...args, "--json"])               ;
+		const file   = JSON.parse(result.stdout).results[0]            ;
+
+		expect(result.status).toBe(0);
+		expect(file.summary).toMatchObject({ suggested: 2, misaligned: 0, edits: 0 });
+		expect(file.groups).toEqual([
+			expect.objectContaining({ kind: "logical-chains", startLine: 1, rows: 5, state: "SUGGEST", edits: 0 }),
+			expect.objectContaining({ kind: "logical-chains", startLine: 2, rows: 4, state: "SUGGEST", edits: 0 }),
+		]);
+		expect(invoke(root, args).stdout).toContain("suggest logical-chains line=1 rows=5");
+		expect(readFileSync(target, "utf8")).toBe(source);
+	});
+
 	test("source inspection bypasses the configured formatter without changing bytes, inode or mode", () => {
 		const root   = workspace()                 ;
 		const marker = configure(root            ) ;

@@ -151,7 +151,7 @@ function read(value: unknown) {
 }
 ```
 
-**Logical chains.** An existing multiline homogeneous chain is read as `operator | one space | optional ! | operand`.
+**Logical chains.** In an `if` disjunction, one outer alternative occupies each row, including an alternative that contains a conjunction. This shape and existing multiline homogeneous chains are read as `operator | one space | optional ! | operand`.
 The `||`/`&&` cell is two characters and the optional negation cell is one character. The first operand has a virtual
 prefix only while authoring the shape; public Align neither inserts that prefix nor moves operators between lines.
 Comparison operators `!=` and `!==` stay indivisible, while double negation (`!!value`) is opaque and unsupported.

@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 /**
- * Authors the leading-operator form for supported homogeneous logical chains. This is a structural
+ * Authors the leading-operator form for homogeneous chains and top-level alternatives in an if guard. This is a structural
  * authoring command, not the public horizontal-only aligner. Every write keeps the original tokens, comments,
  * parentheses and AST structure, and unsupported contexts are reported without touching the file.
  */
-import type { Node, SourceFile        } from "typescript/unstable/ast"                ;
+import type { Node, SourceFile                      } from "typescript/unstable/ast"                ;
 
-import      { displayWidth            } from "@/common/01_display-width.ts"           ;
-import      { updateFileAtomically    } from "@/common/12_safe-file.ts"               ;
-import      { syntaxKindName          } from "@/typescript/13_grid-kinds.ts"          ;
-import      { compareTypeScriptLayout } from "@/typescript/17_layout-preservation.ts" ;
-import      { loadSourceFile          } from "@/typescript/15_load-source-file.ts"    ;
+import      { displayWidth                          } from "@/common/01_display-width.ts"           ;
+import      { updateFileAtomically                  } from "@/common/12_safe-file.ts"               ;
+import      { ifDisjunctionOperands, syntaxKindName } from "@/typescript/13_grid-kinds.ts"          ;
+import      { compareTypeScriptLayout               } from "@/typescript/17_layout-preservation.ts" ;
+import      { loadSourceFile                        } from "@/typescript/15_load-source-file.ts"    ;
 
 interface LogicalParts {
 	readonly operands  : readonly Node[] ;
@@ -115,8 +115,8 @@ function lineBreakCount(text: string): number {
 function ifEnvelope(node: Node, source: SourceFile, ancestors: readonly Node[]): IfEnvelope | undefined {
 	const statement = [...ancestors].reverse().find(ancestor => syntaxKindName(ancestor) === "IfStatement");
 	if (statement === undefined)                                                                   return undefined;
-	const open  = source.text.lastIndexOf("(", node.getStart(source)) ;
-	const close = source.text.indexOf    (")", node.getEnd()        ) ;
+	const open  = source.text.lastIndexOf("(", node.getStart(source) - 1) ;
+	const close = source.text.indexOf    (")", node.getEnd()            ) ;
 	if (open < statement.getStart(source) || close < node.getEnd() || close >= statement.getEnd()) return undefined;
 	const leading  = source.text.slice(open + 1     , node.getStart(source)) ;
 	const trailing = source.text.slice(node.getEnd(), close                ) ;
@@ -169,8 +169,15 @@ function isCanonicalLeading(source: SourceFile, operands: readonly Node[], opera
 	});
 }
 
-function renderWrap(node: Node, source: SourceFile, form: ParentForm, operator: string, envelope?: IfEnvelope): { readonly text?: string; readonly refusal?: string } {
-	const { operands, operators } = logicalParts(node, source, operator);
+function renderWrap(
+	source    : SourceFile   ,
+	form      : ParentForm   ,
+	operator  : string       ,
+	parts     : LogicalParts ,
+	envelope? : IfEnvelope   ,
+): { readonly text?: string; readonly refusal?: string } {
+	const { operands, operators } = parts;
+
 	const beforeComments : (readonly string[])[] = [] ;
 	const afterComments  : (readonly string[])[] = [] ;
 	for (let index = 0; index < operators.length; index += 1) {
@@ -188,7 +195,7 @@ function renderWrap(node: Node, source: SourceFile, form: ParentForm, operator: 
 	const unary    = operands.map(operand => unaryOperand(operand, source)) ;
 	const hasUnary = unary.some(value => value !== undefined)               ;
 	const newline  = source.text.includes("\r\n") ? "\r\n" : "\n"           ;
-	const indent   = indentation(source, node.getStart(source))             ;
+	const indent   = indentation(source, operands[0]!.getStart(source))     ;
 	const operandText = (index: number): string => unary[index] === undefined
 		? `${hasUnary ? " " : ""}${texts[index]}`
 		: `!${unary[index]}`;
@@ -212,10 +219,11 @@ function renderWrap(node: Node, source: SourceFile, form: ParentForm, operator: 
 function collectWraps(node: Node, source: SourceFile, minOperands: number, wraps: Wrap[], refused: Refusal[], ancestors: readonly Node[] = [], insideLogical = false): void {
 	const operator = operatorOf(node, source);
 	if (operator !== undefined && !insideLogical) {
-		const count = logicalLeafCount(node, source);
+		const alternatives = ifDisjunctionOperands(source, node)                    ;
+		const count        = alternatives?.length ?? logicalLeafCount(node, source) ;
 		if (count >= minOperands) {
 			const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-			if (hasMixedLogicalOperator(node, source, operator)) {
+			if (alternatives === undefined && hasMixedLogicalOperator(node, source, operator)) {
 				refused.push({ line, reason: "mixed logical operators" });
 				return;
 			}
@@ -227,7 +235,7 @@ function collectWraps(node: Node, source: SourceFile, minOperands: number, wraps
 			const parts = logicalParts(node, source, operator);
 			if (isCanonicalLeading(source, parts.operands, parts.operators)) return;
 			const envelope = form === "if" ? ifEnvelope(node, source, ancestors) : undefined ;
-			const rendered = renderWrap(node, source, form, operator, envelope)              ;
+			const rendered = renderWrap(source, form, operator, parts, envelope)             ;
 			if (rendered.refusal !== undefined) {
 				refused.push({ line, reason: rendered.refusal });
 				return;

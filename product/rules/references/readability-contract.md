@@ -82,6 +82,10 @@ then compute minimum widths from the cells in that region. A different expressio
   operand`. The operator cell is two characters and the negation cell is either one `!` or empty. `!=` and `!==` are
   indivisible comparison operators, and `!!value` stays opaque. A virtual first-row operator/negation prefix is an
   authoring aid only; public Align never inserts it or moves an operator across lines.
+  In a TypeScript `if` with an outer `||`, each alternative leading to the same body is one row. An `&&` expression,
+  a call or an explicitly parenthesized operand stays together. For example, `if (a || b && c || f(x || y) || d)`
+  has four alternatives. Source Check suggests one row per alternative when four or more share one physical line.
+  With three or more existing rows, the checker can measure the leading operator and operand columns.
 - **Conditional call arguments:** declarations with the same callee and arity may align a compatible comparison or
   conditional expression at the same argument position. This nested layer has the declaration two-row floor; ordinary
   kinds still need three rows. Callee, arity, argument position and expression shape must match. An incompatible nested
@@ -146,7 +150,7 @@ still require their own proof. Report checked columns and unsupported regions se
 35. The terminating `;` is no longer attached as an exception. Within a table, align its column to the actual longest value like any other column. One-line execution blocks where `}` immediately follows `;` (rule 9) remain a separate case and are not overridden by this rule.
 36. A standalone statement with no rows to compare against (fewer than three same-role repetitions, so no table forms) is not split vertically for alignment. Short flows originally read as one line, such as `if (condition) run() return`, prefer the compressed one-line form.
 37. In interface and class member declarations, one member owns one physical row. Do not chain several property or method declarations on the same row with `;`, hiding the table's row boundaries. Short public contracts are no exception.
-38. In authoring, a homogeneous guard or validation chain with at least four operands may be split into a multiline condition with `||` or `&&` at line start. Column 120 is an authoring consideration, not a generic wrapping trigger, and an accepted canonical grid stays intact. Mixed operators, `!!`, comments and other unsupported shapes are reported for manual judgment. This layout rule does not create predicates, functions or wrappers; any such refactor is a separately authorized structural change.
+38. In authoring, a homogeneous guard or validation chain with at least four operands may be split into a multiline condition with `||` or `&&` at line start. Column 120 is an authoring consideration, not a generic wrapping trigger, and an accepted canonical grid stays intact. For an `if` disjunction, count only the outer alternatives described above. Other mixed chains, unsupported negations and comments that cannot move safely require manual judgment. This layout rule does not create predicates, functions or wrappers; any such refactor is a separately authorized structural change.
 39. In a separately authorized Refactor, do not inline feature slots (approvalPreview, reconciliation, execute, ...) inside anonymous ternaries or conditional spreads. Extract each slot into one named local function so it reads top to bottom, and leave the assembly point in the minimal form `...(write ? { approvalPreview, reconciliation } : {})`. B-layout only reports this structural opportunity.
 
 ## Column anchors
