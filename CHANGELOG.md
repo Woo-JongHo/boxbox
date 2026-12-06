@@ -7,6 +7,22 @@ documentation when preparing a GitHub release.
 
 ## [Unreleased]
 
+## [0.2.9] - 2026-11-16
+
+### Changed
+
+- Reduce repeated approval-proof resolution, TypeScript parsing and token scans
+  during batch checks while retaining fresh write-provenance checks and final
+  preservation verification.
+- Recommend batch inspection and avoid repeating known ineligible or unchanged
+  write attempts in the agent workflow. Existing rule approval remains required.
+
+### Fixed
+
+- Record style failures and missing approval in lifecycle receipts without
+  blocking tool completion or session exit. Safety failures still block, and
+  explicit CLI checks retain their failure exit codes.
+
 ## [0.2.8] - 2026-11-10
 
 ### Changed
