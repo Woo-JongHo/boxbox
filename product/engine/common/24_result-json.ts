@@ -25,7 +25,7 @@ export interface ResultGroup {
 	readonly sourceContext?: string;
 	/** How deeply nested the table's container is (0 = top level). */
 	readonly depth?    : number            ;
-	/** Why a REFUSE group was refused (`whitespace-only`, `wide-characters`). */
+	/** Reason for a refusal or suggested structural change. */
 	readonly reason?   : string            ;
 }
 

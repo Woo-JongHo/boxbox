@@ -139,15 +139,33 @@ export function sessionUsage(lines: Iterable<string>): SessionUsage {
 			const model = asText  (message.model) ;
 			const usage = asRecord(message.usage) ;
 			if (!usage || model === "<synthetic>") continue;
-			const id   = asText(message.id) || asText(entry.uuid)                                                                                                                                                                                                                                                                  ;
-			const turn = turns.get(id) ?? { model, sidechain, effort: asText(entry.effort) || undefined, calls: [], usage: { turns: 1, input: asNumber(usage.input_tokens), cacheRead: asNumber(usage.cache_read_input_tokens), cacheWrite: asNumber(usage.cache_creation_input_tokens), output: asNumber(usage.output_tokens) } } ;
-			turn.usage = {
-				turns      : 1                                                                            ,
-				input      : Math.max(turn.usage.input     , asNumber(usage.input_tokens))                ,
-				cacheRead  : Math.max(turn.usage.cacheRead , asNumber(usage.cache_read_input_tokens))     ,
-				cacheWrite : Math.max(turn.usage.cacheWrite, asNumber(usage.cache_creation_input_tokens)) ,
-				output     : Math.max(turn.usage.output    , asNumber(usage.output_tokens))               ,
-			};
+			const id = asText(message.id) || asText(entry.uuid) ;
+			let turn = turns.get(id)                            ;
+
+			if (turn) {
+				turn.usage = {
+					turns      : 1                                                                            ,
+					input      : Math.max(turn.usage.input     , asNumber(usage.input_tokens))                ,
+					cacheRead  : Math.max(turn.usage.cacheRead , asNumber(usage.cache_read_input_tokens))     ,
+					cacheWrite : Math.max(turn.usage.cacheWrite, asNumber(usage.cache_creation_input_tokens)) ,
+					output     : Math.max(turn.usage.output    , asNumber(usage.output_tokens))               ,
+				};
+			} else {
+				turn = {
+					model                                      ,
+					sidechain                                  ,
+					effort : asText(entry.effort) || undefined ,
+					calls  : []                                ,
+					usage  : {
+						turns      : 1                                           ,
+						input      : asNumber(usage.input_tokens)                ,
+						cacheRead  : asNumber(usage.cache_read_input_tokens)     ,
+						cacheWrite : asNumber(usage.cache_creation_input_tokens) ,
+						output     : asNumber(usage.output_tokens)
+					}
+				};
+			}
+
 			for (const block of Array.isArray(message.content) ? message.content : []) {
 				const part = asRecord(block);
 				if (part?.type !== "tool_use") continue;
