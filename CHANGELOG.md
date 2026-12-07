@@ -5,7 +5,7 @@ All notable changes to this project are documented here. The format follows
 installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
 documentation when preparing a GitHub release.
 
-## [0.2.11] - 2026-12-02
+## [0.2.11] - 2026-12-07
 
 ### Added
 
@@ -16,6 +16,8 @@ documentation when preparing a GitHub release.
 
 ### Changed
 
+- The installer and first-use guide start with one read-only Check, then show how to preview and apply approved whitespace alignment and check the file again.
+- BoxBox conversations summarize Check and Align in a compact card. Previews and applied results show only changed lines in separate diff hunks, preserving their exact whitespace. A check with missing rule approval explains what can be detected and why automatic alignment is unavailable.
 - TypeScript checks reuse parsing and approval evidence within one inspection. Align rechecks source bytes and approval evidence before writing. See [#74](https://github.com/Woo-JongHo/boxbox/pull/74).
 - PostToolUse can reuse a previous inspection when the source, tools, configuration and approval context still match. Stop inspects the current source again. Check and Format report the source location and next action for recoverable failures, including preservation refusals. See [#75](https://github.com/Woo-JongHo/boxbox/pull/75) and [#88](https://github.com/Woo-JongHo/boxbox/pull/88).
 
