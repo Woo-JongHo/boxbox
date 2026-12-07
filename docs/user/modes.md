@@ -17,6 +17,21 @@ unrelated files or add abstractions just to fill columns. Agent authoring procee
 and `format` also accept repeated `--file` arguments or a bounded recursive `--directory` selection; `align` and
 `guide` retain a single-file scope.
 
+## First check and alignment
+
+After installation, restart your host and select the BoxBox skill. In a project folder, save the `Before` lines from the
+[README example](../../README.md) as `sample.ts`. Try these requests in order.
+
+1. “Use BoxBox to check `sample.ts` and tell me which rows can be aligned.” Expect one misaligned group with a preset
+   rule available for all three declarations.
+2. “Preview BoxBox alignment for `sample.ts`.” The original stays intact while you review the proposed whitespace changes.
+3. “Apply the preview and check the file again.” Follow any approval prompt the host shows. After a successful apply,
+   the declarations match the README's `After` example and the detected group has zero remaining alignment findings.
+
+The current skill shows the outcome in an overview card. It shows each changed range separately with `-` for the
+original lines and `+` for the proposed or applied lines. A Check with missing approval reports the affected range
+and reason. If the launcher cannot start, ask the agent to run BoxBox `doctor` and report the setup issue.
+
 ## Ask the agent
 
 - "Use BoxBox to write this TypeScript function. Keep the requested behavior and compare same-role rows."

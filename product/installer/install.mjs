@@ -159,6 +159,6 @@ if (host) {
 }
 claude?.verify();
 state.advance("verified");
-console.log(engineOnly ? "BoxBox local engine is ready; host checks and registration were skipped." : `BoxBox is installed for ${metadata.host === "codex" ? "Codex" : "Claude Code"}. Restart that host and select the BoxBox skill. Review the current hooks manually before relying on them.`);
+console.log(engineOnly ? "BoxBox local engine is ready; host checks and registration were skipped." : `BoxBox is installed for ${metadata.host === "codex" ? "Codex" : "Claude Code"}. Restart that host, select the BoxBox skill, and ask it to check one file. Review the current hooks before enabling automatic checks.`);
 console.log(`Permanent installation: ${root}`);
-console.log("Approved TypeScript call and value declarations and Python simple assignments can format without an external formatter. Run check and guide, then format --dry-run before an explicit format request; other patterns require approval.");
+console.log("Use Check first and Align preview to review approved whitespace changes before applying them.");

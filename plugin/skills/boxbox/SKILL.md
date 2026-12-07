@@ -177,7 +177,8 @@ source or approval context changes.
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
    group stays unchanged by alignment.
-2. Read `guide --json` for applicable approved rules. For a file-scoped approval request, call the installed
+2. Read `guide --json` for applicable approved rules. For an Align preview, run `align --file ... --dry-run --json`
+   and show its proposed changes. For a file-scoped approval request, call the installed
    `request_alignment_approval` tool with the project-relative file and exact key. The native host supplies its workspace. Show the target, affected lines, examples and the offered choices. Wait for the
    host to return the user's choice. An accepted tool call without a choice establishes no decision.
 3. If the form is unavailable or unanswered, or the tool is unavailable, call `approval-preview --file ... --key ... --session ... --json` with the SessionStart
@@ -189,6 +190,46 @@ source or approval context changes.
 4. After application, rerun `check --source --json`, reconcile user-requested boundaries with the final returned axes, and report
    missing coverage alongside the remaining `misaligned` count. Zero detected groups
    or zero misalignment does not prove that unsupported code follows the requested style. Report only validations actually run.
+
+### Report the result
+
+Start the conversation response with one overview card for Check, Align preview, or completed Align. Use a fenced
+`text` block with an ASCII border. Include the operation, project-relative file and affected lines, outcome, and
+next action when one is available. For a batch Check, use one summary card and list affected files and ranges below it.
+
+```text
++---------------------------------------+
+| BoxBox · Align preview                |
+| sample.ts · 2 changed ranges          |
+| Original preserved · Awaiting choice  |
++---------------------------------------+
+```
+
+- **Check:** Use the syntax status, detected coverage, line ranges and rule approval to explain what can be aligned.
+  For no detected groups, missing approval or parser failure, state the specific outcome and the next action.
+- **Preview:** Use `alignmentEdits` from the read-only Align preview. For a host approval proposal, use the changed
+  lines in its `fixed` examples and the corresponding group ranges. Mark the changes as proposed. Show the existing
+  approval choices or the reason application is unavailable.
+- **Applied:** Report applied and skipped ranges, reasons and the final Check outcome. Use the successful write
+  result and re-read the affected lines against the saved pre-apply lines to report the actual changes.
+
+Below the card, use a fenced `diff` block for changed lines. Group consecutive changed lines into one hunk and start
+a new hunk after an unchanged line. Use `@@ -start,count +start,count @@` with the real line numbers. Prefix the
+original lines with `-` and the proposed or applied lines with `+`, keeping every space and tab from the source.
+Include source excerpts only as changed lines in the diff. When there are zero changes or no verified diff, use only
+the card and any next action.
+
+```diff
+@@ -2,2 +2,2 @@
+-const retries = 3;
+-const timeoutMs = 1000;
++const retries   = 3        ;
++const timeoutMs = 1000     ;
+
+@@ -7,1 +7,1 @@
+-const maxItems = 50;
++const maxItems = 50   ;
+```
 
 ## Rule documents
 

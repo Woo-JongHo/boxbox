@@ -263,6 +263,15 @@ describe("public CLI local package artifact", () => {
 		const [readmeBefore, readmeAfter] = [readme![1]!, readme![2]!]              ;
 		const firstExample                = join(project, "readme-first-example.ts") ;
 		writeFileSync(firstExample, readmeBefore);
+
+		const firstCheck = run(executable, ["check", "--source", "--file", "readme-first-example.ts", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(firstCheck, 1);
+		expect(JSON.parse(firstCheck.stdout)).toMatchObject({
+			syntax          : { status: "valid" }                                   ,
+			formatReadiness : { fixableGroups: 1, approvedFixableGroups: 1 }         ,
+		});
+		expect(readFileSync(firstExample, "utf8")).toBe(readmeBefore);
+
 		const firstPreview = run(executable, ["align", "--file", "readme-first-example.ts", "--dry-run", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(firstPreview, 0);
 		expect(JSON.parse(firstPreview.stdout).written).toBe(false);
@@ -271,11 +280,38 @@ describe("public CLI local package artifact", () => {
 		expectStatus(firstWrite, 0);
 		expect(JSON.parse(firstWrite.stdout).written).toBe(true);
 		expect(readFileSync(firstExample, "utf8")).toBe(readmeAfter);
-		expectStatus(run(executable, ["check", "--file", "readme-first-example.ts"], { cwd: project, env: runtimeEnv }), 0);
+		const finalCheck = run(executable, ["check", "--source", "--file", "readme-first-example.ts", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(finalCheck, 0);
+		expect(JSON.parse(finalCheck.stdout).results[0].summary.misaligned).toBe(0);
 		const firstRepeat = run(executable, ["align", "--file", "readme-first-example.ts", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(firstRepeat, 0);
 		expect(JSON.parse(firstRepeat.stdout).written).toBe(false);
 		expect(readFileSync(firstExample, "utf8")).toBe(readmeAfter);
+
+		const sparseContent = [
+			'const name      = "deploy" ;',
+			"const retries = 3;",
+			"const timeoutMs = 1000;",
+			"",
+			"// Network defaults",
+			'const region   = "kr" ;',
+			"const maxItems = 50;",
+			"",
+		].join("\n");
+		const sparseExample = join(project, "sparse-preview.ts");
+		writeFileSync(sparseExample, sparseContent);
+
+		const sparsePreview = run(executable, ["align", "--file", "sparse-preview.ts", "--dry-run", "--json"], { cwd: project, env: runtimeEnv });
+		expectStatus(sparsePreview, 0);
+		expect(JSON.parse(sparsePreview.stdout)).toMatchObject({
+			written        : false,
+			alignmentEdits : [
+				{ line : 2 , before : "const retries = 3;"      , after : "const retries   = 3        ;" },
+				{ line : 3 , before : "const timeoutMs = 1000;" , after : "const timeoutMs = 1000     ;" },
+				{ line : 7 , before : "const maxItems = 50;"    , after : "const maxItems = 50   ;"      },
+			],
+		});
+		expect(readFileSync(sparseExample, "utf8")).toBe(sparseContent);
 
 		const rule      = "synthetic-ts-rule"                                                                                                                                                  ;
 		const positive  = `${rule}-positive`                                                                                                                                                   ;

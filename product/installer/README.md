@@ -102,9 +102,12 @@ ambiguous plugin scope is refused. Older installer archives do not gain these ch
 and marketplace removal commands below before reinstalling an older archive for rollback. Restart Claude after a change.
 
 Restart each selected host. In Codex, select the BoxBox `boxbox` skill in the picker; in Claude Code, select the installed
-BoxBox skill from its skill list. Name one TypeScript or Python file and request a read-only check first. Review the
-three hook definitions in the host before relying on them. Codex skips untrusted plugin hooks: use `/hooks` to review and
-explicitly trust their exact current definitions. Claude Code uses its own hook/settings review workflow.
+BoxBox skill from its skill list. Name one TypeScript or Python file and request a read-only check first. The
+[first check and alignment](https://github.com/Woo-JongHo/boxbox/blob/main/docs/user/modes.md#first-check-and-alignment)
+walkthrough uses one TypeScript sample from inspection through preview and verification.
+
+For automatic checks, review the current hook definitions in your host. In Codex, use `/hooks` to review and explicitly
+trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
 including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters default to
@@ -125,8 +128,9 @@ Native Windows execution must still be verified on the destination computer.
 
 The recommended preset includes approved TypeScript top-level variable declarations of calls and simple values (2+ rows) and Python
 simple name assignments (3+ rows at one indentation). No custom formatter or approval DB is required for those exact
-patterns. Other patterns remain read-only until approved. Use `check --json`, `guide --json`, then `format --dry-run`
-before an explicit `format` request. A positive approved-group count does not bypass the whole-file approval gate.
+patterns. Other patterns remain read-only until approved. Use `check --source` first and `align --dry-run` to preview
+approved whitespace changes. Use `format --dry-run` when you intend to run the formatter pipeline, which requires
+complete file-level approval.
 Use `boxbox mode` to read the current project mode, or `boxbox mode check --global` to set the global default. A valid
 `BOXBOX_MODE` overrides project and global state for the current process.
 

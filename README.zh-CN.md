@@ -104,7 +104,9 @@ CSS-in-JS 和预处理器文件不属于 `.css` 发现范围。CSS Align 只改�
 npx boxbox-plugin
 ```
 
-重启宿主，然后让它用 BoxBox 对齐文件。将本仓库添加为 Claude 或 Codex 市场时，只会安装插件而没有引擎：命令会显示设置提示并停止，检查也不会运行：钩子不会阻止操作，只有会话钩子会输出该提示。如果已经这样添加，请先运行你所用宿主对应的命令删除该注册，再运行安装器：
+重启宿主，选择 BoxBox 技能，然后让它检查一个文件。按照[首次检查与对齐](docs/user/modes.md#first-check-and-alignment)中的示例预览、应用并验证改动。
+
+将本仓库添加为 Claude 或 Codex 市场时，只会安装插件而没有引擎：命令会显示设置提示并停止，检查也不会运行：钩子不会阻止操作，只有会话钩子会输出该提示。如果已经这样添加，请先运行你所用宿主对应的命令删除该注册，再运行安装器：
 
 ```sh
 claude plugin uninstall boxbox@boxbox-plugins --scope user
