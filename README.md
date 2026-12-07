@@ -108,7 +108,9 @@ Node.js 22.22.3 or later, npm, and the Codex or Claude Code CLI are required. Th
 npx boxbox-plugin
 ```
 
-Restart the host, then ask it to align a file with BoxBox. Adding this repository as a Claude or Codex marketplace installs only the plugin, without the engine: commands stop with a setup message, and checks do not run: hooks do not block, and only the session hook prints that message. If you already did that, remove that registration first, using the lines for your host, then run the installer:
+Restart the host, select the BoxBox skill and ask it to check one file. Follow the [first check and alignment](docs/user/modes.md#first-check-and-alignment) to preview, apply and verify the example.
+
+Adding this repository as a Claude or Codex marketplace installs only the plugin, without the engine: commands stop with a setup message, and checks do not run: hooks do not block, and only the session hook prints that message. If you already did that, remove that registration first, using the lines for your host, then run the installer:
 
 ```sh
 claude plugin uninstall boxbox@boxbox-plugins --scope user
