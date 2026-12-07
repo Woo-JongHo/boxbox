@@ -1,26 +1,39 @@
-import      { afterEach, describe, expect, test            } from "bun:test"                              ;
-import      { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"                               ;
-import      { writeFileSync                                } from "node:fs"                               ;
-import      { tmpdir                                       } from "node:os"                               ;
-import      { join                                         } from "node:path"                             ;
+import      {
+              afterEach             ,
+              describe              ,
+              expect                ,
+              test
+                                      } from "bun:test"                                                               ;
+import      {
+              mkdirSync             ,
+              mkdtempSync           ,
+              readFileSync          ,
+              rmSync
+                                      } from "node:fs"                                                                ;
+import      { writeFileSync           } from "node:fs"                                                                ;
+import      { tmpdir                  } from "node:os"                                                                ;
+import      { join                    } from "node:path"                                                              ;
 
 import      {
-              APPROVAL_VERSIONS                          ,
-              documentResolver                           ,
-              evaluateApproval                           ,
-              loadApprovalRegistry                       ,
-                                                           } from "@/common/18_approval-gate.ts"          ;
-import      { contentHashOf                                } from "@/common/17_examples.ts"               ;
-import      { runFormatPipeline                            } from "@/common/21_format-pipeline.ts"        ;
-import      { compareParse, syntaxDiagnostics              } from "@/common/08_parse-check.ts"            ;
-import      { changedLines                                 } from "@/common/09_preservation.ts"           ;
-import type { ResultEnvelope                               } from "@/common/24_result-json.ts"            ;
-import      { lookupKeyOf                                  } from "@/common/02_signature.ts"              ;
-import      { alignSource                                  } from "@/common/06_table-engine.ts"           ;
-import      { PYTHON_ALIGNER                               } from "@/python/03_profile.ts"                ;
-import      { PythonSourceSyntaxError                      } from "@/python/07_string-ranges.ts"          ;
-import      { preservesTokens                              } from "@/typescript/16_token-preservation.ts" ;
-import      { preparePublicPreset                          } from "../development/tools/public-preset.ts" ;
+              APPROVAL_VERSIONS     ,
+              documentResolver      ,
+              evaluateApproval      ,
+              loadApprovalRegistry  ,
+                                      } from "@/engine/rules/registry.ts"                                             ;
+import      { contentHashOf           } from "@/engine/rules/examples.ts"                                             ;
+import      { runFormatPipeline       } from "@/engine/changes/apply.ts"                                              ;
+import      {
+              compareParse          ,
+              syntaxDiagnostics
+                                      } from "@/engine/changes/parse-check.ts"                                        ;
+import      { changedLines            } from "@/engine/changes/preservation.ts"                                       ;
+import type { ResultEnvelope          } from "@/engine/results/file-result.ts"                                        ;
+import      { lookupKeyOf             } from "@/engine/inspection/tables/signature.ts"                                ;
+import      { alignSource             } from "@/engine/inspection/tables/table-engine.ts"                             ;
+import      { PYTHON_ALIGNER          } from "@/engine/inspection/languages/python/core/03_profile.ts"                ;
+import      { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/07_string-ranges.ts"          ;
+import      { preservesTokens         } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+import      { preparePublicPreset     } from "../development/tools/public-preset.ts"                                  ;
 
 const PRESET          = join(import.meta.dir, "../product/rules/presets/recommended")                                   ;
 const TS_KEY          = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
@@ -38,7 +51,7 @@ function registry(root = PRESET): ReturnType<typeof loadApprovalRegistry> {
 }
 
 function inspectTypeScript(root: string, file: string, write = false): ResultEnvelope {
-	const script = join         (import.meta.dir, "../product/engine/typescript/07_align-tables.ts"                                                                ) ;
+	const script = join         (import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts"                                                                ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", file, "--json", ...(write ? ["--write"] : [])], { cwd: root, stdout: "pipe", stderr: "pipe" }) ;
 	if (run.exitCode !== 0 && run.exitCode !== 1) throw new Error(`TypeScript inspection failed: ${run.stderr.toString()}`);
 	return JSON.parse(run.stdout.toString()) as ResultEnvelope;

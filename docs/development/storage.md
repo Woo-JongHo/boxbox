@@ -44,15 +44,15 @@ rule-proof evaluation and public-distribution policy are three separate validati
 | Hook receipts | Host plugin data/root/session, or project fallback | Schema 2 mode/alignment evidence; schema 1 and legacy reads; 8 MiB bound, coverage/state checks, exclusive receipts and Stop claim | Receipts cannot approve rules; infrastructure errors fail open; no crash durability or race-proof filesystem claim |
 | Development harness | `development/harness/evidence/runs.jsonl` and `latest.json` | Append history, minimal read validation, atomic latest-file replacement | History and latest are separate writes, not one transaction |
 
-Owners: [15_project-config.ts](../../product/engine/common/15_project-config.ts),
-[18_approval-gate.ts](../../product/engine/common/18_approval-gate.ts),
-[16_conventions.ts](../../product/engine/common/16_conventions.ts), [17_examples.ts](../../product/engine/common/17_examples.ts),
+Owners: [config.ts](../../product/engine/operations/config.ts),
+[registry.ts](../../product/engine/rules/registry.ts),
+[conventions.ts](../../product/engine/rules/conventions.ts), [examples.ts](../../product/engine/rules/examples.ts),
 [public-preset.ts](../../development/tools/public-preset.ts),
-[shape observer](../../product/engine/typescript/10_observe-shapes.ts),
-[27_lifecycle-hook.ts](../../product/engine/common/27_lifecycle-hook.ts),
-[29_lifecycle-receipt.ts](../../product/engine/common/29_lifecycle-receipt.ts),
-[monitor](../../product/engine/common/31_monitor.ts), [baseline codec](../../product/engine/common/32_lifecycle-baseline.ts),
-[25_guarded-run.ts](../../product/engine/common/25_guarded-run.ts), [harness DB](../../development/harness/db.ts).
+[shape observer](../../product/engine/inspection/languages/typescript/tools/10_observe-shapes.ts),
+[session lifecycle](../../product/engine/workflow/session/),
+[receipts.ts](../../product/engine/results/receipts.ts),
+[monitor](../../product/engine/operations/monitor/report.ts), [baseline codec](../../product/engine/workflow/session/baseline-hashes.ts),
+[guarded-run.ts](../../product/engine/workflow/guarded-run.ts), [harness DB](../../development/harness/db.ts).
 
 ## Data and invariants
 

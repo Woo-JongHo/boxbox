@@ -1,15 +1,15 @@
-import      { afterEach, expect, test                         } from "bun:test"                         ;
-import      { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                          ;
-import      { tmpdir                                          } from "node:os"                          ;
-import      { join                                            } from "node:path"                        ;
+import      { afterEach, expect, test                         } from "bun:test"                     ;
+import      { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                      ;
+import      { tmpdir                                          } from "node:os"                      ;
+import      { join                                            } from "node:path"                    ;
 import      {
               LIFECYCLE_RECEIPT_MAX_BYTES                   ,
               encodeLifecycleReceipt                        ,
               parseLifecycleReceipt                         ,
               readLifecycleReceipt                          ,
               validateLifecycleReceipt                      ,
-                                                              } from "@/common/29_lifecycle-receipt.ts" ;
-import type { LifecycleReceiptV1, LifecycleReceiptV2          } from "@/common/29_lifecycle-receipt.ts" ;
+                                                              } from "@/engine/results/receipts.ts" ;
+import type { LifecycleReceiptV1, LifecycleReceiptV2          } from "@/engine/results/receipts.ts" ;
 
 const workspaces: string[] = [];
 

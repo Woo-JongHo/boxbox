@@ -1,12 +1,25 @@
-import      { afterEach, describe, expect, test                } from "bun:test"                              ;
-import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"                               ;
-import      { tmpdir                                           } from "node:os"                               ;
-import      { join, resolve                                    } from "node:path"                             ;
-import      { preservesTokens                                  } from "@/typescript/16_token-preservation.ts" ;
-import type { ResultEnvelope, ResultGroup                      } from "@/common/24_result-json.ts"            ;
-import      { lookupKeyOf                                      } from "@/common/02_signature.ts"              ;
+import      {
+              afterEach      ,
+              describe       ,
+              expect         ,
+              test
+                               } from "bun:test"                                                               ;
+import      {
+              mkdtempSync    ,
+              readFileSync   ,
+              rmSync         ,
+              writeFileSync
+                               } from "node:fs"                                                                ;
+import      { tmpdir           } from "node:os"                                                                ;
+import      { join, resolve    } from "node:path"                                                              ;
+import      { preservesTokens  } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+import type {
+              ResultEnvelope ,
+              ResultGroup
+                               } from "@/engine/results/file-result.ts"                                        ;
+import      { lookupKeyOf      } from "@/engine/inspection/tables/signature.ts"                                ;
 
-const script               = resolve(import.meta.dir, "../product/engine/typescript/07_align-tables.ts") ;
+const script               = resolve(import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
 const workspaces: string[] = []                                                                          ;
 
 afterEach(() => {

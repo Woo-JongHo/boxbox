@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                     ;
+import      { afterEach, describe, expect, test } from "bun:test"                                ;
 import      {
               existsSync                      ,
               mkdtempSync                     ,
@@ -9,14 +9,14 @@ import      {
               symlinkSync                     ,
               statSync                        ,
               writeFileSync                   ,
-                                                } from "node:fs"                      ;
-import      { join, resolve                     } from "node:path"                    ;
-import      { spawnSync                         } from "node:child_process"           ;
-import      { createHash                        } from "node:crypto"                  ;
+                                                } from "node:fs"                                 ;
+import      { join, resolve                     } from "node:path"                               ;
+import      { spawnSync                         } from "node:child_process"                      ;
+import      { createHash                        } from "node:crypto"                             ;
 
-import      { APPROVAL_VERSIONS                 } from "@/common/18_approval-gate.ts" ;
-import      { contentHashOf, sectionHash        } from "@/common/17_examples.ts"      ;
-import      { lookupKeyOf                       } from "@/common/02_signature.ts"     ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"              ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"              ;
+import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts" ;
 
 const root                  = resolve(import.meta.dir, "..") ;
 const workspaces : string[] = []                             ;

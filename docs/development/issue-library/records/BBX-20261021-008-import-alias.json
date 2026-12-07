@@ -90,7 +90,7 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/typescript/00_normalize-imports.ts",
+      "path": "product/engine/inspection/languages/typescript/tools/00_normalize-imports.ts",
       "note": "Normalized imports after the bounded AST module-specifier migration; Align itself remains whitespace-only."
     },
     {

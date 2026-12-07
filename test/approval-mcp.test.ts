@@ -1,9 +1,9 @@
-import { expect, test     } from "bun:test"      ;
-import { PassThrough     } from "node:stream"   ;
-import { createInterface } from "node:readline" ;
+import      { expect, test    } from "bun:test"                                   ;
+import      { PassThrough     } from "node:stream"                                ;
+import      { createInterface } from "node:readline"                              ;
 
-import { runApprovalMcp  } from "@/common/43_approval-mcp.ts"     ;
-import { approvalRequest } from "@/common/42_approval-handoff.ts" ;
+import      { runApprovalMcp  } from "@/packages/cli/approval-mcp.ts"             ;
+import      { approvalRequest } from "@/engine/workflow/conversation/approval.ts" ;
 
 const proposal = approvalRequest({
 	projectRoot         : "/work/nested"                                                                                          ,

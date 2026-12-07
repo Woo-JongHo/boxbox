@@ -1,13 +1,13 @@
-import      { describe, expect, test  } from "bun:test"                   ;
-import      { spawnSync               } from "node:child_process"         ;
+import      { describe, expect, test  } from "bun:test"                                ;
+import      { spawnSync               } from "node:child_process"                      ;
 import      {
               mkdirSync             ,
               mkdtempSync           ,
               readFileSync          ,
               writeFileSync         ,
-                                      } from "node:fs"                    ;
-import      { tmpdir                  } from "node:os"                    ;
-import      { join                    } from "node:path"                  ;
+                                      } from "node:fs"                                 ;
+import      { tmpdir                  } from "node:os"                                 ;
+import      { join                    } from "node:path"                               ;
 import      {
               globToRegExp          ,
               indexConventions      ,
@@ -15,9 +15,9 @@ import      {
               parseConventions      ,
               validateConvention    ,
               type LoadedConvention ,
-                                      } from "@/common/16_conventions.ts" ;
-import      { buildReport             } from "@/common/23_report.ts"      ;
-import      { lookupKeyOf             } from "@/common/02_signature.ts"   ;
+                                      } from "@/engine/rules/conventions.ts"           ;
+import      { buildReport             } from "@/engine/results/report.ts"              ;
+import      { lookupKeyOf             } from "@/engine/inspection/tables/signature.ts" ;
 
 const ROOT = join       (import.meta.dir, ".."                                                     ) ;
 const KEY  = lookupKeyOf("typescript", "Block", "declaration-equals", ["equals=12", "semicolon=40"]) ;

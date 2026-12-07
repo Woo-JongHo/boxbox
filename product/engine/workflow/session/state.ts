@@ -1,0 +1,195 @@
+import      { createHash, randomUUID } from "node:crypto"                 ;
+import      {
+              existsSync           ,
+              lstatSync            ,
+              mkdirSync            ,
+              readFileSync         ,
+              renameSync           ,
+              realpathSync         ,
+              statSync             ,
+              unlinkSync           ,
+              writeFileSync
+                                     } from "node:fs"                     ;
+import      {
+              dirname              ,
+              isAbsolute           ,
+              join                 ,
+              relative             ,
+              resolve              ,
+              sep
+                                     } from "node:path"                   ;
+import      { resolveMode            } from "@/engine/operations/mode.ts" ;
+
+export type Workflow = "author" | "align" | "quiet";
+
+export interface SessionInput {
+	readonly id?         : unknown ;
+	readonly event?      : unknown ;
+	readonly prompt?     : unknown ;
+	readonly cwd?        : unknown ;
+	readonly project?    : unknown ;
+	readonly tool?       : string  ;
+	readonly editedFile? : unknown ;
+}
+
+/** Use host plugin data when provided; direct CLI hooks fall back to project-local receipts. */
+export function projectReceiptNamespace(root: string): string {
+	const data = process.env.CLAUDE_PLUGIN_DATA || process.env.PLUGIN_DATA;
+	if (!data) return join(root, ".boxbox/hooks");
+	if (!isAbsolute(data)) throw new Error("Plugin data must be an absolute path");
+	return resolve(data, "hooks", createHash("sha256").update(root).digest("hex").slice(0, 16));
+}
+
+export function missingPath(error: unknown): boolean {
+	return   typeof error === "object"
+		  && error        !== null
+		  && "code" in error
+		  && error.code   === "ENOENT";
+}
+
+export function existingPath(error: unknown): boolean {
+	return   typeof error === "object"
+		  && error        !== null
+		  && "code" in error
+		  && error.code   === "EEXIST";
+}
+
+function ensureRealDirectory(path: string, create: boolean): void {
+	try {
+		const status = lstatSync(path);
+		if (!status.isDirectory() || status.isSymbolicLink()) throw new Error(`Unsafe receipt namespace: ${path}`);
+		return;
+	} catch (error) {
+		if (!missingPath(error)) throw error;
+	}
+	if (!create) throw new Error(`Missing receipt namespace: ${path}`);
+	try { mkdirSync(path, { mode: 0o700 }); }
+	catch (error) { if (!existingPath(error)) throw error; }
+	const status = lstatSync(path);
+	if (!status.isDirectory() || status.isSymbolicLink()) throw new Error(`Unsafe receipt namespace: ${path}`);
+}
+
+function ensurePluginDataRoot(path: string): void {
+	const missing: string[] = []   ;
+	let current             = path ;
+	for (;;) {
+		try {
+			const status = lstatSync(current);
+			if (current === path) {
+				if (!status.isDirectory() || status.isSymbolicLink()) throw new Error(`Unsafe receipt namespace: ${path}`);
+
+				return;
+			}
+			if (!statSync(current).isDirectory()) throw new Error(`Plugin data ancestor must be a directory: ${current}`);
+			break;
+		} catch (error) {
+			if (!missingPath(error)) throw error;
+			missing.unshift(current);
+			const parent = dirname(current);
+			if (parent === current) throw new Error(`Missing plugin data ancestor: ${current}`);
+			current = parent;
+		}
+	}
+	for (const component of missing) ensureRealDirectory(component, true);
+}
+
+/** Where `stateDirectory` keeps a session baseline, computed without creating directories. */
+export function baselinePath(root: string, id: string, data = pluginData()): string {
+	return data && isAbsolute(data)
+		? join(resolve(data), "hooks", createHash("sha256").update(root).digest("hex").slice(0, 16), id, "baseline.json")
+		: join(root, ".boxbox", "hooks", id, "baseline.json");
+}
+
+/**
+ * The host may move the hook cwd below the folder where the session started (for example into a nested repository).
+ * Keep using that session's baseline from the nearest ancestor instead of reporting it missing; a session that never
+ * started still has no baseline anywhere and fails as before.
+ */
+export function sessionRoot(root: string, id: string, data = pluginData()): string {
+	for (let current = root; ; current = dirname(current)) {
+		if (existsSync(baselinePath(current, id, data))) return current;
+		if (dirname(current) === current) return root;
+	}
+}
+
+export function stateDirectory(root: string, id: string, data = pluginData()): string {
+	if (!statSync(root).isDirectory()) throw new Error(`Project root must be a directory: ${root}`);
+	if (data && !isAbsolute(data)) throw new Error("Plugin data must be an absolute path");
+	const base = data ? resolve(data) : join(root, ".boxbox")              ;
+	if (data) ensurePluginDataRoot(base);
+	else ensureRealDirectory(base, true);
+	const hooks = join(base, "hooks");
+	ensureRealDirectory(hooks, true);
+	if (data) {
+		const project = join(hooks, createHash("sha256").update(root).digest("hex").slice(0, 16));
+		ensureRealDirectory(project, true);
+		const directory = join(project, id);
+		ensureRealDirectory(directory, true);
+
+		return directory;
+	}
+	const directory = join(hooks, id);
+	ensureRealDirectory(directory, true);
+
+	return directory;
+}
+
+export const pluginData = (): string => process.env.CLAUDE_PLUGIN_DATA || process.env.PLUGIN_DATA || ""        ;
+
+export function sessionKey(id: string): string {
+	const data = pluginData();
+	return data ? `${id}.${Buffer.from(resolve(data)).toString("base64url")}` : id;
+}
+
+/** Both callers pass a canonical workspace root. Resolve host data before testing containment. */
+export function isExternalApprovalData(root: string, data: string): boolean {
+	if (!data || !isAbsolute(data)) return false;
+	const outside = relative(root, realpathSync(data));
+	return outside === ".." || outside.startsWith(`..${sep}`) || isAbsolute(outside);
+}
+
+/** Look up an existing host session. Never put pending consent in project-controlled state. */
+export function activeApprovalSession(start: string, key: string): { root: string; directory: string } {
+	const parts = /^([a-f0-9]{64})\.([a-zA-Z0-9_-]+)$/u.exec(key);
+	if (!parts) throw new Error("Approval requires a SessionStart key with host plugin data");
+	const data = Buffer.from(parts[2]!, "base64url").toString("utf8");
+	if (!isAbsolute(data)) throw new Error("Invalid approval session directory");
+
+	const root = sessionRoot(realpathSync(start), parts[1]!, data);
+	if (resolveMode(root) === "off") throw new Error("Approval session is disabled in mode off");
+	if (!isExternalApprovalData(root, data)) throw new Error("Approval data must be outside the workspace");
+	const baseline = baselinePath(root, parts[1]!, data);
+	if (!existsSync(baseline)) throw new Error("No matching active BoxBox session");
+	const directory = stateDirectory(root, parts[1]!, data) ;
+	const status    = lstatSync     (baseline             ) ;
+	if (!status.isFile() || status.isSymbolicLink()) throw new Error("Unsafe approval session baseline");
+
+	return { root, directory };
+}
+
+export function readWorkflow(directory: string): Workflow {
+	const path   = join     (directory, "workflow"          ) ;
+	const status = lstatSync(path, { throwIfNoEntry: false }) ;
+	if (!status?.isFile() || status.isSymbolicLink() || status.size > 6) return "quiet";
+	const value = readFileSync(path, "utf8");
+	return value === "author" || value === "align" ? value : "quiet";
+}
+
+export function writePrivateFile(path: string, content: string): void {
+	const temporary = `${path}.${randomUUID()}.tmp`;
+	writeFileSync(temporary, content, { flag: "wx", mode: 0o600 });
+	try { renameSync(temporary, path); }
+	finally { if (existsSync(temporary)) unlinkSync(temporary); }
+}
+
+export function sessionIdentity(given: string | undefined, input: SessionInput): { root: string; id: string } {
+	if (!input.id) throw new Error("Missing session_id");
+
+	// Claude keeps its session project fixed while payload cwd follows cd and worktree changes.
+	const suppliedRoot = given ?? input.project;
+	if (typeof suppliedRoot !== "string" || !isAbsolute(suppliedRoot)) throw new Error("Missing absolute cwd");
+
+	const root = realpathSync(resolve(suppliedRoot))                         ;
+	const id   = createHash("sha256").update(String(input.id)).digest("hex") ;
+	return { root, id };
+}

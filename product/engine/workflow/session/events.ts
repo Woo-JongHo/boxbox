@@ -1,0 +1,170 @@
+import      { existsSync                           } from "node:fs"                                         ;
+import      { join                                 } from "node:path"                                       ;
+import      { snapshot, changed                    } from "@/engine/workflow/guarded-run.ts"                ;
+import type { Snapshot                             } from "@/engine/workflow/guarded-run.ts"                ;
+import type { FileResult                           } from "@/engine/results/file-result.ts"                 ;
+import      { resolveMode                          } from "@/engine/operations/mode.ts"                     ;
+import type { Mode                                 } from "@/engine/operations/mode.ts"                     ;
+import type { Workflow, SessionInput               } from "@/engine/workflow/session/state.ts"              ;
+import      {
+              sessionRoot                        ,
+              stateDirectory                     ,
+              sessionKey                         ,
+              readWorkflow                       ,
+              sessionIdentity
+                                                   } from "@/engine/workflow/session/state.ts"              ;
+import      {
+              sessionRanges                      ,
+              snapshotExclusions                 ,
+              sessionChanges
+                                                   } from "@/engine/workflow/session/baseline.ts"           ;
+import type { Inspection                           } from "@/engine/inspection/cache/session-inspection.ts" ;
+import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/cache/session-inspection.ts" ;
+import      { recordInspection                     } from "@/engine/results/receipts.ts"                    ;
+import      { summarizeInspection                  } from "@/engine/results/summary.ts"                     ;
+import type { HookResponse                         } from "@/engine/results/feedback.ts"                    ;
+import      { alignmentMessage, sessionFeedback    } from "@/engine/results/feedback.ts"                    ;
+
+export interface LifecycleHookOptions {
+	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
+	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
+	readonly inspectionContext?: (root: string, files: readonly string[]) => string | null | Promise<string | null>;
+	readonly align?: (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }>;
+}
+
+type SessionMode = "approval" | "post" | "stop";
+
+export async function runSessionEvent(
+	mode      : SessionMode        ,
+	event     : string             ,
+	given     : string | undefined ,
+	readInput : () => SessionInput      ,
+	inspect   : Inspection         ,
+	options   : LifecycleHookOptions
+): Promise<HookResponse> {
+	const progress : InspectionProgress = { aligned: [], workflow: "quiet" } ;
+	let setting    : Mode               = "check"                            ;
+
+	try {
+		const input = readInput();
+		if (mode === "approval" && (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string" || !input.prompt.startsWith("BoxBox "))) {
+			return {};
+		}
+		const identity = sessionIdentity(given, input)           ;
+		const root     = sessionRoot(identity.root, identity.id) ;
+		const id       = identity.id                             ;
+		setting = resolveMode(root);
+		if (setting === "off") return {};
+
+		if (mode === "approval") {
+			const detail = await options.approvalReply?.(root, sessionKey(id), input.prompt as string);
+			return detail ? { context: detail } : {};
+		}
+
+		const directory  = stateDirectory    (root, id) ;
+		const exclusions = snapshotExclusions(root    ) ;
+
+		const baseline = join(directory, "baseline.json");
+		return await inspectSessionChanges(
+			{ root, directory, exclusions, baseline, setting, event, mode },
+			input, inspect, options, progress
+		);
+	} catch (error) {
+		if (mode === "approval") {
+			const message = error instanceof Error ? error.message : String(error);
+			return { context: `[boxbox] Approval request refused: ${message}` };
+		}
+		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}${alignmentMessage(progress.aligned)}`;
+		// Explicit modes report infrastructure failures and any alignment completed before the error.
+		const silent = setting === "auto" && (progress.workflow === "quiet" || mode === "stop");
+		if (silent) return {};
+		return mode === "stop" ? { systemMessage: reason } : { context: reason };
+	}
+}
+
+interface SessionPaths {
+	readonly root       : string              ;
+	readonly directory  : string              ;
+	readonly exclusions : ReadonlySet<string> ;
+	readonly baseline   : string              ;
+	readonly setting    : Mode                ;
+	readonly event      : string              ;
+}
+
+interface InspectionProgress {
+	readonly aligned: { file: string; edits: number }[];
+	workflow: Workflow;
+}
+
+async function applyApprovedAlignments(
+	root           : string                                     ,
+	checked        : { file: string; result: FileResult }[]     ,
+	after          : Snapshot                                   ,
+	aligned        : InspectionProgress["aligned"]              ,
+	align          : NonNullable<LifecycleHookOptions["align"]> ,
+	inspectCurrent : (file: string, allowCache: boolean) => Promise<FileResult>
+): Promise<void> {
+	for (const item of checked) {
+		if (!item.result.summary.misaligned) continue;
+		if (currentFileHash(root, item.file) !== after[item.file]) throw new Error("Source changed before alignment");
+		let outcome: Awaited<ReturnType<NonNullable<LifecycleHookOptions["align"]>>>;
+		try { outcome = await align(root, item.file); }
+		catch {
+			// A refused public pipeline leaves bytes unchanged; the existing failed check remains the result.
+			if (currentFileHash(root, item.file) !== after[item.file]) throw new Error("Source changed during alignment");
+
+			continue;
+		}
+		if (!outcome.written) continue;
+		if (!Number.isSafeInteger(outcome.edits) || outcome.edits < 1) throw new Error(`Alignment callback reported a write without a positive changed-line count for ${item.file}; re-read it`);
+		const fingerprint = currentFileHash(root, item.file);
+		if (fingerprint === after[item.file]) throw new Error(`Alignment callback reported a write but bytes are unchanged: ${item.file}`);
+
+		aligned.push({ file: item.file, edits: outcome.edits });
+		// Accept only the file the approved callback wrote, never a whole fresh snapshot that could bless another writer.
+		after[item.file] = fingerprint;
+		item.result = await inspectCurrent(item.file, false);
+	}
+}
+
+async function inspectSessionChanges(
+	session  : SessionPaths & { readonly mode: "post" | "stop" }                                                               ,
+	input    : SessionInput ,
+	inspect  : Inspection                                                                                                      ,
+	options  : LifecycleHookOptions                                                                                            ,
+	progress : InspectionProgress
+): Promise<HookResponse> {
+	const { root, directory, exclusions, baseline, setting, event, mode } = session;
+	const { aligned } = progress;
+
+	if (!existsSync(baseline)) throw new Error("Missing SessionStart baseline. Start a new host session after enabling hooks.");
+
+	if (setting === "auto") progress.workflow = readWorkflow(directory);
+	const { before, after, files } = sessionChanges(root, baseline, exclusions);
+	const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext);
+	const { checked, unsupported, deleted, syntaxByFile, inspectCurrent } = inspection;
+
+	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
+	if (setting === "align" && mode === "post" && options.align) {
+		await applyApprovedAlignments(root, checked, after, aligned, options.align, inspectCurrent);
+		if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment");
+	}
+	if (aligned.length && await inspection.refreshAlignedDependencies(aligned)) {
+		if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+	}
+	const metrics = await inspection.finish();
+	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
+	const record = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned);
+	const receipt = recordInspection(directory, record, metrics);
+	return sessionFeedback({
+		root, directory, mode, input, before, after, record, receipt, metrics, syntaxByFile,
+		changedRanges(file) {
+			const ranges = sessionRanges(root, directory, file, before[file]);
+			return ranges.length && currentFileHash(root, file) !== after[file] ? [] : ranges;
+		},
+		currentWorkflow() {
+			progress.workflow = readWorkflow(directory);
+			return progress.workflow;
+		}
+	});
+}

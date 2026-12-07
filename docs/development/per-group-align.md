@@ -53,10 +53,10 @@ No `REFUSE` group appears in any of the 179 files. The sample is small and chose
 
 ## Today's behavior
 
-- `approvedGroups` in `product/engine/common/21_format-pipeline.ts` rejects a file if any `PASS` or `FIXABLE` group lacks approval, then `write` rewrites the file.
+- `approvedGroups` in `product/engine/changes/apply.ts` rejects a file if any `PASS` or `FIXABLE` group lacks approval, then `write` rewrites the file.
 - The pipeline checks approval once per `cycle`, and each writer then applies every eligible edit it finds.
-- The TypeScript writer (`runStagedPasses` in `product/engine/typescript/12_align.ts`) re-detects groups on up to five internal passes with no approval check.
-- `check.formatReadiness` and `guide` in `product/engine/00_cli.ts` evaluate approval separately.
+- The TypeScript writer (`runStagedPasses` in `product/engine/inspection/languages/typescript/core/12_align.ts`) re-detects groups on up to five internal passes with no approval check.
+- `formatReadiness` and `guideFile` in `product/engine/workflow/check.ts` and `product/engine/workflow/guide.ts` evaluate approval separately.
 
 A byte fixed point does not prove that only approved edits were applied. Two reproduced cases:
 
@@ -164,7 +164,7 @@ the existing whole-file approval gate. A partial batch failure reports earlier c
 project-wide rollback. A fixture-backed command path is not evidence that a real project's hooks or every native host
 accepted it; those journeys need their own recorded verification.
 
-Rule expansion is a separate lever. Before approving more rules, count the files they would reach using `lookupKeyOf` from `product/engine/common/02_signature.ts` and the selection above, and check whether those files run a formatter.
+Rule expansion is a separate lever. Before approving more rules, count the files they would reach using `lookupKeyOf` from `product/engine/inspection/tables/signature.ts` and the selection above, and check whether those files run a formatter.
 
 ## Not verified
 

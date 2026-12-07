@@ -1,4 +1,4 @@
-import      { createHash                                        } from "node:crypto"                       ;
+import      { createHash                                        } from "node:crypto"                                  ;
 import      {
               existsSync                                      ,
               lstatSync                                       ,
@@ -9,24 +9,24 @@ import      {
               rmSync                                          ,
               symlinkSync                                     ,
               writeFileSync
-                                                                } from "node:fs"                           ;
-import      { tmpdir                                            } from "node:os"                           ;
-import      { join                                              } from "node:path"                         ;
-import      { afterEach, describe, expect, test                 } from "bun:test"                          ;
-import      { snapshot                                          } from "@/common/25_guarded-run.ts"        ;
-import      { codexSessionUsage, hostSessionUsage, sessionUsage } from "@/common/30_session-usage.ts"      ;
+                                                                } from "node:fs"                                      ;
+import      { tmpdir                                            } from "node:os"                                      ;
+import      { join                                              } from "node:path"                                    ;
+import      { afterEach, describe, expect, test                 } from "bun:test"                                     ;
+import      { snapshot                                          } from "@/engine/workflow/guarded-run.ts"             ;
+import      { codexSessionUsage, hostSessionUsage, sessionUsage } from "@/engine/operations/monitor/session-usage.ts" ;
 import      {
               buildMonitorReport                              ,
               monitorReceiptSummary                           ,
               renderMonitorHtml                               ,
               writeMonitorReport
-                                                                } from "@/common/31_monitor.ts"            ;
+                                                                } from "@/engine/operations/monitor/report.ts"        ;
 import      {
               baselineHashes                                  ,
               captureLifecycleBaseline                        ,
               compareBaselineFootprints                       ,
               decodeLifecycleBaseline
-                                                                } from "@/common/32_lifecycle-baseline.ts" ;
+                                                                } from "@/engine/workflow/session/baseline-hashes.ts" ;
 
 const SECRET            = "PRIVATE-CONVERSATION-CONTENT"                                              ;
 const folders: string[] = []                                                                          ;

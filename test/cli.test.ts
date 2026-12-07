@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                     ;
+import      { afterEach, describe, expect, test } from "bun:test"                                ;
 import      {
               chmodSync                       ,
               existsSync                      ,
@@ -10,16 +10,16 @@ import      {
               rmSync                          ,
               symlinkSync                     ,
               writeFileSync                   ,
-                                                } from "node:fs"                      ;
-import      { tmpdir                            } from "node:os"                      ;
-import      { join, resolve                     } from "node:path"                    ;
+                                                } from "node:fs"                                 ;
+import      { tmpdir                            } from "node:os"                                 ;
+import      { join, resolve                     } from "node:path"                               ;
 
-import      { APPROVAL_VERSIONS                 } from "@/common/18_approval-gate.ts" ;
-import      { contentHashOf, sectionHash        } from "@/common/17_examples.ts"      ;
-import      { lookupKeyOf                       } from "@/common/02_signature.ts"     ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"              ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"              ;
+import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts" ;
 
 const repository           = resolve(import.meta.dir, "..")                  ;
-const cli                  = resolve(repository, "product/engine/00_cli.ts") ;
+const cli                  = resolve(repository, "product/packages/cli/cli.ts") ;
 const workspaces: string[] = []                                              ;
 
 interface Invocation {

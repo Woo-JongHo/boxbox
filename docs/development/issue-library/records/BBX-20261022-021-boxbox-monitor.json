@@ -67,8 +67,8 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/common/27_lifecycle-hook.ts",
-      "note": "Owns the SessionStart baseline and the hook receipts."
+      "path": "product/engine/workflow/session/events.ts",
+      "note": "Inspects changes against the SessionStart baseline and records hook outcomes."
     },
     {
       "kind": "issue",

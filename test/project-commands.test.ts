@@ -1,25 +1,29 @@
-import      { afterEach, describe, expect, test                       } from "bun:test"                        ;
+import      { afterEach, describe, expect, test       } from "bun:test"                                                ;
 import      {
-              chmodSync                                             ,
-              lstatSync                                             ,
-              mkdirSync                                             ,
-              mkdtempSync                                           ,
-              readFileSync                                          ,
-              rmSync                                                ,
-              symlinkSync                                           ,
-              unlinkSync                                            ,
+              chmodSync                             ,
+              lstatSync                             ,
+              mkdirSync                             ,
+              mkdtempSync                           ,
+              readFileSync                          ,
+              rmSync                                ,
+              symlinkSync                           ,
+              unlinkSync                            ,
               writeFileSync
-                                                                      } from "node:fs"                         ;
-import      { join, resolve                                           } from "node:path"                       ;
+                                                      } from "node:fs"                                                 ;
+import      { join, resolve                           } from "node:path"                                               ;
 
-import      { documentResolver, loadApprovalRegistry                  } from "@/common/18_approval-gate.ts"    ;
-import      { runAlignCli                                             } from "@/common/22_align-cli.ts"        ;
-import      { runProjectCommand, selectProjectTargets                 } from "@/common/34_project-commands.ts" ;
-import type { ProjectCommandOptions, ProjectInspection, ProjectTarget } from "@/common/34_project-commands.ts" ;
-import type { FormatPipelineResult                                    } from "@/common/21_format-pipeline.ts"  ;
-import type { FormatterConfig                                         } from "@/common/15_project-config.ts"   ;
-import type { ResultEnvelope                                          } from "@/common/24_result-json.ts"      ;
-import      { PYTHON_ALIGNER                                          } from "@/python/03_profile.ts"          ;
+import      { documentResolver, loadApprovalRegistry  } from "@/engine/rules/registry.ts"                              ;
+import      { runAlignCli                             } from "@/engine/changes/line-aligner.ts"                        ;
+import      { runProjectCommand, selectProjectTargets } from "@/engine/workflow/project-files.ts"                      ;
+import type {
+              ProjectCommandOptions                 ,
+              ProjectInspection                     ,
+              ProjectTarget
+                                                      } from "@/engine/workflow/project-files.ts"                      ;
+import type { FormatPipelineResult                    } from "@/engine/changes/apply.ts"                               ;
+import type { FormatterConfig                         } from "@/engine/operations/config.ts"                           ;
+import type { ResultEnvelope                          } from "@/engine/results/file-result.ts"                         ;
+import      { PYTHON_ALIGNER                          } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
 
 const roots: string[] = []                                                               ;
 const PRESET          = resolve(import.meta.dir, "../product/rules/presets/recommended") ;
@@ -63,7 +67,7 @@ afterEach(() => {
 describe("project target selection", () => {
 	test("the shared align CLI accepts lists, repeated file options and literal first operands", () => {
 		const root   = workspace()                                                             ;
-		const script = resolve(import.meta.dir, "../product/engine/python/02_align-tables.ts") ;
+		const script = resolve(import.meta.dir, "../product/engine/inspection/languages/python/tools/02_align-tables.ts") ;
 		const paths  = ["--write", "src/second.py", "src/third.py"]                            ;
 		for (const path of paths) file(root, path);
 
@@ -118,9 +122,9 @@ describe("project target selection", () => {
 		file(root, "src/a/b.py");
 		const node = Bun.which("node");
 		if (!node) throw new Error("The public Node runtime is required for the POSIX filename regression");
-		const engine = resolve(import.meta.dir, "../product/engine")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ;
-		const loader = file(root, "alias-loader.mjs", `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(engine)}+'/'+name.slice(2)).href:name,context);}`)                                                                                                                                                                                                                                                                                                                                                                           ;
-		const source = `import { selectProjectTargets } from ${JSON.stringify(join(engine, "common/34_project-commands.ts"))}; const root=process.env.BOXBOX_TEST_ROOT; let unsupported=false,duplicate=false; try { selectProjectTargets(root,['src']); } catch(error) { unsupported=error.message.includes('literal backslashes are unsupported'); } try { selectProjectTargets(root,['src/a/b.py','./src/a/b.py']); } catch(error) { duplicate=error.message.includes('duplicate project target'); } console.log(JSON.stringify({targets:selectProjectTargets(root,['src/a/b.py']).map(target=>target.file),unsupported,duplicate}));` ;
+		const product = resolve(import.meta.dir, "../product")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      ;
+		const loader = file(root, "alias-loader.mjs", `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(product)}+'/'+name.slice(2)).href:name,context);}`)                                                                                                                                                                                                                                                                                                                                                                           ;
+		const source = `import { selectProjectTargets } from ${JSON.stringify(join(product, "engine/workflow/project-files.ts"))}; const root=process.env.BOXBOX_TEST_ROOT; let unsupported=false,duplicate=false; try { selectProjectTargets(root,['src']); } catch(error) { unsupported=error.message.includes('literal backslashes are unsupported'); } try { selectProjectTargets(root,['src/a/b.py','./src/a/b.py']); } catch(error) { duplicate=error.message.includes('duplicate project target'); } console.log(JSON.stringify({targets:selectProjectTargets(root,['src/a/b.py']).map(target=>target.file),unsupported,duplicate}));` ;
 		// Bun realpathSync currently treats a POSIX backslash as a separator; run this filesystem contract on the shipped Node runtime.
 		const result = Bun.spawnSync([node, "--experimental-strip-types", "--no-warnings", "--experimental-loader", loader, "--input-type=module", "-e", source], { env: { ...process.env, BOXBOX_TEST_ROOT: root }, stdout: "pipe", stderr: "pipe" });
 

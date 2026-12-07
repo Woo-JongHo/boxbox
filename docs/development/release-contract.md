@@ -61,6 +61,8 @@ the GitHub draft workflow. Registry publication and publishing the GitHub draft 
 
 ## Write surface inventory
 
+Language tool paths below are relative to `product/engine/inspection/languages/`. The guarded public write pipeline lives in `product/engine/changes/`.
+
 | Current entry point | Current role | Public release handling |
 |---|---|---|
 | `typescript/07_align-tables.ts --write` | AST alignment, token and diagnostic checks, multi-pass | connected only through the public command that goes through safe replacement and the approval/formatter gates |

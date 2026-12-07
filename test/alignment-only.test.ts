@@ -1,23 +1,30 @@
-import      { afterEach, expect, test                                   } from "bun:test"                       ;
+import      { afterEach, expect, test } from "bun:test"                                                                ;
 import      {
-              existsSync                                              ,
-              mkdirSync                                               ,
-              mkdtempSync                                             ,
-              readFileSync                                            ,
-              readdirSync                                             ,
-              rmSync                                                  ,
+              existsSync            ,
+              mkdirSync             ,
+              mkdtempSync           ,
+              readFileSync          ,
+              readdirSync           ,
+              rmSync                ,
               writeFileSync
-                                                                        } from "node:fs"                        ;
-import      { join                                                      } from "node:path"                      ;
-import      { tmpdir                                                    } from "node:os"                        ;
+                                      } from "node:fs"                                                                 ;
+import      { join                    } from "node:path"                                                               ;
+import      { tmpdir                  } from "node:os"                                                                 ;
 
-import      { assertAlignmentOnly                                       } from "@/common/10_alignment-only.ts"  ;
-import      { APPROVAL_VERSIONS, documentResolver, loadApprovalRegistry } from "@/common/18_approval-gate.ts"   ;
-import type { ApprovalRegistry                                          } from "@/common/18_approval-gate.ts"   ;
-import      { contentHashOf, sectionHash                                } from "@/common/17_examples.ts"        ;
-import type { Example                                                   } from "@/common/17_examples.ts"        ;
-import      { runFormatPipeline                                         } from "@/common/21_format-pipeline.ts" ;
-import      { compareTypeScriptLayout                                   } from "@/typescript/17_layout-preservation.ts" ;
+import      { assertAlignmentOnly     } from "@/engine/changes/alignment-only.ts"                                      ;
+import      {
+              APPROVAL_VERSIONS     ,
+              documentResolver      ,
+              loadApprovalRegistry
+                                      } from "@/engine/rules/registry.ts"                                              ;
+import type { ApprovalRegistry        } from "@/engine/rules/registry.ts"                                              ;
+import      {
+              contentHashOf         ,
+              sectionHash
+                                      } from "@/engine/rules/examples.ts"                                              ;
+import type { Example                 } from "@/engine/rules/examples.ts"                                              ;
+import      { runFormatPipeline       } from "@/engine/changes/apply.ts"                                               ;
+import      { compareTypeScriptLayout } from "@/engine/inspection/languages/typescript/core/17_layout-preservation.ts" ;
 
 const roots: string[] = []                                                            ;
 const preset          = join(import.meta.dir, "../product/rules/presets/recommended") ;
@@ -238,8 +245,8 @@ test("real vertical candidates are refused by Align and remain unapproved after 
 	const registry = approvedTypeScriptRegistry(options.root, key, "**/*.ts")                                                                                            ;
 	// Isolate TypeScript server state, as separate CLI invocations do.
 	const script = `
-		import { runFormatPipeline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/21_format-pipeline.ts"))};
-		import { documentResolver } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/18_approval-gate.ts"))};
+		import { runFormatPipeline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/changes/apply.ts"))};
+		import { documentResolver } from ${JSON.stringify(join(import.meta.dir, "../product/engine/rules/registry.ts"))};
 		const options = JSON.parse(process.argv[1]);
 		options.registry.examples = new Map(options.registry.examples);
 		options.registry.decisions = new Map(options.registry.decisions);

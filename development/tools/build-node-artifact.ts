@@ -19,7 +19,7 @@ manifest.version = (await Bun.file(resolve(root, "package.json")).json() as { ve
 await Bun.write(resolve(output, "package.json"), JSON.stringify(manifest, null, "\t") + "\n");
 
 const build = await Bun.build({
-	entrypoints : [resolve(root, "product/engine/04_internal-runner.ts")] ,
+	entrypoints : [resolve(root, "product/packages/node/internal-runner.ts")] ,
 	outdir      : resolve(output, "dist")                                 ,
 	target      : "node"                                                  ,
 	format      : "esm"                                                   ,

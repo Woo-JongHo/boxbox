@@ -175,7 +175,7 @@ function makeExample(row: Observation, candidateId: string, checkout: string, ti
 		writeFileSync(copy, original);
 		const language = languageOf(row.lookupKey);
 		if (language !== "typescript" && language !== "python") throw new Error(`unsupported language: ${language}`);
-		const aligner = join     (ROOT, "product", "engine", language, language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"              ) ;
+		const aligner = join     (ROOT, "product/engine/inspection/languages", language, "tools", language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"              ) ;
 		const first   = spawnSync("bun", [aligner, "--file", `source${extension}`, "--write", "--json"], { cwd: work, encoding: "utf8", timeout: timeoutMs }) ;
 		if (first.error || first.status !== 0) throw new Error(first.error?.message ?? `aligner exit ${first.status}`);
 		const afterFull     = readFileSync(copy, "utf8")                                                                                      ;

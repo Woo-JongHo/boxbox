@@ -14,7 +14,7 @@ import      {
               readProjectConfig               ,
               resolveConfig                   ,
               validateProjectConfig           ,
-                                                } from "@/common/15_project-config.ts" ;
+                                                } from "@/engine/operations/config.ts" ;
 
 const workspaces: string[] = [];
 

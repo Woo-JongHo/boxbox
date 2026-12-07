@@ -1,15 +1,22 @@
-import      { expect, spyOn, test                   } from "bun:test"                         ;
-import      { mkdirSync, mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs" ;
-import      { tmpdir                                } from "node:os"                          ;
-import      { join                                  } from "node:path"                        ;
-
-import      { API                                   } from "typescript/unstable/async"         ;
-import      { validateSyntax                        } from "@/common/11_syntax-validation.ts"   ;
+import      { expect, spyOn, test        } from "bun:test"                                                             ;
 import      {
-              loadSourceFile                       ,
-              syntacticDiagnostics                 ,
+              mkdirSync                ,
+              mkdtempSync              ,
+              rmSync                   ,
+              symlinkSync              ,
+              unlinkSync               ,
+              writeFileSync
+                                         } from "node:fs"                                                              ;
+import      { tmpdir                     } from "node:os"                                                              ;
+import      { join                       } from "node:path"                                                            ;
+
+import      { API                        } from "typescript/unstable/async"                                            ;
+import      { validateSyntax             } from "@/engine/inspection/syntax.ts"                                        ;
+import      {
+              loadSourceFile           ,
+              syntacticDiagnostics     ,
               withTypeScriptInspection
-                                                   } from "@/typescript/15_load-source-file.ts" ;
+                                         } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
 
 function workspace(source = "const value = 1;\n"): { readonly root: string; readonly file: string } {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-typescript-inspection-")) ;

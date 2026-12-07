@@ -1,17 +1,21 @@
-import      { afterEach, describe, expect, test                       } from "bun:test"                           ;
-import      { spawnSync                                               } from "node:child_process"                 ;
+import      { afterEach, describe, expect, test } from "bun:test"                                   ;
+import      { spawnSync                         } from "node:child_process"                         ;
 import      {
-              mkdirSync                                             ,
-              mkdtempSync                                           ,
-              readdirSync                                           ,
-              rmSync                                                ,
-              symlinkSync                                           ,
+              mkdirSync                       ,
+              mkdtempSync                     ,
+              readdirSync                     ,
+              rmSync                          ,
+              symlinkSync                     ,
               writeFileSync
-                                                                      } from "node:fs"                            ;
-import      { tmpdir                                                  } from "node:os"                            ;
-import      { join, resolve                                           } from "node:path"                          ;
+                                                } from "node:fs"                                    ;
+import      { tmpdir                            } from "node:os"                                    ;
+import      { join, resolve                     } from "node:path"                                  ;
 
-import      { detectFormatters, formatterConfigured, formatterWarning } from "@/common/33_formatter-detection.ts" ;
+import      {
+              detectFormatters                ,
+              formatterConfigured             ,
+              formatterWarning
+                                                } from "@/engine/operations/formatter-detection.ts" ;
 
 const ENTRY           = resolve(import.meta.dir, "../product/packages/cli/entry.ts")                                    ;
 const RUFF_HOOK       = { ".pre-commit-config.yaml": "repos:\n  - repo: local\n    hooks:\n      - id: ruff-format\n" } ;

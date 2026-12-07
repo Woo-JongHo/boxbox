@@ -1,11 +1,11 @@
-import      { describe, expect, test  } from "bun:test"                 ;
-import      { readFileSync            } from "node:fs"                  ;
+import      { describe, expect, test  } from "bun:test"                                                    ;
+import      { readFileSync            } from "node:fs"                                                     ;
 
 import      {
               analyzeStructured     ,
               preservesStructured   ,
               structuredDiagnostics ,
-                                      } from "@/structured/00_index.ts" ;
+                                      } from "@/engine/inspection/languages/structured/mappings/layout.ts" ;
 
 const fixture = (name: string): string => readFileSync(new URL(`fixtures/${name}`, import.meta.url), "utf8");
 

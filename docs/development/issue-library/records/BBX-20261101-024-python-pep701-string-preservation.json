@@ -130,17 +130,17 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/common/00_code-text.ts",
+      "path": "product/engine/inspection/tables/code-text.ts",
       "note": "Shared source masking currently used by Python row detection."
     },
     {
       "kind": "code",
-      "path": "product/engine/common/10_alignment-only.ts",
+      "path": "product/engine/changes/alignment-only.ts",
       "note": "Preservation gate relies on masked source comparisons."
     },
     {
       "kind": "code",
-      "path": "product/engine/python/03_profile.ts",
+      "path": "product/engine/inspection/languages/python/core/03_profile.ts",
       "note": "Python assignment profile that receives the misclassified rows."
     },
     {

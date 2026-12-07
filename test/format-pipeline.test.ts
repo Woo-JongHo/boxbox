@@ -1,14 +1,14 @@
-import      { afterEach, describe, expect, test                          } from "bun:test"                       ;
-import      { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs"                        ;
-import      { readFileSync, rmSync, symlinkSync, writeFileSync           } from "node:fs"                        ;
-import      { join                                                       } from "node:path"                      ;
+import      { afterEach, describe, expect, test                          } from "bun:test"                     ;
+import      { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs"                      ;
+import      { readFileSync, rmSync, symlinkSync, writeFileSync           } from "node:fs"                      ;
+import      { join                                                       } from "node:path"                    ;
 
-import      { APPROVAL_VERSIONS, documentResolver                        } from "@/common/18_approval-gate.ts"   ;
-import type { ApprovalRegistry                                           } from "@/common/18_approval-gate.ts"   ;
-import      { contentHashOf, sectionHash                                 } from "@/common/17_examples.ts"        ;
-import type { Example                                                    } from "@/common/17_examples.ts"        ;
-import      { runFormatPipeline                                          } from "@/common/21_format-pipeline.ts" ;
-import      { PipelineError                                               } from "@/common/39_recovery.ts"        ;
+import      { APPROVAL_VERSIONS, documentResolver                        } from "@/engine/rules/registry.ts"   ;
+import type { ApprovalRegistry                                           } from "@/engine/rules/registry.ts"   ;
+import      { contentHashOf, sectionHash                                 } from "@/engine/rules/examples.ts"   ;
+import type { Example                                                    } from "@/engine/rules/examples.ts"   ;
+import      { runFormatPipeline                                          } from "@/engine/changes/apply.ts"    ;
+import      { PipelineError                                              } from "@/engine/results/recovery.ts" ;
 
 const workspaces: string[] = [];
 

@@ -1,11 +1,17 @@
-import      { describe, expect, test                                            } from "bun:test"                   ;
-import      { spawnSync                                                         } from "node:child_process"         ;
-import      { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs"                    ;
-import      { tmpdir                                                            } from "node:os"                    ;
-import      { join                                                              } from "node:path"                  ;
-import      { AGENT_ALARMS, coreLines, hookTarget, postMessage                  } from "@/common/26_hook.ts"        ;
-import      { buildReport, compareAlarms                                        } from "@/common/23_report.ts"      ;
-import type { FileResult                                                        } from "@/common/24_result-json.ts" ;
+import      { describe, expect, test                           } from "bun:test"                           ;
+import      { spawnSync                                        } from "node:child_process"                 ;
+import      {
+              existsSync                                     ,
+              mkdtempSync                                    ,
+              readdirSync                                    ,
+              readFileSync                                   ,
+              writeFileSync
+                                                               } from "node:fs"                            ;
+import      { tmpdir                                           } from "node:os"                            ;
+import      { join                                             } from "node:path"                          ;
+import      { AGENT_ALARMS, coreLines, hookTarget, postMessage } from "@/engine/results/authoring-hook.ts" ;
+import      { buildReport, compareAlarms                       } from "@/engine/results/report.ts"         ;
+import type { FileResult                                       } from "@/engine/results/file-result.ts"    ;
 
 const ROOT    = join(import.meta.dir, ".."                            ) ;
 const HOOK    = join(ROOT           , "product/engine/02_hook.ts"     ) ;

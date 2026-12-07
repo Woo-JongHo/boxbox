@@ -1,30 +1,30 @@
-import      { expect, test               } from "bun:test"                       ;
+import      { expect, test               } from "bun:test"                                                        ;
 import      {
               chmodSync                ,
               mkdtempSync              ,
               readFileSync             ,
               rmSync                   ,
               writeFileSync
-                                         } from "node:fs"                        ;
-import      { tmpdir                     } from "node:os"                        ;
-import      { join, resolve              } from "node:path"                      ;
-import      { alignSource                } from "@/common/06_table-engine.ts"    ;
-import      { runAlignCli                } from "@/common/22_align-cli.ts"       ;
-import      { lookupKeyOf                } from "@/common/02_signature.ts"       ;
-import      { PYTHON_ALIGNER             } from "@/python/03_profile.ts"         ;
-import      { analyzePython              } from "@/python/05_analysis.ts"        ;
+                                         } from "node:fs"                                                         ;
+import      { tmpdir                     } from "node:os"                                                         ;
+import      { join, resolve              } from "node:path"                                                       ;
+import      { alignSource                } from "@/engine/inspection/tables/table-engine.ts"                      ;
+import      { runAlignCli                } from "@/engine/changes/line-aligner.ts"                                ;
+import      { lookupKeyOf                } from "@/engine/inspection/tables/signature.ts"                         ;
+import      { PYTHON_ALIGNER             } from "@/engine/inspection/languages/python/core/03_profile.ts"         ;
+import      { analyzePython              } from "@/engine/inspection/languages/python/core/05_analysis.ts"        ;
 import      {
               describePythonGroup      ,
               PYTHON_AXIS_NOTES        ,
               PYTHON_COLUMN_SETS       ,
               PYTHON_UNSUPPORTED_KINDS
-                                         } from "@/python/08_kind-vocabulary.ts" ;
-import      { loadApprovalRegistry       } from "@/common/18_approval-gate.ts"   ;
-import      { comparePythonStructure     } from "@/common/08_parse-check.ts"     ;
-import      { changedLines               } from "@/common/09_preservation.ts"    ;
-import      { patternOf                  } from "@/common/03_surface.ts"         ;
+                                         } from "@/engine/inspection/languages/python/core/08_kind-vocabulary.ts" ;
+import      { loadApprovalRegistry       } from "@/engine/rules/registry.ts"                                      ;
+import      { comparePythonStructure     } from "@/engine/changes/parse-check.ts"                                 ;
+import      { changedLines               } from "@/engine/changes/preservation.ts"                                ;
+import      { patternOf                  } from "@/engine/inspection/tables/surface.ts"                           ;
 
-import type { ResultEnvelope             } from "@/common/24_result-json.ts"     ;
+import type { ResultEnvelope             } from "@/engine/results/file-result.ts"                                 ;
 
 const fixture = join(import.meta.dir, "fixtures/python/kinds.py")                                  ;
 const source  = readFileSync(fixture, "utf8")                                                      ;
@@ -145,7 +145,7 @@ test("a malformed AST slot response cannot become a source profile", () => {
 		const reply      = { version: 1, status: "ok", sourceLength: 16, pythonVersion: [3, 14, 2], owners: [[0, "Module", "body", "import-from"]], rows: [[0, 0, "import-from", 0, 15, [["from", 0, 3], ["module", 5, 6], ["import", 7, 13], ["names", 14, 15]]]], tokens: [], formatted: [] } ;
 		writeFileSync(executable, `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify(reply))});\n`);
 		chmodSync(executable, 0o755);
-		const program = `import { analyzePython } from ${JSON.stringify(resolve("product/engine/python/05_analysis.ts"))}; try { analyzePython("from x import a\\n"); process.exit(2); } catch(error) { console.error(error.message); process.exit(7); }` ;
+		const program = `import { analyzePython } from ${JSON.stringify(resolve("product/engine/inspection/languages/python/core/05_analysis.ts"))}; try { analyzePython("from x import a\\n"); process.exit(2); } catch(error) { console.error(error.message); process.exit(7); }` ;
 		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                                         ;
 		expect(run.exitCode).toBe(7);
 		expect(run.stderr.toString()).toContain("invalid response");
@@ -302,7 +302,7 @@ test("source-free Python column variants retain complete axis notes and exact ap
 	expect(PYTHON_UNSUPPORTED_KINDS.map(item => [item.kind, item.detection])                                                                                                              ).toEqual([["plain-import", "unsupported"], ["complex-import-from", "unsupported"], ["complex-return-guards", "unsupported"]]) ;
 	const root = mkdtempSync(join(tmpdir(), "boxbox-kind-source-free-"));
 	try {
-		const module  = resolve("product/engine/python/08_kind-vocabulary.ts")                                                                    ;
+		const module  = resolve("product/engine/inspection/languages/python/core/08_kind-vocabulary.ts")                                                                    ;
 		const program = `import { PYTHON_COLUMN_SETS } from ${JSON.stringify(module)}; console.log(PYTHON_COLUMN_SETS.length);`                   ;
 		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" }) ;
 		expect(run.exitCode, run.stderr.toString()).toBe(0);
@@ -319,7 +319,7 @@ test("semantic names still require one Python analysis for several owner kinds",
 		writeFileSync(executable, `#!${process.execPath}\nimport { appendFileSync, readFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(count)}, "x");\nconst run=Bun.spawnSync([${JSON.stringify(python)},...process.argv.slice(2)],{stdin:readFileSync(0),stdout:"pipe",stderr:"pipe"});process.stdout.write(run.stdout);process.stderr.write(run.stderr);process.exit(run.exitCode);\n`);
 		chmodSync(executable, 0o755);
 		const added   = join(import.meta.dir, "fixtures/python/bounded-import-guards.py")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             ;
-		const program = `import { readFileSync } from "node:fs"; import { alignSource } from ${JSON.stringify(resolve("product/engine/common/06_table-engine.ts"))}; import { PYTHON_ALIGNER } from ${JSON.stringify(resolve("product/engine/python/03_profile.ts"))}; const result=alignSource(readFileSync(${JSON.stringify(fixture)},"utf8")+"\\n"+readFileSync(${JSON.stringify(added)},"utf8"),PYTHON_ALIGNER,{minRows:3,apply:false}); if(!["class-fields","import-from","return-guards"].every(kind=>result.details.some(group=>group.semanticKind===kind))) process.exit(2);` ;
+		const program = `import { readFileSync } from "node:fs"; import { alignSource } from ${JSON.stringify(resolve("product/engine/inspection/tables/table-engine.ts"))}; import { PYTHON_ALIGNER } from ${JSON.stringify(resolve("product/engine/inspection/languages/python/core/03_profile.ts"))}; const result=alignSource(readFileSync(${JSON.stringify(fixture)},"utf8")+"\\n"+readFileSync(${JSON.stringify(added)},"utf8"),PYTHON_ALIGNER,{minRows:3,apply:false}); if(!["class-fields","import-from","return-guards"].every(kind=>result.details.some(group=>group.semanticKind===kind))) process.exit(2);` ;
 		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                                                                                                                                                                                                                                                                                                                                                                     ;
 		expect(run.exitCode, run.stderr.toString()).toBe(0);
 		expect(readFileSync(count, "utf8")).toBe("x");

@@ -1,17 +1,28 @@
-import      { afterEach, describe, expect, test   } from "bun:test"                          ;
 import      {
-              existsSync                        ,
-              mkdirSync                         ,
-              readFileSync                      ,
-              realpathSync                      ,
-              rmSync                            ,
-              symlinkSync                       ,
-              writeFileSync                     ,
-                                                  } from "node:fs"                           ;
-import      { dirname, join                       } from "node:path"                         ;
-import      { version as typescriptVersion        } from "typescript"                        ;
+              afterEach                  ,
+              describe                   ,
+              expect                     ,
+              test
+                                           } from "bun:test"                                                            ;
+import      {
+              existsSync                 ,
+              mkdirSync                  ,
+              readFileSync               ,
+              realpathSync               ,
+              rmSync                     ,
+              symlinkSync                ,
+              writeFileSync              ,
+                                           } from "node:fs"                                                             ;
+import      {
+              dirname                    ,
+              join
+                                           } from "node:path"                                                           ;
+import      { version as typescriptVersion } from "typescript"                                                          ;
 
-import      { observeShapes, SHAPE_PARSER_VERSION } from "@/typescript/10_observe-shapes.ts" ;
+import      {
+              observeShapes              ,
+              SHAPE_PARSER_VERSION
+                                           } from "@/engine/inspection/languages/typescript/tools/10_observe-shapes.ts" ;
 
 const roots: string[] = [];
 

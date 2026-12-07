@@ -1,17 +1,34 @@
-import      { afterEach, describe, expect, test                } from "bun:test"                              ;
-import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"                               ;
-import      { tmpdir                                           } from "node:os"                               ;
-import      { join, relative, resolve                          } from "node:path"                             ;
+import      {
+              afterEach               ,
+              describe                ,
+              expect                  ,
+              test
+                                        } from "bun:test"                                                               ;
+import      {
+              mkdtempSync             ,
+              readFileSync            ,
+              rmSync                  ,
+              writeFileSync
+                                        } from "node:fs"                                                                ;
+import      { tmpdir                    } from "node:os"                                                                ;
+import      {
+              join                    ,
+              relative                ,
+              resolve
+                                        } from "node:path"                                                              ;
 
-import type { ResultEnvelope, ResultGroup                      } from "@/common/24_result-json.ts"            ;
-import      { displayWidth                                     } from "@/common/01_display-width.ts"          ;
-import      { alignRows                                        } from "@/typescript/12_align.ts"              ;
-import type { DetectedRow                                      } from "@/typescript/13_grid-kinds.ts"         ;
-import      { loadSourceFile                                   } from "@/typescript/15_load-source-file.ts"   ;
-import      { preservesTokensWithBreaks                        } from "@/typescript/16_token-preservation.ts" ;
+import type {
+              ResultEnvelope          ,
+              ResultGroup
+                                        } from "@/engine/results/file-result.ts"                                        ;
+import      { displayWidth              } from "@/engine/inspection/tables/display-width.ts"                            ;
+import      { alignRows                 } from "@/engine/inspection/languages/typescript/core/12_align.ts"              ;
+import type { DetectedRow               } from "@/engine/inspection/languages/typescript/core/13_grid-kinds.ts"         ;
+import      { loadSourceFile            } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
+import      { preservesTokensWithBreaks } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
 const ROOT                  = resolve(import.meta.dir, "..")                                ;
-const SCRIPT                = resolve(ROOT, "product/engine/typescript/07_align-tables.ts") ;
+const SCRIPT                = resolve(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
 const workspaces : string[] = []                                                            ;
 
 interface Aligned {

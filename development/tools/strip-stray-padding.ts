@@ -6,11 +6,14 @@
  *
  * Usage: bun development/tools/strip-stray-padding.ts [--write] <file>...
  */
-import      { spawnSync                   } from "node:child_process"                    ;
-import      { readFileSync, writeFileSync } from "node:fs"                               ;
-import      { join                        } from "node:path"                             ;
-import      { preservesTokens             } from "@/typescript/16_token-preservation.ts" ;
-import      { straySemicolonPaddings      } from "@/common/23_report.ts"                 ;
+import      { spawnSync              } from "node:child_process"                                                     ;
+import      {
+              readFileSync         ,
+              writeFileSync
+                                     } from "node:fs"                                                                ;
+import      { join                   } from "node:path"                                                              ;
+import      { preservesTokens        } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+import      { straySemicolonPaddings } from "@/engine/results/report.ts"                                             ;
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -23,8 +26,8 @@ export function stripSemicolonPadding(text: string): string {
 }
 
 function realign(file: string): void {
-	spawnSync(process.execPath, [join(ROOT, "product/engine/typescript/07_align-tables.ts"), "--file", file, "--write"], { cwd: ROOT, encoding: "utf8" });
-	spawnSync(process.execPath, [join(ROOT, "product/engine/typescript/00_normalize-imports.ts"), "--write", file], { cwd: ROOT, encoding: "utf8" });
+	spawnSync(process.execPath, [join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"), "--file", file, "--write"], { cwd: ROOT, encoding: "utf8" });
+	spawnSync(process.execPath, [join(ROOT, "product/engine/inspection/languages/typescript/tools/00_normalize-imports.ts"), "--write", file], { cwd: ROOT, encoding: "utf8" });
 }
 
 function main(): void {

@@ -130,7 +130,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/common/23_report.ts",
+      "path": "product/engine/results/report.ts",
       "note": "Implements `straySemicolonPadding` and A12 report construction."
     },
     {

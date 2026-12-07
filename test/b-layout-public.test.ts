@@ -1,18 +1,27 @@
-import      { afterEach, describe, expect, test                        } from "bun:test"                       ;
-import      { mkdtempSync, readFileSync, rmSync, writeFileSync         } from "node:fs"                        ;
-import      { tmpdir                                                   } from "node:os"                        ;
-import      { join, resolve                                            } from "node:path"                      ;
+import      { afterEach, describe, expect, test } from "bun:test"                                                  ;
+import      {
+              mkdtempSync                     ,
+              readFileSync                    ,
+              rmSync                          ,
+              writeFileSync
+                                                } from "node:fs"                                                   ;
+import      { tmpdir                            } from "node:os"                                                   ;
+import      { join, resolve                     } from "node:path"                                                 ;
 
-import      { assertAlignmentOnly                                      } from "@/common/10_alignment-only.ts"  ;
-import      { documentResolver, evaluateApproval, loadApprovalRegistry } from "@/common/18_approval-gate.ts"   ;
-import      { runFormatPipeline                                        } from "@/common/21_format-pipeline.ts" ;
-import      { lookupKeyOf                                              } from "@/common/02_signature.ts"       ;
-import type { ResultEnvelope, ResultGroup                              } from "@/common/24_result-json.ts"     ;
-import      { runTypeScriptAlign                                       } from "@/typescript/12_align.ts"       ;
+import      { assertAlignmentOnly               } from "@/engine/changes/alignment-only.ts"                        ;
+import      {
+              documentResolver                ,
+              evaluateApproval                ,
+              loadApprovalRegistry
+                                                } from "@/engine/rules/registry.ts"                                ;
+import      { runFormatPipeline                 } from "@/engine/changes/apply.ts"                                 ;
+import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts"                   ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/results/file-result.ts"                           ;
+import      { runTypeScriptAlign                } from "@/engine/inspection/languages/typescript/core/12_align.ts" ;
 
 const root                  = resolve(import.meta.dir, "..")                                ;
 const preset                = join(root, "product/rules/presets/recommended")               ;
-const wrapScript            = join(root, "product/engine/typescript/08_wrap-conditions.ts") ;
+const wrapScript            = join(root, "product/engine/inspection/languages/typescript/tools/08_wrap-conditions.ts") ;
 const workspaces : string[] = []                                                            ;
 
 afterEach(() => {

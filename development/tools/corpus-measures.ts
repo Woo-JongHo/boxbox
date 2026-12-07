@@ -13,10 +13,10 @@
  * Pattern distribution (M1.8 S3): prints, per language, the table counts mapped to patterns (surface-form data, `common/surface.ts`).
  * Unmapped types are counted as `unmapped`. Ambiguous patterns are written with their alternatives, as in `DEFINE|CHANGE`.
  */
-import      { existsSync, readFileSync } from "node:fs"                ;
-import      { join                     } from "node:path"              ;
-import      { patternOf                } from "@/common/03_surface.ts" ;
-import      { readCensusReport         } from "./corpus-signatures.ts" ;
+import      { existsSync, readFileSync } from "node:fs"                               ;
+import      { join                     } from "node:path"                             ;
+import      { patternOf                } from "@/engine/inspection/tables/surface.ts" ;
+import      { readCensusReport         } from "./corpus-signatures.ts"                ;
 
 const ROOT  = join(import.meta.dir, "..", ".."                            ) ;
 const CACHE = join(process.env["HOME"] ?? "", ".cache", "boxbox", "corpus") ;

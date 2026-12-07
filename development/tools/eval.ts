@@ -551,7 +551,7 @@ function listWork(dir: string): Record<string, string> {
 
 function groupRegions(rel: string): Occ[] {
 	const lang : "ts" | "py" = extname(rel) === ".py" ? "py" : "ts"                                                                                                 ;
-	const script             = join(ROOT, "product/engine", lang === "py" ? "python" : "typescript", lang === "py" ? "00_group-regions.ts" : "02_group-regions.ts") ;
+	const script             = join(ROOT, "product/engine/inspection/languages", lang === "py" ? "python" : "typescript", "tools", lang === "py" ? "00_group-regions.ts" : "02_group-regions.ts") ;
 	const r                  = spawnSync("bun", ["run", script, "--file", rel], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })                       ;
 	const occs : Occ[]       = []                                                                                                                                   ;
 	for (const line of (r.stdout ?? "").split("\n")) {
@@ -579,7 +579,7 @@ function alignFileCopy(rel: string, tmpDir: string): string | null {
 	const tmp = join(tmpDir, sha256(rel).slice(0, 8) + "-" + basename(rel));
 	cpSync(join(ROOT, rel), tmp);
 	const lang = extname(rel) === ".py" ? "python" : "typescript";
-	spawnSync("bun", ["run", join(ROOT, "product/engine", lang, lang === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"), "--file", tmp, "--write"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+	spawnSync("bun", ["run", join(ROOT, "product/engine/inspection/languages", lang, "tools", lang === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"), "--file", tmp, "--write"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 	// 06 reports "alignment needed" with exit 1 too, so judge by the output, not the status code.
 	return existsSync(tmp) ? read(tmp) : null;
 }

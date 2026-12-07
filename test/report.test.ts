@@ -1,12 +1,23 @@
-import      { describe, expect, test                                      } from "bun:test"                     ;
-import      { spawnSync                                                   } from "node:child_process"           ;
-import      { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"                      ;
-import      { tmpdir                                                      } from "node:os"                      ;
-import      { join                                                        } from "node:path"                    ;
-import      { displayWidth                                                } from "@/common/01_display-width.ts" ;
-import      { loadConventions                                             } from "@/common/16_conventions.ts"   ;
-import      { buildReport, compareAlarms, DEFAULT_LIMITS, renderReport    } from "@/common/23_report.ts"        ;
-import type { FileResult, ResultEnvelope, ResultGroup                     } from "@/common/24_result-json.ts"   ;
+import      { describe, expect, test                  } from "bun:test"                                    ;
+import      { spawnSync                               } from "node:child_process"                          ;
+import      {
+              chmodSync                             ,
+              mkdtempSync                           ,
+              readFileSync                          ,
+              rmSync                                ,
+              writeFileSync
+                                                      } from "node:fs"                                     ;
+import      { tmpdir                                  } from "node:os"                                     ;
+import      { join                                    } from "node:path"                                   ;
+import      { displayWidth                            } from "@/engine/inspection/tables/display-width.ts" ;
+import      { loadConventions                         } from "@/engine/rules/conventions.ts"               ;
+import      {
+              buildReport                           ,
+              compareAlarms                         ,
+              DEFAULT_LIMITS                        ,
+              renderReport
+                                                      } from "@/engine/results/report.ts"                  ;
+import type { FileResult, ResultEnvelope, ResultGroup } from "@/engine/results/file-result.ts"             ;
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -118,7 +129,7 @@ describe("check report — alarms", () => {
 	test("A12 surfaces missing or malformed Python tokenizer failures", () => {
 		const root = mkdtempSync(join(tmpdir(), "boxbox-a12-parser-"));
 		try {
-			const module  = join(ROOT, "product/engine/common/23_report.ts")                                                                                                                                                                       ;
+			const module  = join(ROOT, "product/engine/results/report.ts")                                                                                                                                                                       ;
 			const source  = 'value=f"{1}"\nreturn value ;'                                                                                                                                                                                         ;
 			const result  = fileResult([], "not-run", "python")                                                                                                                                                                                    ;
 			const program = `import { buildReport } from ${JSON.stringify(module)}; try { buildReport({ result: ${JSON.stringify(result)}, text: ${JSON.stringify(source)} }); } catch (error) { console.error(error.message); process.exit(7); }` ;
@@ -252,7 +263,7 @@ describe("check report — exact noncontiguous row membership", () => {
 		try {
 			writeFileSync(join(root, "sample.ts"), `${lines.join("\n")}\n`);
 
-			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/typescript/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
+			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
 			const result = JSON.parse(run.stdout) as ResultEnvelope                                                                                                                    ;
 			const groups = result.results[0]!.groups                                                                                                                                   ;
 			const guards = groups.filter(entry => entry.kind === "return-guards")                                                                                                      ;

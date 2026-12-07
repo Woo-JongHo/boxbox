@@ -58,17 +58,17 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/common/27_lifecycle-hook.ts",
-      "note": "The inspection loop precedes duplicate-feedback suppression."
+      "path": "product/engine/workflow/session/events.ts",
+      "note": "Schedules inspections before duplicate-feedback suppression."
     },
     {
       "kind": "code",
-      "path": "product/engine/common/32_lifecycle-baseline.ts",
+      "path": "product/engine/workflow/session/baseline-hashes.ts",
       "note": "Owns the original session source baseline."
     },
     {
       "kind": "code",
-      "path": "product/engine/typescript/15_load-source-file.ts",
+      "path": "product/engine/inspection/languages/typescript/core/15_load-source-file.ts",
       "note": "Creates and closes a TypeScript API server for each source load."
     },
     {

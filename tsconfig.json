@@ -12,12 +12,12 @@
 		],
 		"paths": {
 			"@/*": [
-				"./product/engine/*"
+				"./product/*"
 			]
 		}
 	},
 	"include": [
-		"product/engine/**/*.ts",
+		"product/**/*.ts",
 		"test/**/*.ts",
 		"development/harness/**/*.ts",
 		"development/tools/**/*.ts"

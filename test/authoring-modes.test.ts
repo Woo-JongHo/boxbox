@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                     ;
+import      { afterEach, describe, expect, test } from "bun:test"                   ;
 import      {
               existsSync                      ,
               mkdirSync                       ,
@@ -7,13 +7,13 @@ import      {
               rmSync                          ,
               symlinkSync                     ,
               writeFileSync
-                                                } from "node:fs"                      ;
-import      { join, resolve                     } from "node:path"                    ;
-import      { tmpdir                            } from "node:os"                      ;
-import      { APPROVAL_VERSIONS                 } from "@/common/18_approval-gate.ts" ;
+                                                } from "node:fs"                    ;
+import      { join, resolve                     } from "node:path"                  ;
+import      { tmpdir                            } from "node:os"                    ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts" ;
 
 const repository           = resolve(import.meta.dir, "..")               ;
-const cli                  = join(repository, "product/engine/00_cli.ts") ;
+const cli                  = join(repository, "product/packages/cli/cli.ts") ;
 const workspaces: string[] = []                                           ;
 
 function workspace(): string {

@@ -19,7 +19,8 @@ import      {
 import      { tmpdir          } from "node:os"     ;
 import      { join, resolve   } from "node:path"   ;
 
-const CLI             = resolve(import.meta.dir, "../product/engine/00_cli.ts")                                         ;
+const CLI             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                         ;
+const FORMAT_FILE = resolve(import.meta.dir, "../product/engine/changes/format-file.ts");
 const VERSION         = JSON.parse(readFileSync(resolve(import.meta.dir, "../package.json"), "utf8")).version as string ;
 const roots: string[] = []                                                                                              ;
 const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                                               ;
@@ -127,7 +128,7 @@ process.exitCode=await runCli(["update","--check","--json"],process.cwd());
 
 	test("SessionStart passes the actual CLI version to its update-advice dependency", () => {
 		const value  = fixture()                                                         ;
-		const update = resolve(import.meta.dir, "../product/engine/common/37_update.ts") ;
+		const update = resolve(import.meta.dir, "../product/engine/operations/update.ts") ;
 		const driver = `
 import {mock} from "bun:test";
 const update=await import(${JSON.stringify(update)});
@@ -216,7 +217,7 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		const value  = fixture()                        ;
 		const target = join   (value.root, "sample.py") ;
 		writeFileSync(target, SOURCE);
-		const driver = `import { alignApprovedHook } from ${JSON.stringify(CLI)};const root=process.cwd();const a=await alignApprovedHook(root,"sample.py");const b=await alignApprovedHook(root,"sample.py");console.log(JSON.stringify([a,b]));` ;
+		const driver = `import { alignApprovedHook } from ${JSON.stringify(FORMAT_FILE)};const root=process.cwd();const a=await alignApprovedHook(root,"sample.py");const b=await alignApprovedHook(root,"sample.py");console.log(JSON.stringify([a,b]));` ;
 		const result = Bun.spawnSync([process.execPath, "-e", driver], { cwd: value.root, env: environment(value), stdout: "pipe", stderr: "pipe" })                                                                                               ;
 
 		expect(result.exitCode                        ).toBe         (0                           ) ;
@@ -238,7 +239,7 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		const value  = fixture()                        ;
 		const target = join   (value.root, "sample.py") ;
 		writeFileSync(target, SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/common/21_format-pipeline.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/changes/apply.ts");
 		const driver = `
 import {mock} from "bun:test";
 import {writeFileSync} from "node:fs";
@@ -251,7 +252,7 @@ mock.module(${JSON.stringify(pipeline)},()=>({...pipeline,runFormatPipeline:asyn
  if(options.dryRun)writeFileSync(${JSON.stringify(target)},"concurrent = True\\n");
  return result;
 }}));
-const {alignApprovedHook}=await import(${JSON.stringify(CLI)});
+const {alignApprovedHook}=await import(${JSON.stringify(FORMAT_FILE)});
 try{await alignApprovedHook(process.cwd(),"sample.py");console.log(JSON.stringify({error:null,calls}));}
 catch(error){console.log(JSON.stringify({error:error.message,calls}));}
 `;

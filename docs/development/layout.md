@@ -11,11 +11,18 @@ the installer does not make a source file, test or development tool unnecessary 
 
 | Area | Owner | Included in the public installer |
 |---|---|---|
-| `product/engine/` | Runtime and inspection implementation | Only the public CLI dependency graph, bundled for Node |
+| `product/engine/connection/` | SessionStart readiness and startup feedback | Bundled from the public CLI entry |
+| `product/engine/workflow/` | Requests, approvals, session baseline, event policy, target selection and file commands | Public CLI dependencies |
+| `product/engine/inspection/` | Syntax, table measurement, inspection cache and language adapters | Public CLI dependencies |
+| `product/engine/results/` | Inspection summaries, feedback, recovery and receipts | Public CLI dependencies |
+| `product/engine/changes/` | Preview, guarded apply, preservation and file replacement | Public CLI dependencies |
+| `product/engine/operations/` | Configuration, diagnostic and administrative commands | Public CLI dependencies |
+| `product/engine/rules/` | Rule selection, approval proof and authoring guide | Public CLI dependencies |
+| `product/engine/` numbered scripts | Development tool entry points | Development use |
 | `product/rules/` | Shared rules, surface data and public preset | Four reference documents and validated public preset records |
 | `product/plugin/` | Hand-authored host templates | Projected into each supported host payload |
 | `product/installer/` | Installer and permanent local launcher | Explicit installer file list |
-| `product/packages/` | Engine package entry and metadata | Selected package metadata and bundled code |
+| `product/packages/` | CLI commands, host hook transport and package metadata | Selected package metadata and bundled code |
 | `development/` | Tools, corpus, experiments, host definitions and evidence | Excluded |
 | `test/` | Tests and synthetic fixtures | Excluded |
 | `product/installer/README.md` | Canonical installation guide | Shipped in the installer package |
@@ -60,29 +67,31 @@ marketplace installations need files in the repository. The npm builder synchron
 
 ```text
 product/plugin + product/rules/references -> sync:plugin -> plugin/
-product/engine + product/rules/presets    -> pack:cli    -> dist/boxbox-<version>.tgz
+public CLI entry + product/engine modules + product/rules/presets
+                                         -> pack:cli    -> dist/boxbox-<version>.tgz
 product/installer + plugin/ + engine     -> pack:installer -> dist/installer/boxbox-plugin-<version>.tgz
 ```
 
-Installed engines keep preset records in `rules/presets/recommended/`. `05_rule-data.ts` resolves this location consistently
+Installed engines keep preset records in `rules/presets/recommended/`. `product/engine/rules/data-paths.ts` resolves this location consistently
 from source and from bundled Node code. The public CLI still excludes raw write runners, research tools and fixtures.
 The internal Node artifact remains a separate development artifact.
 
 ## Development installation
 
-`development/skills/boxbox/` contains only the development skill and metadata. Its `engine` and `rules` links point to
-the product sources, so default link installs use live source edits. `development/install.sh --copy` dereferences the
-links into an ownership-marked development copy, includes the skill-local `@/*` → `engine/*` mapping, and copies the
-pinned runtime packages plus the TypeScript platform package after dependency preflight. It does not copy test fixtures
-or research data. Development source execution still requires Bun. Public installation uses the npm installer and Node instead.
+Development link installs use product sources from the checkout. Copy installs resolve the same product-root
+`@/` imports from an isolated copy with pinned dependencies. Development tools run with Bun and public installs
+use the Node CLI. Keep both paths working when moving a module or changing an asset lookup.
 
-Engine folders stay flat. Every engine file, including shared, CLI, structured and helper files, has a unique contiguous numeric ID within its folder followed by a descriptive name (for example, `typescript/07_align-tables.ts` and `common/06_table-engine.ts`). IDs follow file order for navigation; they do not define workflow steps, execution order or dependencies. New files take the next ID in their folder. Imports still use the engine-root `@/` alias.
+Every adapter under `product/engine/inspection/languages/` exposes `inspect.ts` at its root.
+Implementation files sit one folder below it, in categories such as `control-flow/`, `declarations/`, or `mappings/`.
+TypeScript and Python put development commands in `tools/` and shared adapter modules in `core/`, retaining
+their numeric IDs. Forwarders in `engine/typescript/` and `engine/python/` keep established development commands available.
+Source uses `@/engine/inspection/…`, `@/engine/workflow/…` and the other product-relative imports.
+The package builder resolves these aliases when it produces the Node bundle.
 
-Engine TypeScript modules use `@/` for imports within `product/engine/`. Two static imports load data owned by
-`product/rules/base/`: `typescript/14_layout-policy.ts` reads `typescript-layout.json`, and
-`common/20_authoring-guide.ts` reads `css-layout.json`.
-The runtime `new URL(..., import.meta.url)` paths in `02_hook.ts`, `01_report.ts` and `05_rule-data.ts` also remain relative
-because they locate files rather than importing engine modules. The layout checker enforces this boundary.
+SessionStart enters Connection, which opens the session baseline and returns startup feedback. Subsequent host
+events enter the session workflow. CLI file commands and session events share inspection and change modules.
+Results owns feedback and receipts. The CLI package translates these outcomes into terminal text or host JSON.
 
 ## Verification
 
