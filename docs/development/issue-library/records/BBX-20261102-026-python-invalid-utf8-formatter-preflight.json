@@ -69,7 +69,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/common/21_format-pipeline.ts",
+      "path": "product/engine/changes/apply.ts",
       "note": "Python initial-byte validation before formatter preview or execution."
     },
     {

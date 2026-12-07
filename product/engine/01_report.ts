@@ -10,13 +10,17 @@
  *   bun <SKILL>/engine/01_report.ts --file <target file> [--baseline <baseline|none>] [--write] [--json]
  * Exit code: 1 if any safety check fails, otherwise 0 (alarms are not failures).
  */
-import      { spawnSync                                } from "node:child_process"         ;
-import      { existsSync, readFileSync                 } from "node:fs"                    ;
-import      { fileURLToPath                            } from "node:url"                   ;
-import      { buildReport, compareAlarms, renderReport } from "@/common/23_report.ts"      ;
-import      { loadConventions                          } from "@/common/16_conventions.ts" ;
-import type { FileResult, ResultEnvelope               } from "@/common/24_result-json.ts" ;
-import      { analyzeCss                               } from "@/css/00_index.ts"          ;
+import      { spawnSync                  } from "node:child_process"                                       ;
+import      { existsSync, readFileSync   } from "node:fs"                                                  ;
+import      { fileURLToPath              } from "node:url"                                                 ;
+import      {
+              buildReport              ,
+              compareAlarms            ,
+              renderReport
+                                         } from "@/engine/results/report.ts"                               ;
+import      { loadConventions            } from "@/engine/rules/conventions.ts"                            ;
+import type { FileResult, ResultEnvelope } from "@/engine/results/file-result.ts"                          ;
+import      { analyzeCss                 } from "@/engine/inspection/languages/css/declarations/layout.ts" ;
 
 const LANGUAGES: readonly (readonly [RegExp, string])[] = [
 	[/\.[cm]?ts$/u, "typescript"],
@@ -44,9 +48,9 @@ function runAligner(language: string, file: string, write: boolean): FileResult 
 		if (write) throw new Error("CSS report writes are disabled; use `boxbox align --file <file>` for the approval-gated workflow");
 		return analyzeCss(sourceText(language, file), file).result;
 	}
-	const script = fileURLToPath(new URL(`./${language}/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`, import.meta.url)) ;
-	const args   = [script, "--file", file, "--json", ...(write ? ["--write"] : [])]                                                                   ;
-	const run    = spawnSync(process.execPath, args, { encoding: "utf8" })                                                                             ;
+	const script = fileURLToPath(new URL(`./inspection/languages/${language}/tools/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`, import.meta.url)) ;
+	const args   = [script, "--file", file, "--json", ...(write ? ["--write"] : [])]                                                                                              ;
+	const run    = spawnSync(process.execPath, args, { encoding: "utf8" })                                                                                                        ;
 
 	let envelope: ResultEnvelope;
 	try {

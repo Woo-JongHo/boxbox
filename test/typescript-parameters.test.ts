@@ -1,20 +1,33 @@
-import      { afterEach, describe, expect, test                } from "bun:test"                              ;
-import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"                               ;
-import      { tmpdir                                           } from "node:os"                               ;
-import      { join, resolve                                    } from "node:path"                             ;
+import      {
+              afterEach      ,
+              describe       ,
+              expect         ,
+              test
+                               } from "bun:test"                                                               ;
+import      {
+              mkdtempSync    ,
+              readFileSync   ,
+              rmSync         ,
+              writeFileSync
+                               } from "node:fs"                                                                ;
+import      { tmpdir           } from "node:os"                                                                ;
+import      { join, resolve    } from "node:path"                                                              ;
 
-import type { ResultEnvelope, ResultGroup                      } from "@/common/24_result-json.ts"            ;
-import      { patternOf                                        } from "@/common/03_surface.ts"                ;
-import type { Node                                             } from "typescript/unstable/ast"               ;
-import      { loadSourceFile                                   } from "@/typescript/15_load-source-file.ts"   ;
+import type {
+              ResultEnvelope ,
+              ResultGroup
+                               } from "@/engine/results/file-result.ts"                                        ;
+import      { patternOf        } from "@/engine/inspection/tables/surface.ts"                                  ;
+import type { Node             } from "typescript/unstable/ast"                                                ;
+import      { loadSourceFile   } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
 
-import      { preservesTokens                                  } from "@/typescript/16_token-preservation.ts" ;
+import      { preservesTokens  } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
-const ROOT                  = resolve(import.meta.dir, "..")                              ;
-const SCRIPT                = join(ROOT, "product/engine/typescript/07_align-tables.ts")  ;
-const CLI                   = join(ROOT, "product/packages/cli/entry.ts")                 ;
-const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts") ;
-const workspaces : string[] = []                                                          ;
+const ROOT                  = resolve(import.meta.dir, "..")                                                        ;
+const SCRIPT                = join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
+const CLI                   = join(ROOT, "product/packages/cli/entry.ts")                                           ;
+const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts")                           ;
+const workspaces : string[] = []                                                                                    ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

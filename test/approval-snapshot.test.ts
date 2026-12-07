@@ -1,12 +1,22 @@
-import { afterEach, expect, test } from "bun:test";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import      { afterEach, expect, test    } from "bun:test"                           ;
+import      {
+              chmodSync                ,
+              existsSync               ,
+              lstatSync                ,
+              mkdirSync                ,
+              mkdtempSync              ,
+              readFileSync             ,
+              readdirSync              ,
+              rmSync                   ,
+              writeFileSync
+                                         } from "node:fs"                            ;
+import      { tmpdir                     } from "node:os"                            ;
+import      { join                       } from "node:path"                          ;
 
-import { preparedPipelineContext } from "@/00_cli.ts";
-import { APPROVAL_VERSIONS } from "@/common/18_approval-gate.ts";
-import { contentHashOf, sectionHash } from "@/common/17_examples.ts";
-import { runFormatPipeline } from "@/common/21_format-pipeline.ts";
+import      { preparedPipelineContext    } from "@/engine/rules/approval-context.ts" ;
+import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"         ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"         ;
+import      { runFormatPipeline          } from "@/engine/changes/apply.ts"          ;
 
 const roots: string[] = []                                                             ;
 const SOURCE          = "a=1\nlonger=22\nmid=333\n"                                    ;

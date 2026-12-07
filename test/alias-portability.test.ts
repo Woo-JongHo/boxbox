@@ -26,7 +26,7 @@ afterEach(() => {
 	for (const path of temporary.splice(0)) rmSync(path, { recursive: true, force: true });
 });
 
-test("a copied development skill resolves engine aliases and its TypeScript runtime in isolation", () => {
+test("a copied development skill resolves product aliases and both language tool paths in isolation", () => {
 	const dependencies = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies as Record<string, string> ;
 	const home         = workspace()                                                                                         ;
 	const install = Bun.spawnSync(["bash", "development/install.sh", "codex", "--copy", "--skip-deps"], {
@@ -46,7 +46,7 @@ test("a copied development skill resolves engine aliases and its TypeScript runt
 		'import { version } from "typescript";',
 		'import { parse } from "yaml";',
 		'import postcss from "postcss";',
-		'import { displayWidth } from "@/common/01_display-width.ts";',
+		'import { displayWidth } from "@/engine/inspection/tables/display-width.ts";',
 		'console.log(JSON.stringify({ version, width: displayWidth("가a"), yaml: parse("ready: true").ready, css: postcss.parse("a { color: red }").type }));', // cjk-test-data
 	].join("\n") + "\n");
 	const alias = Bun.spawnSync(["bun", join(skill, "engine/alias-portability-probe.ts")], { cwd: home });
@@ -57,9 +57,18 @@ test("a copied development skill resolves engine aliases and its TypeScript runt
 	const project = workspace();
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");
-	const engine = Bun.spawnSync(["bun", join(skill, "engine/typescript/02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
-	expect(engine.exitCode).toBe(0);
-	expect(engine.stdout.toString()).toContain("grid-regions file=sample.ts");
+	for (const directory of ["engine/inspection/languages/typescript/tools", "engine/typescript"]) {
+		const engine = Bun.spawnSync(["bun", join(skill, directory, "02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
+		expect(engine.exitCode).toBe(0);
+		expect(engine.stdout.toString()).toContain("grid-regions file=sample.ts");
+	}
+
+	writeFileSync(join(project, "sample.py"), "alpha = 1\nbeta = 2\n");
+	for (const directory of ["engine/inspection/languages/python/tools", "engine/python"]) {
+		const engine = Bun.spawnSync(["bun", join(skill, directory, "00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
+		expect(engine.exitCode).toBe(0);
+		expect(engine.stdout.toString()).toContain("group-regions file=sample.py");
+	}
 });
 
 test("copy installation leaves no partial target when pinned dependencies are absent", () => {

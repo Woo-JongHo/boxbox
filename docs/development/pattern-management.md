@@ -71,6 +71,43 @@ case and one whitespace/comment separation case. Long-row behavior remains a sep
 combination. Every case carries related fixture/test evidence and a `design-only` verification label: these snippets are not
 claimed to have been executed merely because their broader family has engine tests.
 
+### Reviewing coverage
+
+Use the [advisory catalog](../../product/rules/patterns/catalog.json) to find cases and the
+[parser inventory](../../development/corpus/syntax/parser-inventory.json) to find shapes still to evaluate.
+For each reviewed case, record the observed disposition, the expected owner and axes when applicable, and the test
+or reproduction. Count dispositions over the reviewed cases so a missing finding remains visible when comparing runs.
+
+| Disposition | Evidence to record |
+| --- | --- |
+| Comparable group | Exact group and axis findings, including an already aligned sample and a sample with pending edits |
+| Structural suggestion | Location and proposed change when another row shape or code edit is required |
+| No comparable group | The rule's separation decision or row floor, supported by a counterexample |
+| Unsupported | The uncovered shape and the observed diagnostic, or a gap record when Check emits none |
+
+The public coverage regression test selects one catalog case per family and uses a mixed CSS fixture to confirm
+that useful findings and unsupported syntax can appear together. The results describe those exact cases. A case
+returning `no-groups-detected` needs its source-level explanation before it counts as an intentional separation
+or a coverage gap. See [inspection-coverage.test.ts](../../test/inspection-coverage.test.ts).
+
+| Family | Current review anchor | Next boundary to test |
+| --- | --- | --- |
+| Imports and exports | TypeScript named imports in one section receive spacing findings or structural suggestions | Effect-only imports and re-exports, which carry different roles |
+| Declarations and assignments | TypeScript declaration and nested-call findings preserve exact axes and the two-row exception | Destructured targets and broader initializer shapes |
+| Function signatures | The selected Python whole-function sample emits no group | An owner and column contract for whole signatures beyond existing parameter tables |
+| Calls and chains | Heterogeneous TypeScript initializer calls can share an outer declaration envelope | Nested and optional calls that must retain their own punctuation |
+| Branches and exits | TypeScript return guards keep their group and precedence, and the selected Python complex guard reports limited coverage | Independent returns, throws, and loop exits |
+| Object and type members | Existing documentation-boundary cases distinguish adjacent documented fields from separate paragraphs | Computed names and nested type ownership |
+| Arrays and repeated records | The JSON sample keeps an array-valued property outside scalar groups | Record elements with different field sets |
+| Operators and expressions | The TypeScript ternary sample compares outer declaration columns | Independent ownership of conditional and nested operator columns |
+| Structured documents | The YAML block scalar reports limited coverage, and the CSS fixture emits both declaration groups and unsupported cases | Flow collections, custom properties, and multiline declarations |
+
+The initial rollout reviews TypeScript Import, variable declarations, and immediate return guards. Migrate existing
+checks by comparing their keys, group membership, axes, and output against the established tests. Publish verified
+diagnostics in Check as each case is ready. Extend the review to the remaining TypeScript families, then use the
+same review records for Python, JSON, YAML, and CSS. A new writer requires exact scoped approval, preservation
+tests, and a fixed-point check.
+
 ### Current bounded follow-up: Python calculation assignments
 
 Native authoring exposed a difference between shared outer roles and identical inner shapes: arithmetic, a positional
@@ -122,12 +159,12 @@ rebuild/validation behavior before claiming a SQLite index adds value.
 
 ## Change points
 
-Current sources: [02_signature.ts](../../product/engine/common/02_signature.ts) owns normalized keys;
-[13_grid-kinds.ts](../../product/engine/typescript/13_grid-kinds.ts) and
-[Python profile](../../product/engine/python/03_profile.ts) own supported structures;
-[16_conventions.ts](../../product/engine/common/16_conventions.ts) and
-[18_approval-gate.ts](../../product/engine/common/18_approval-gate.ts) own selection and proof;
-[20_authoring-guide.ts](../../product/engine/common/20_authoring-guide.ts) consumes approved guidance.
+Current sources: [signature.ts](../../product/engine/inspection/tables/signature.ts) owns normalized keys;
+[13_grid-kinds.ts](../../product/engine/inspection/languages/typescript/core/13_grid-kinds.ts) and
+[Python profile](../../product/engine/inspection/languages/python/core/03_profile.ts) own supported structures;
+[conventions.ts](../../product/engine/rules/conventions.ts) and
+[registry.ts](../../product/engine/rules/registry.ts) own selection and proof;
+[authoring-guide.ts](../../product/engine/rules/authoring-guide.ts) consumes approved guidance.
 
 The first policy experiment uses an existing approved rule without widening its accepted shapes. Guard returns,
 heterogeneous calls, nested members and structured documents provide separate counterpressure on the design;

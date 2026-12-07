@@ -13,7 +13,8 @@ import      { tmpdir                                       } from "node:os"     
 import      { join, resolve                                } from "node:path"                            ;
 import      {
               containedRelative                          ,
-              engineNamingViolations                     ,
+              languageNamingViolations                   ,
+              legacyToolViolations                       ,
               layoutViolations
                                                            } from "../development/tools/check-layout.ts" ;
 import      { expectedPluginFiles, pluginDrift, syncPlugin } from "../development/tools/sync-plugin.ts"  ;
@@ -48,9 +49,9 @@ test("a version bump stamps generated manifests without modifying product templa
 	writeFileSync(join(root, "package.json"), JSON.stringify(manifest));
 	syncPlugin(root);
 	for (const path of ["plugin/.claude-plugin/plugin.json", "plugin/.codex-plugin/plugin.json"]) expect(JSON.parse(readFileSync(join(root, path), "utf8")).version).toBe("9.8.7");
-	expect(paths.map(path => readFileSync(join(root, path), "utf8"))   ).toEqual  (originals                            ) ;
-	expect(readFileSync(join(root, "product/engine/00_cli.ts"), "utf8")).toContain('export const CLI_VERSION = "9.8.7";') ;
-	expect(pluginDrift(root)                                           ).toEqual  ([]                                   ) ;
+	expect(paths.map(path => readFileSync(join(root, path), "utf8"))      ).toEqual  (originals                            ) ;
+	expect(readFileSync(join(root, "product/packages/cli/cli.ts"), "utf8")).toContain('export const CLI_VERSION = "9.8.7";') ;
+	expect(pluginDrift(root)                                              ).toEqual  ([]                                   ) ;
 });
 
 test("dangling output links never create external files or directories", () => {
@@ -71,43 +72,49 @@ test("dangling output links never create external files or directories", () => {
 	expect(existsSync(outsideDirectory)).toBe     (false                              ) ;
 });
 
-test("product dependencies allow mapped engine aliases and reject escapes", () => {
+test("runtime dependencies resolve through the product alias and remain inside the product", () => {
 	expect(layoutViolations()).toEqual([]);
-	const root = workspace();
-	mkdirSync(join(root, "product/engine"), { recursive: true });
-	mkdirSync(join(root, "product/engine/common"), { recursive: true });
-	writeFileSync(join(root, "product/engine/common/06_table-engine.ts"), "export const table = true;\n");
-	writeFileSync(join(root, "product/engine/leak.ts"), 'export { tool } from "../../development/tools/private.ts";\nconst module = import("@/common/06_table-engine.ts");\n');
-	expect(layoutViolations(root)).toEqual(["product/engine/leak.ts: engine relative module outside alias root: ../../development/tools/private.ts"]);
-	writeFileSync(join(root, "product/engine/leak.ts"), 'import type { Data } from "../../development/private.ts";\n');
-	expect(layoutViolations(root)).toEqual(["product/engine/leak.ts: engine relative module outside alias root: ../../development/private.ts"]);
-	writeFileSync(join(root, "product/engine/leak.ts"), 'import "./common/table-engine.ts";\n');
-	expect(layoutViolations(root)).toEqual(["product/engine/leak.ts: engine module must use @/ alias: ./common/table-engine.ts"]);
-	mkdirSync(join(root, "product/engine/typescript"), { recursive: true });
-	mkdirSync(join(root, "product/rules/base"), { recursive: true });
-	writeFileSync(join(root, "product/rules/base/typescript-layout.json"), "{}\n");
-	writeFileSync(join(root, "product/engine/typescript/14_layout-policy.ts"), 'import data from "../../rules/base/typescript-layout.json" with { type: "json" };\n');
-	writeFileSync(join(root, "product/engine/leak.ts"), 'import "@/common/06_table-engine.ts";\n');
+	const root = workspace()                                         ;
+	const role = join     (root, "product/engine/inspection/tables") ;
+	mkdirSync(role, { recursive: true });
+	writeFileSync(join(role, "columns.ts"), "export const columns = true;\n");
+
+	const file = join(role, "inspect.ts");
+	writeFileSync(file, 'import("@/engine/inspection/tables/columns.ts");\n');
 	expect(layoutViolations(root)).toEqual([]);
-	writeFileSync(join(root, "product/engine/typescript/layout-policy.ts"), 'import data from "../../rules/base/typescript-layout.json" with { type: "json" };\n');
-	expect(layoutViolations(root)).toEqual(["product/engine/typescript/layout-policy.ts: engine relative module outside alias root: ../../rules/base/typescript-layout.json"]);
+	writeFileSync(file, 'import type { Data } from "../../../../development/private.ts";\n');
+	expect(layoutViolations(root)).toEqual(["product/engine/inspection/tables/inspect.ts: product dependency escapes product/: ../../../../development/private.ts"]);
+	writeFileSync(file, 'import "./columns.ts";\n');
+	expect(layoutViolations(root)).toEqual(["product/engine/inspection/tables/inspect.ts: runtime module must use @/ alias: ./columns.ts"]);
 });
 
-test("engine aliases reject missing targets, escapes and symbolic paths", () => {
+test("session startup consumes workflow state and runtime roles stay independent of entry adapters", () => {
 	const root = workspace();
-	mkdirSync(join(root, "product/engine/common"), { recursive: true });
-	writeFileSync(join(root, "product/private.ts"), "export const privateValue = true;\n");
-	writeFileSync(join(root, "product/engine/leak.ts"), 'import "@/missing.ts";\nimport "@/../private.ts";\nconst missing = import("@/dynamic-missing.ts");\n');
+	for (const folder of ["engine/workflow/session", "engine/connection", "packages/cli"]) mkdirSync(join(root, "product", folder), { recursive: true });
+	writeFileSync(join(root, "product/packages/cli/hooks.ts"), 'export {};\n');
+	writeFileSync(join(root, "product/engine/workflow/session/state.ts"), 'import "@/engine/connection/ready.ts";\n');
+	writeFileSync(join(root, "product/engine/connection/ready.ts"), 'import "@/engine/workflow/session/state.ts";\nimport "@/packages/cli/hooks.ts";\n');
+	expect([...layoutViolations(root)].sort()).toEqual([
+		"product/engine/connection/ready.ts: runtime module depends on an entry adapter: @/packages/cli/hooks.ts",
+		"product/engine/workflow/session/state.ts: runtime module depends on an entry adapter: @/engine/connection/ready.ts",
+	]);
+});
+
+test("product aliases reject missing targets, escapes and symbolic paths", () => {
+	const root = workspace();
+	mkdirSync(join(root, "product/engine/inspection/tables"), { recursive: true });
+	writeFileSync(join(root, "private.ts"), "export const privateValue = true;\n");
+	writeFileSync(join(root, "product/engine/inspection/leak.ts"), 'import "@/missing.ts";\nimport "@/../private.ts";\nconst missing = import("@/dynamic-missing.ts");\n');
 	expect(layoutViolations(root)).toEqual([
-		"product/engine/leak.ts: invalid engine alias @/missing.ts",
-		"product/engine/leak.ts: invalid engine alias @/../private.ts",
-		"product/engine/leak.ts: invalid engine alias @/dynamic-missing.ts",
+		"product/engine/inspection/leak.ts: invalid product alias @/missing.ts",
+		"product/engine/inspection/leak.ts: invalid product alias @/../private.ts",
+		"product/engine/inspection/leak.ts: invalid product alias @/dynamic-missing.ts",
 	]);
 	const outside = join(root, "outside.ts");
 	writeFileSync(outside, "export const outside = true;\n");
-	symlinkSync(outside, join(root, "product/engine/common/linked.ts"));
-	writeFileSync(join(root, "product/engine/leak.ts"), 'import "@/common/linked.ts";\n');
-	expect(layoutViolations(root)).toContain("product/engine/leak.ts: invalid engine alias @/common/linked.ts");
+	symlinkSync(outside, join(root, "product/engine/inspection/tables/linked.ts"));
+	writeFileSync(join(root, "product/engine/inspection/leak.ts"), 'import "@/engine/inspection/tables/linked.ts";\n');
+	expect(layoutViolations(root)).toContain("product/engine/inspection/leak.ts: invalid product alias @/engine/inspection/tables/linked.ts");
 });
 
 test("the entire marketplace plugin regenerates from product sources and detects manual changes", () => {
@@ -132,29 +139,79 @@ test("the entire marketplace plugin regenerates from product sources and detects
 	expect(readFileSync(join(root, "plugin/private.txt"), "utf8")).toBe     ("Keep this unexpected file.\n"     ) ;
 });
 
-test("engine filename IDs are per directory and accept the Node mjs entry", () => {
-	expect(engineNamingViolations()).toEqual([]);
+test("language adapters accept named checks beside independent numbered tools", () => {
+	expect(languageNamingViolations()).toEqual([]);
 	const root = workspace();
-	expect(engineNamingViolations(root)).toEqual([]);
-	for (const file of ["00_root.ts", "common/00_text.ts", "typescript/00_hover.mjs"]) {
-		const path = join(root, "product/engine", file);
+	expect(languageNamingViolations(root)).toEqual([]);
+	for (const file of [
+		"typescript/tools/00_hover.mjs",
+		"typescript/core/11_grid-tokens.ts",
+		"typescript/inspect.ts",
+		"typescript/core/check-order.ts",
+		"typescript/functions/parameters.ts",
+		"typescript/imports/declarations.ts",
+		"python/tools/00_parse.ts",
+		"python/core/03_profile.ts",
+		"python/inspect.ts",
+		"python/control-flow/returns.ts",
+		"css/inspect.ts",
+		"css/declarations/layout.ts",
+		"structured/inspect.ts",
+		"structured/mappings/layout.ts",
+	]) {
+		const path = join(root, "product/engine/inspection/languages", file);
 		mkdirSync(resolve(path, ".."), { recursive: true });
 		writeFileSync(path, "export const ready = true;\n");
 	}
-	expect(engineNamingViolations(root)).toEqual([]);
+	expect(languageNamingViolations(root)).toEqual([]);
 });
 
 test.each([
-	["missing prefix", ["tool.ts"], "invalid engine filename"],
-	["duplicate ID", ["00_one.ts", "00_two.mjs"], "duplicate engine filename ID 00"],
-	["ID gap", ["00_one.ts", "02_three.ts"], "engine filename IDs must be contiguous from 00"],
-	["nested directory", ["common/deep/00_tool.ts"], "unexpected engine directory"],
-] as const)("engine filename policy rejects %s", (_label, files, reason) => {
+	["unexpected root module", ["typescript/tool.ts"], "expected inspect.ts at the adapter root"],
+	["duplicate ID", ["typescript/tools/00_one.ts", "typescript/tools/00_two.mjs"], "duplicate language tool ID 00"],
+	["numbered TypeScript root file", ["typescript/00_hover.mjs"], "expected inspect.ts at the adapter root"],
+	["tool in core", ["typescript/core/00_hover.mjs"], "outside the typescript/core range"],
+	["core module in tools", ["typescript/tools/11_grid-tokens.ts"], "outside the typescript/tools range"],
+	["core ID gap", ["typescript/core/11_first.ts", "typescript/core/13_third.ts"], "IDs must be contiguous from 11"],
+	["numbered Python root file", ["python/00_parse.ts"], "expected inspect.ts at the adapter root"],
+	["Python ID gap", ["python/tools/00_one.ts", "python/tools/02_three.ts"], "language tool IDs must be contiguous from 00"],
+	["Python core ID gap", ["python/core/03_one.ts", "python/core/05_three.ts"], "language tool IDs must be contiguous from 03"],
+	["extra structured root module", ["structured/00_index.ts"], "expected inspect.ts at the adapter root"],
+	["missing inspection entry point", ["css/declarations/layout.ts"], "missing inspect.ts"],
+	["nested directory", ["typescript/deep/00_tool.ts"], "unexpected language directory"],
+	["nested category", ["python/imports/deep/declarations.ts"], "unexpected language directory"],
+	["numbered check", ["python/imports/00_declarations.ts"], "expected a named .ts check module"],
+	["checks outside code adapters", ["css/control-flow/returns.ts"], "unexpected language directory"],
+] as const)("language tool policy rejects %s", (_label, files, reason) => {
 	const root = workspace();
 	for (const file of files) {
-		const path = join(root, "product/engine", file);
+		const path = join(root, "product/engine/inspection/languages", file);
 		mkdirSync(resolve(path, ".."), { recursive: true });
 		writeFileSync(path, "export const ready = true;\n");
 	}
-	expect(engineNamingViolations(root).join("\n")).toContain(reason);
+	expect(languageNamingViolations(root).join("\n")).toContain(reason);
+});
+
+test("engine roles coexist with the established development tool entrypoints", () => {
+	const root   = workspace()                       ;
+	const engine = join     (root, "product/engine") ;
+	for (const file of ["01_report.ts", "inspection/languages/typescript/tools/00_parse.ts", "typescript/00_parse.ts", "inspection/languages/python/tools/00_parse.ts", "python/00_parse.ts", "workflow/session/state.ts", "session.ts"]) {
+		const path = join(engine, file);
+		mkdirSync(resolve(path, ".."), { recursive: true });
+		writeFileSync(path, "export {};\n");
+	}
+	expect(legacyToolViolations(root)).toEqual(["product/engine/session.ts: unexpected legacy tool"]);
+});
+
+test("product rules hold data and engine rules own its runtime implementation", () => {
+	const root = workspace();
+	for (const file of ["rules/base/defaults.json", "engine/rules/registry.ts", "rules/registry.ts", "workflow/check.ts"]) {
+		const path = join(root, "product", file);
+		mkdirSync(resolve(path, ".."), { recursive: true });
+		writeFileSync(path, file.endsWith(".json") ? "{}\n" : "export {};\n");
+	}
+	expect([...layoutViolations(root)].sort()).toEqual([
+		"product/rules/registry.ts: rule data directory contains a non-data file",
+		"product/workflow/check.ts: runtime role belongs under product/engine/",
+	]);
 });

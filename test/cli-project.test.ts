@@ -17,9 +17,10 @@ import      {
 import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
-const CLI             = resolve(import.meta.dir, "../product/engine/00_cli.ts") ;
-const roots: string[] = []                                                      ;
-const SOURCE          = "a=1\nlonger=22\nmid=333\n"                             ;
+const CLI              = resolve(import.meta.dir, "../product/packages/cli/cli.ts")              ;
+const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval-context.ts") ;
+const roots: string[]  = []                                                                      ;
+const SOURCE           = "a=1\nlonger=22\nmid=333\n"                                             ;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-cli-project-"));
@@ -202,9 +203,9 @@ describe("public project commands", () => {
 		writeFileSync(join(root, ".boxbox/conventions.jsonl"), JSON.stringify({ ...preset, id: "literal-path-rejection", status: "rejected", scope: "src/a\\b.py", examples: [], approvedBy: "test", date: "2026-11-09" }) + "\n");
 		const node = Bun.which("node");
 		if (!node) throw new Error("The public Node runtime is required for the POSIX filename regression");
-		const engine = resolve(import.meta.dir, "../product/engine") ;
-		const loader = join   (root, "alias-loader.mjs"            ) ;
-		writeFileSync(loader, `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(engine)}+'/'+name.slice(2)).href:name,context);}`);
+		const product = resolve(import.meta.dir, "../product") ;
+		const loader  = join   (root, "alias-loader.mjs"     ) ;
+		writeFileSync(loader, `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(product)}+'/'+name.slice(2)).href:name,context);}`);
 		const source = `import { runCli } from ${JSON.stringify(CLI)}; process.exitCode=await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS),process.cwd());`;
 		const invokeNode = (args: readonly string[]) => {
 			// The public runtime distinguishes the literal filename from the nested path; Bun realpathSync currently does not.
@@ -331,9 +332,9 @@ describe("public project commands", () => {
 		const root   = workspace()     ;
 		const marker = configure(root) ;
 		writeFileSync(join(root, "src/a.py"), SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/common/21_format-pipeline.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/changes/apply.ts");
 		const driver = `
-import { preparedPipelineContext } from ${JSON.stringify(CLI)};
+import { preparedPipelineContext } from ${JSON.stringify(APPROVAL_CONTEXT)};
 import { runFormatPipeline } from ${JSON.stringify(pipeline)};
 import { readFileSync,writeFileSync } from "node:fs";
 const root=process.cwd();

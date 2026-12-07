@@ -25,7 +25,7 @@ reviews hold detailed evidence; the library is the searchable entry point, not a
 
 1. Capture a small synthetic positive fixture and a counterexample where alignment must not happen. Keep strings,
    comments, indentation, evaluation order and the existing row floor intact.
-2. For a line-engine language, edit `product/engine/<language>/NN_profile.ts`; use the shared table engine and language tools with unique per-folder IDs. The current Python tools are `python/00_group-regions.ts` and `python/02_align-tables.ts`. For TypeScript, edit the AST detector/kind implementation and `typescript/13_grid-kinds.ts` as needed.
+2. For a line-engine language, edit `product/engine/inspection/languages/<language>/NN_profile.ts`; use the shared table engine and language tools with unique per-folder IDs. The current Python tools are `python/00_group-regions.ts` and `python/02_align-tables.ts`. For TypeScript, edit the AST detector/kind implementation and `typescript/13_grid-kinds.ts` as needed.
 3. Update `test/fixtures/<language>/` and the language alignment suite. Check preservation, exact golden output,
    idempotence, parser behavior, traps and minimum rows. TypeScript has its own AST suite.
 4. If role classification changes, update the applicable base surface mapping and grammar consistency tests.
@@ -59,17 +59,15 @@ Canonical source ownership:
 
 | Change | Edit | Derived output / verification |
 | --- | --- | --- |
-| Engine behavior | `product/engine/` | Engine/CLI safety tests |
+| Product behavior | [Role map](architecture.md#process) | Engine/CLI safety tests |
 | Rule vocabulary and approved data | `product/rules/` | Surface, proof and public-preset validation |
 | Host plugin | `product/plugin/` | `bun run sync:plugin`; generated `plugin/`; strict host validation |
 | Installer | `product/installer/` | Isolated installed-artifact journey |
 | Corpus or development tools | `development/` | Development-only tests; artifact exclusion |
 | Explanation of current behavior | Owning development document | Source links, commands and dated evidence |
 
-Within `product/engine/`, TypeScript module imports use the engine-root `@/` alias. Do not translate the rules-owned
-layout JSON import or `new URL(..., import.meta.url)` file lookups: those cross the engine module boundary or preserve
-runtime file-relative semantics. `bun run check:layout` rejects missing, escaping, symbolic and unintended relative
-engine module targets; module-specifier changes belong to Write/Refactor rather than whitespace-only Align.
+Product module imports use the product-root `@/` alias. Keep runtime asset lookups valid in both source and
+bundled code. Use `bun run check:layout` to verify module paths after a move.
 
 See [layout.md](layout.md) for generation rules. Avoid editing generated files as their source. Keep machine evidence
 as recorded; add an interpretation when a raw summary overstates what was measured.

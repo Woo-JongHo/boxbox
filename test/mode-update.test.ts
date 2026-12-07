@@ -1,4 +1,4 @@
-import      { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"                  ;
+import      { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:test"                          ;
 import      {
               mkdirSync                                             ,
               mkdtempSync                                           ,
@@ -7,13 +7,19 @@ import      {
               rmSync                                                ,
               symlinkSync                                           ,
               writeFileSync
-                                                                      } from "node:fs"                   ;
-import      { join                                                    } from "node:path"                 ;
-import      { tmpdir                                                  } from "node:os"                   ;
-import      { spawnSync                                               } from "node:child_process"        ;
-import      { pathToFileURL                                           } from "node:url"                  ;
-import      { resolveMode, setMode                                    } from "@/common/35_mode.ts"       ;
-import      { compose, firstLine, readStatuslineInput, RIGHT_MARGIN, segment } from "@/common/36_statusline.ts" ;
+                                                                      } from "node:fs"                           ;
+import      { join                                                    } from "node:path"                         ;
+import      { tmpdir                                                  } from "node:os"                           ;
+import      { spawnSync                                               } from "node:child_process"                ;
+import      { pathToFileURL                                           } from "node:url"                          ;
+import      { resolveMode, setMode                                    } from "@/engine/operations/mode.ts"       ;
+import      {
+              compose                                               ,
+              firstLine                                             ,
+              readStatuslineInput                                   ,
+              RIGHT_MARGIN                                          ,
+              segment
+                                                                      } from "@/engine/operations/statusline.ts" ;
 import      {
               CHECK_PERIOD_MS                                       ,
               checkForUpdate                                        ,
@@ -23,14 +29,14 @@ import      {
               readUpdateCache                                       ,
               runUpdate                                             ,
               updateNotice
-                                                                      } from "@/common/37_update.ts"     ;
+                                                                      } from "@/engine/operations/update.ts"     ;
 
 const entryRoot = mkdtempSync(join(tmpdir(), "boxbox-mode-entry-")) ;
 const CLI       = join       (entryRoot, "entry.ts"               ) ;
 writeFileSync(CLI, `
-import { runMode } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/35_mode.ts"))};
-import { runStatusline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/36_statusline.ts"))};
-import { runUpdate } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/37_update.ts"))};
+import { runMode } from ${JSON.stringify(join(import.meta.dir, "../product/engine/operations/mode.ts"))};
+import { runStatusline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/operations/statusline.ts"))};
+import { runUpdate } from ${JSON.stringify(join(import.meta.dir, "../product/engine/operations/update.ts"))};
 const [command, ...args] = process.argv.slice(2);
 try {
  process.exitCode = command === "mode" ? runMode(args, process.cwd()) : command === "statusline" ? runStatusline(args, "0.2.7") : runUpdate(args, "0.2.7");
@@ -390,7 +396,7 @@ describe("regressions from PR 31 integration", () => {
 				const harness = join(root, "probe.ts");
 				writeFileSync(harness, `
 import { spawnSync } from "node:child_process";
-import { runUpdate } from ${JSON.stringify(join(import.meta.dir, "../product/engine/common/37_update.ts"))};
+import { runUpdate } from ${JSON.stringify(join(import.meta.dir, "../product/engine/operations/update.ts"))};
 const run = (command, ...args) => {
  if (command === process.execPath) return spawnSync(command, ...args);
  if (command === "git") return { status: args[0][0] === "rev-parse" ? 1 : 0, stdout: "", stderr: "" };

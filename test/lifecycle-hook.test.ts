@@ -1,6 +1,6 @@
-import      { afterEach, expect, test                            } from "bun:test"                         ;
-import      { createHash                                         } from "node:crypto"                      ;
-import      { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"                          ;
+import      { afterEach, expect, test                            } from "bun:test"                     ;
+import      { createHash                                         } from "node:crypto"                  ;
+import      { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"                      ;
 import      {
               lstatSync                                        ,
               mkdirSync                                        ,
@@ -8,16 +8,16 @@ import      {
               symlinkSync                                      ,
               unlinkSync                                       ,
               writeFileSync
-                                                                 } from "node:fs"                          ;
-import      { join                                               } from "node:path"                        ;
-import      { spawn, spawnSync                                   } from "node:child_process"               ;
-import      { pathToFileURL                                      } from "node:url"                         ;
-import      { readLifecycleReceipt                               } from "@/common/29_lifecycle-receipt.ts" ;
-import      { lifecyclePostFingerprint                           } from "@/common/27_lifecycle-hook.ts"    ;
+                                                                 } from "node:fs"                      ;
+import      { join                                               } from "node:path"                    ;
+import      { spawn, spawnSync                                   } from "node:child_process"           ;
+import      { pathToFileURL                                      } from "node:url"                     ;
+import      { readLifecycleReceipt                               } from "@/engine/results/receipts.ts" ;
+import      { lifecyclePostFingerprint                           } from "@/engine/results/feedback.ts" ;
 
-const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                                  ;
-const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/engine/common/27_lifecycle-hook.ts")).href ;
-const workspaces : string[] = []                                                                                         ;
+const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                     ;
+const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href ;
+const workspaces : string[] = []                                                                            ;
 
 afterEach(() => {
 	for (const root of workspaces.splice(0)) rmSync(root, { recursive: true, force: true });

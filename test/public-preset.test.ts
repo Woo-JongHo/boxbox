@@ -10,8 +10,8 @@ import      {
 import      { tmpdir                            } from "node:os"                               ;
 import      { join                              } from "node:path"                             ;
 
-import      { APPROVAL_VERSIONS                 } from "@/common/18_approval-gate.ts"          ;
-import      { contentHashOf, sectionHash        } from "@/common/17_examples.ts"               ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"            ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"            ;
 import      { preparePublicPreset               } from "../development/tools/public-preset.ts" ;
 
 const roots: string[] = [];

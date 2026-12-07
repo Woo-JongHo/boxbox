@@ -1,19 +1,25 @@
-import      { afterEach, describe, expect, test                          } from "bun:test"                     ;
-import      { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                      ;
-import      { join                                                       } from "node:path"                    ;
+import      { afterEach, describe, expect, test                       } from "bun:test"                                ;
+import      {
+              mkdirSync                                             ,
+              mkdtempSync                                           ,
+              rmSync                                                ,
+              symlinkSync                                           ,
+              writeFileSync
+                                                                      } from "node:fs"                                 ;
+import      { join                                                    } from "node:path"                               ;
 
 import      {
-              APPROVAL_VERSIONS                                        ,
-              documentResolver                                         ,
-              documentSnapshot                                 ,
-              evaluateApproval                                         ,
-              evaluateDetected                                         ,
-              loadApprovalRegistry                                     ,
-              type ApprovalRegistry                                    ,
-                                                                         } from "@/common/18_approval-gate.ts" ;
-import      { sectionHash, contentHashOf, type Decision, type Example    } from "@/common/17_examples.ts"      ;
-import      { type LoadedConvention                                      } from "@/common/16_conventions.ts"   ;
-import      { lookupKeyOf                                                } from "@/common/02_signature.ts"     ;
+              APPROVAL_VERSIONS                                     ,
+              documentResolver                                      ,
+              documentSnapshot                                      ,
+              evaluateApproval                                      ,
+              evaluateDetected                                      ,
+              loadApprovalRegistry                                  ,
+              type ApprovalRegistry                                 ,
+                                                                      } from "@/engine/rules/registry.ts"              ;
+import      { sectionHash, contentHashOf, type Decision, type Example } from "@/engine/rules/examples.ts"              ;
+import      { type LoadedConvention                                   } from "@/engine/rules/conventions.ts"           ;
+import      { lookupKeyOf                                             } from "@/engine/inspection/tables/signature.ts" ;
 
 const KEY                  = lookupKeyOf("typescript", "SourceFile", "declaration-equals", ["equals", "semicolon"]) ;
 const workspaces: string[] = []                                                                                     ;

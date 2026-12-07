@@ -1,4 +1,4 @@
-import      { afterEach, expect, test    } from "bun:test"                     ;
+import      { afterEach, expect, test    } from "bun:test"                        ;
 import      {
               cpSync                   ,
               mkdirSync                ,
@@ -6,15 +6,15 @@ import      {
               readFileSync             ,
               rmSync                   ,
               writeFileSync
-                                         } from "node:fs"                      ;
-import      { tmpdir                     } from "node:os"                      ;
-import      { join, resolve              } from "node:path"                    ;
-import      { alignApprovedHook          } from "@/00_cli.ts"                    ;
-import      { APPROVAL_VERSIONS          } from "@/common/18_approval-gate.ts" ;
-import      { contentHashOf, sectionHash } from "@/common/17_examples.ts"      ;
+                                         } from "node:fs"                         ;
+import      { tmpdir                     } from "node:os"                         ;
+import      { join, resolve              } from "node:path"                       ;
+import      { alignApprovedHook          } from "@/engine/changes/format-file.ts" ;
+import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"      ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"      ;
 
 const roots: string[] = []                                                                                              ;
-const cli             = resolve(import.meta.dir, "../product/engine/00_cli.ts")                                         ;
+const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;
 const key             = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
 const control         = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n"                                    ;
 const source          = control + "interface Compact { a: string; b: number; c: boolean }\n"                            ;

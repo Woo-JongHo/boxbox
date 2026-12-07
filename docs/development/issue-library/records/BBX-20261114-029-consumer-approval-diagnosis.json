@@ -57,12 +57,12 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/00_cli.ts",
+      "path": "product/engine/workflow/check.ts",
       "note": "formatReadiness evaluates all PASS/FIXABLE candidates and reports source eligibility separately from write verification."
     },
     {
       "kind": "code",
-      "path": "product/engine/common/18_approval-gate.ts",
+      "path": "product/engine/rules/registry.ts",
       "note": "Resolves exact key/file scope and complete project/user/preset proof."
     },
     {

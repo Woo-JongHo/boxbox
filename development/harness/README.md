@@ -25,7 +25,7 @@ Flags: `--stages a,b` (partial selection) · `--skip a,b` · `--with-eval` · `-
 
 | id | Runs | Records |
 |---|---|---|
-| `self-align` | `00_normalize-imports` + `06_align-tables --file` over every repository .ts (`product/engine`, `scripts`, `test`, `harness`) | totals of files, changed, misaligned. A slow stage |
+| `self-align` | `00_normalize-imports` + `07_align-tables --file` over TypeScript in `product/`, `development/tools/`, `test/` and `development/harness/` | totals of files, changed, misaligned. A slow stage |
 | `check` | `bun run check` | pass, skip, fail, test count |
 | `pack` | `build:cli`, `build:node-artifact` + `npm pack --json` | bytes, sha256, file count and version per tarball |
 | `artifact-journey` | `public-artifact` and `node-artifact` isolated install tests | pass count, fail count |
@@ -35,6 +35,8 @@ Flags: `--stages a,b` (partial selection) · `--skip a,b` · `--with-eval` · `-
 The verdict principle is the same as in `development/tools/eval.ts`: judge by the output, not the status code — each stage
 parses metrics from its output and records them. If one stage fails, the rest still run to the end and everything is recorded,
 and the exit code is 0 only for a complete run where everything is ok.
+
+The self-align tools run from `product/engine/inspection/languages/typescript/tools/`.
 
 ## Preconditions (warming the npm cache)
 

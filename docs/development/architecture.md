@@ -10,7 +10,7 @@ The current unreleased checkout CLI can inspect TypeScript, Python, strict JSON,
 
 ## Interface
 
-The product entry is [00_cli.ts](../../product/engine/00_cli.ts). Existing commands include `init`, `doctor`, `check`,
+The public CLI entry is [packages/cli/entry.ts](../../product/packages/cli/entry.ts). Existing commands include `init`, `doctor`, `check`,
 `guide`, `align`, `format`, `db init`, `db status`, `run`, `status` and `hook`. Public file commands recognize
 TypeScript, Python, JSON, YAML (`.yaml` and `.yml`) and CSS (`.css`).
 
@@ -21,53 +21,48 @@ and performance verification remain separate. See [modes](../user/modes.md) and 
 See [inspection-process.md](inspection-process.md) for exact distinctions between inspection, readiness and verified writes.
 
 Host adapters invoke an installed engine. Host installation/enabling, permission to run hooks, receipt production,
-and native acceptance of hook output are distinct observations. Hooks inspect; they do not automatically format files.
+and native acceptance of hook output are distinct observations. Hook inspection can apply approved horizontal
+whitespace in the existing alignment modes.
 
-Engine TypeScript modules import other engine modules through the engine-root `@/` alias. Root and copied-skill
-configurations map that alias to the same source boundary, and Node builds resolve it before emission. Common modules remain flat; their filenames identify responsibilities. The rules-owned TypeScript layout JSON and three runtime
-`import.meta.url` file lookups remain relative by design.
+Product source imports resolve `@/` at the product root. The copied development skill supplies the same module layout,
+and the Node builder resolves the aliases before emitting a bundle. See [layout](layout.md) for distribution paths.
 
 ## Process
 
 ```mermaid
 flowchart TD
-    Host[Agent skill or host hook] --> CLI[Installed engine CLI]
-    Human[User or CI] --> CLI
-    CLI --> Syntax[Read-only syntax validation]
-    Syntax --> Config[Resolve configuration and effective approval registry]
-    Config --> Inspect[Common inspection lifecycle]
-    Config --> Format[Explicit format pipeline]
-    Inspect --> TS[TypeScript AST engine]
-    Inspect --> Line[Shared line engine plus language profile]
-    Inspect --> Structured[Strict JSON or guarded YAML adapter]
-    Inspect --> CSS[PostCSS declaration adapter]
-    Format --> TS
-    Format --> Line
-    Format --> Structured
-    Format --> CSS
-    TS --> Result[Shared alignment result]
-    Line --> Result
-    Structured --> Result
-    CSS --> Result
-    Format --> Gate[Parse, approval, preservation, fixed point and provenance]
-    Gate --> Write[One atomic replacement of target]
-    Result --> Report[Report or hook feedback]
-    Report --> Receipt[Local receipt]
+    Host[Host hook] --> Hook[CLI hook adapter]
+    Hook -->|SessionStart| Ready[Connection readiness]
+    Ready --> Session[Workflow session state]
+    Hook -->|PostToolUse, Stop, approval reply| Session
+    CLI[CLI file command] --> Workflow[Target and operation selection]
+    Session --> Workflow
+    Workflow --> Inspect[Inspection and language adapters]
+    Workflow --> Changes[Preview and approved changes]
+    Changes --> Rules[Effective rule and approval registry]
+    Changes --> Write[Guarded file replacement]
+    Inspect --> Results[Results and recovery]
+    Changes --> Results
+    Results --> Output[CLI output or hook feedback]
+    Results --> Receipt[Local session receipt]
 ```
 
-This is an ownership map, not an assertion that every branch executes every stage. Public `check` does not execute
-the format pipeline. The format pipeline orchestrates repeated inspection and working-copy writes before commit.
+SessionStart opens the baseline once per session and returns the selected mode. A repeated start reuses the baseline.
+Project mode `off` returns startup feedback without opening a baseline. Follow-on events use the existing session
+state. Ordinary UserPromptSubmit payloads leave it alone. A BoxBox approval reply takes the existing approval path.
+Direct `check --source` inspects original source. Default `check` also verifies the canonical result when a formatter
+is configured. Align and Format share the guarded working-copy pipeline.
 
 | Module | Responsibility | Canonical source |
 | --- | --- | --- |
-| CLI orchestration | Arguments, supported language selection, command-specific envelopes | [00_cli.ts](../../product/engine/00_cli.ts) |
-| Read-only syntax boundary | Per-language valid/invalid/error result before inspection | [11_syntax-validation.ts](../../product/engine/common/11_syntax-validation.ts) |
-| Public write pipeline | Optional formatter, syntax acceptance, effective approvals, two full cycles, provenance | [21_format-pipeline.ts](../../product/engine/common/21_format-pipeline.ts) |
-| TypeScript adapter | AST grouping, kind-specific alignment, scanner preservation | [engine tool capability map](implementation.md#engine-file-ids-and-tool-roles) |
-| Line-engine adapters | Language syntax masking and row decomposition | [common/06_table-engine.ts](../../product/engine/common/06_table-engine.ts), `product/engine/<language>/01_profile.ts` |
-| Structured adapters | Strict JSON and guarded YAML scalar-mapping inspection/alignment | [structured/](../../product/engine/structured/) |
-| Safety | Parser comparison, token/content preservation, safe replacement | [common/](../../product/engine/common/) |
-| Rule selection | Exact keys, layer/scope selection and approval proof | [16_conventions.ts](../../product/engine/common/16_conventions.ts), [18_approval-gate.ts](../../product/engine/common/18_approval-gate.ts) |
+| CLI | Command arguments, hook input/output, stdout and exit codes | [cli.ts](../../product/packages/cli/cli.ts), [hooks.ts](../../product/packages/cli/hooks.ts) |
+| Connection | SessionStart feedback and optional update notice | [ready.ts](../../product/engine/connection/ready.ts) |
+| Workflow | Requests, targets, session changes, Check, Guide and approval replies | [workflow/](../../product/engine/workflow/) |
+| Inspection | Syntax, comparable rows, column measurements, cache validity and language adapters | [inspection/](../../product/engine/inspection/) |
+| Changes | Preview, approved groups, formatter execution, preservation, fixed point and replacement | [changes/](../../product/engine/changes/) |
+| Results | Summaries, changed-row feedback, recovery and receipts | [results/](../../product/engine/results/) |
+| Operations | Initialization, diagnostics, mode, updates, monitor and statusline | [operations/](../../product/engine/operations/) |
+| Rule evaluation | Registry, approval proof and guide construction | [rules/](../../product/engine/rules/) |
 | Data | Surface forms, references and approved preset | [product/rules/](../../product/rules/) |
 | Advisory pattern catalog | Nine-family design inventory and rebuildable development SQLite index; never runtime approval | [patterns/catalog.json](../../product/rules/patterns/catalog.json), [pattern-catalog.ts](../../development/tools/pattern-catalog.ts) |
 | Distribution | Host templates, launcher and installer | [product/plugin/](../../product/plugin/), [product/installer/](../../product/installer/) |

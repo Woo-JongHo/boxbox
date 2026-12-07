@@ -1,4 +1,4 @@
-import      { expect, test             } from "bun:test"                   ;
+import      { expect, test             } from "bun:test"                        ;
 import      {
               typeScriptWriteFailure ,
               approvalRecovery       ,
@@ -6,9 +6,9 @@ import      {
               mergeRecovery          ,
               operationRecovery      ,
               resultRecovery
-                                       } from "@/common/39_recovery.ts"    ;
-import      { summarize                } from "@/common/24_result-json.ts" ;
-import type { FileResult, ResultGroup  } from "@/common/24_result-json.ts" ;
+                                       } from "@/engine/results/recovery.ts"    ;
+import      { summarize                } from "@/engine/results/file-result.ts" ;
+import type { FileResult, ResultGroup  } from "@/engine/results/file-result.ts" ;
 
 function result(groups: readonly ResultGroup[]): FileResult {
 	return { file: "sample.ts", language: "typescript", mode: "check", groups, summary: summarize(groups), parse: { status: "not-run", tool: "typescript" } };

@@ -20,11 +20,13 @@ REPOSITORY = LIBRARY.parents[2]
 # Historical evidence uses these exact paths only; current artifacts must use current paths.
 # These exact historical relocations locate the current physical source; they do not prove historical byte identity.
 HISTORICAL_SOURCE_RELOCATIONS = {
-	"product/engine/typescript/grid-kinds.ts" : "product/engine/typescript/13_grid-kinds.ts",
-	"product/engine/python/profile.ts"        : "product/engine/python/03_profile.ts"       ,
-	"product/engine/common/result-json.ts"    : "product/engine/common/24_result-json.ts"   ,
-	"product/engine/common/report.ts"         : "product/engine/common/23_report.ts"        ,
-	"product/engine/common/table-engine.ts"   : "product/engine/common/06_table-engine.ts"  ,
+	"product/engine/typescript/grid-kinds.ts"     : "product/engine/inspection/languages/typescript/core/13_grid-kinds.ts",
+	"product/engine/python/profile.ts"            : "product/engine/inspection/languages/python/core/03_profile.ts"       ,
+	"product/engine/common/result-json.ts"        : "product/engine/results/file-result.ts"                               ,
+	"product/engine/common/report.ts"             : "product/engine/results/report.ts"                                    ,
+	"product/engine/common/table-engine.ts"       : "product/engine/inspection/tables/table-engine.ts"                    ,
+	"product/engine/typescript/12_align.ts"       : "product/engine/inspection/languages/typescript/core/12_align.ts"     ,
+	"product/engine/common/21_format-pipeline.ts" : "product/engine/changes/apply.ts"                                     ,
 }
 KEYWORDS = {
 	"$schema", "title", "description", "type", "required", "additionalProperties",

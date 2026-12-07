@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
  * Corpus census (plan M1.5 D2): runs the aligners over the fetched corpus and collapses every detected table
- * into a signature type — the pattern identity of product/engine/common/02_signature.ts (language, container context,
+ * into a signature type — the pattern identity of product/engine/inspection/tables/signature.ts (language, container context,
  * kind, ordered axis IDs, nesting depth); result states are counted per type, not keyed (design §4.1). Thousands of tables collapse into a few hundred types, ranked by frequency × risk so the judged
  * representatives of D3 sample the tables that matter first. The report is written to
  * ~/.cache/boxbox/corpus/signatures.json; third-party source never enters this repository.
@@ -20,20 +20,20 @@ import      {
               statSync                   ,
               mkdirSync                  ,
               writeFileSync              ,
-                                           } from "node:fs"                         ;
-import      { createHash                   } from "node:crypto"                     ;
-import      { homedir                      } from "node:os"                         ;
-import      { join, relative               } from "node:path"                       ;
-import      { API                          } from "typescript/unstable/async"       ;
-import      { alignSource                  } from "@/common/06_table-engine.ts"     ;
-import      { PYTHON_ALIGNER               } from "@/python/03_profile.ts"          ;
+                                           } from "node:fs"                                                           ;
+import      { createHash                   } from "node:crypto"                                                       ;
+import      { homedir                      } from "node:os"                                                           ;
+import      { join, relative               } from "node:path"                                                         ;
+import      { API                          } from "typescript/unstable/async"                                         ;
+import      { alignSource                  } from "@/engine/inspection/tables/table-engine.ts"                        ;
+import      { PYTHON_ALIGNER               } from "@/engine/inspection/languages/python/core/03_profile.ts"           ;
 import      {
               indentDepth                ,
               lookupKeyOf                ,
               signatureOf                ,
               SIGNATURE_VERSION          ,
-                                           } from "@/common/02_signature.ts"        ;
-import      { censusGroups, groupPreserved } from "@/typescript/07_align-tables.ts" ;
+                                           } from "@/engine/inspection/tables/signature.ts"                           ;
+import      { censusGroups, groupPreserved } from "@/engine/inspection/languages/typescript/tools/07_align-tables.ts" ;
 
 const ROOT  = join(import.meta.dir, "..", ".."            ) ;
 const CACHE = join(homedir(), ".cache", "boxbox", "corpus") ;

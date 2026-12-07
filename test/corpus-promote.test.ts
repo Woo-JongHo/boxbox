@@ -22,8 +22,8 @@ describe("verdict promotion", () => {
 	});
 
 	test("the promotion gate passes a consistent fixture and flags a drifted golden", () => {
-		const dir     = join(FIXTURES, "python", "corpus", "099-gateprobe-1234abcd"                    ) ;
-		const aligner = join(import.meta.dir, "..", "product", "engine", "python", "02_align-tables.ts") ;
+		const dir     = join(FIXTURES, "python", "corpus", "099-gateprobe-1234abcd"                                               ) ;
+		const aligner = join(import.meta.dir, "..", "product/engine/inspection/languages", "python", "tools", "02_align-tables.ts") ;
 		workspaces.push(dir)                                                                                  ;
 		mkdirSync(dir, { recursive: true })                                                                   ;
 		writeFileSync(join(dir, "tables.py"), scaffoldFor("python", "table"))                                 ;

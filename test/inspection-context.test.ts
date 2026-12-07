@@ -1,7 +1,7 @@
-import      { spawnSync                    } from "node:child_process"                ;
-import      { createRequire                } from "node:module"                       ;
-import      { fileURLToPath, pathToFileURL } from "node:url"                          ;
-import      { afterEach, expect, test      } from "bun:test"                          ;
+import      { spawnSync                    } from "node:child_process"                   ;
+import      { createRequire                } from "node:module"                          ;
+import      { fileURLToPath, pathToFileURL } from "node:url"                             ;
+import      { afterEach, expect, test      } from "bun:test"                             ;
 import      {
               mkdirSync                  ,
               mkdtempSync                ,
@@ -9,12 +9,14 @@ import      {
               rmSync                     ,
               symlinkSync                ,
               writeFileSync
-                                           } from "node:fs"                           ;
-import      { tmpdir                       } from "node:os"                           ;
-import      { join                         } from "node:path"                         ;
+                                           } from "node:fs"                              ;
+import      { tmpdir                       } from "node:os"                              ;
+import      { join                         } from "node:path"                            ;
 
-import      { inspectionRuntimeIdentity    } from "@/common/41_inspection-context.ts" ;
-import type { InspectionIdentityInputs     } from "@/common/41_inspection-context.ts" ;
+import      { inspectionRuntimeIdentity    } from "@/engine/inspection/cache/context.ts" ;
+import type { InspectionIdentityInputs     } from "@/engine/inspection/cache/context.ts" ;
+
+import      { ruleData                     } from "@/engine/rules/data-paths.ts"         ;
 
 const roots: string[] = [];
 
@@ -25,8 +27,8 @@ afterEach(() => {
 function fixture(source: boolean): { readonly root: string; readonly inputs: InspectionIdentityInputs } {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-identity-"));
 	roots.push(root);
-	for (const directory of ["engine/common", "rules", "typescript", "yaml"]) mkdirSync(join(root, directory), { recursive: true });
-	const engineModule = join(root, source ? "engine/common/41_inspection-context.ts" : "cli.js");
+	for (const directory of ["inspection/cache", "rules", "typescript", "yaml"]) mkdirSync(join(root, directory), { recursive: true });
+	const engineModule = join(root, source ? "inspection/cache/context.ts" : "cli.js");
 	writeFileSync(engineModule, "same engine version");
 	writeFileSync(join(root, "rules/rule.json"), "same rule");
 	writeFileSync(join(root, "typescript/package.json"), '{"version":"7.0.2"}');
@@ -58,11 +60,11 @@ for (const source of [true, false]) test(`identity binds ${source ? "source tree
 	}
 });
 
-test("source identity includes other engine modules and external YAML; a bundle excludes unrelated source and YAML", () => {
+test("source identity includes other inspection modules and external YAML; a bundle excludes unrelated source and YAML", () => {
 	for (const source of [true, false]) {
 		const { root, inputs } = fixture(source);
 		const initial = inspectionRuntimeIdentity(inputs);
-		writeFileSync(join(root, "engine/other.ts"), "new module");
+		writeFileSync(join(root, "inspection/other.ts"), "new module");
 		if (source) expect(inspectionRuntimeIdentity(inputs)).not.toBe(initial);
 		else expect(inspectionRuntimeIdentity(inputs)).toBe(initial);
 		const beforeYaml = inspectionRuntimeIdentity(inputs);
@@ -70,6 +72,44 @@ test("source identity includes other engine modules and external YAML; a bundle 
 		if (source) expect(inspectionRuntimeIdentity(inputs)).not.toBe(beforeYaml);
 		else expect(inspectionRuntimeIdentity(inputs)).toBe(beforeYaml);
 	}
+});
+
+test("changing a source entry outside inspection/ invalidates inspection reuse", () => {
+	const { root, inputs } = fixture(true);
+	const entry = join(root, "hooks.ts");
+	writeFileSync(entry, "original hook adapter");
+	const identity = { ...inputs, entryModules: [entry] } ;
+	const before   = inspectionRuntimeIdentity(identity)  ;
+	expect(before).toMatch(/^sha256:[a-f0-9]{64}$/u);
+
+	writeFileSync(entry, "updated hook adapter");
+	expect(inspectionRuntimeIdentity(identity)).not.toBe(before);
+	rmSync(entry);
+	expect(inspectionRuntimeIdentity(identity)).toBeNull();
+});
+
+test("source identity tracks added and changed role modules while ignoring unrelated directories", () => {
+	const { root, inputs } = fixture(true);
+	const workflow = join(root    , "workflow") ;
+	const entry    = join(workflow, "check.ts") ;
+	mkdirSync(workflow);
+	writeFileSync(entry, "original workflow");
+	const identity = { ...inputs, entryModules: [workflow] } ;
+	const before   = inspectionRuntimeIdentity(identity)     ;
+	expect(before).toMatch(/^sha256:[a-f0-9]{64}$/u);
+
+	mkdirSync(join(root, "installer"));
+	writeFileSync(join(root, "installer/install.mjs"), "unrelated installer");
+	expect(inspectionRuntimeIdentity(identity)).toBe(before);
+
+	writeFileSync(entry, "updated workflow");
+	const changed = inspectionRuntimeIdentity(identity);
+	expect(changed).not.toBe(before);
+
+	writeFileSync(join(workflow, "guide.ts"), "new module");
+	expect(inspectionRuntimeIdentity(identity)).not.toBe(changed);
+	rmSync(workflow, { recursive: true });
+	expect(inspectionRuntimeIdentity(identity)).toBeNull();
 });
 
 test("environment and runtime metadata invalidate identity while entry order does not", () => {
@@ -100,6 +140,12 @@ test("a linked package root resolves intentionally and target byte changes still
 	expect(inspectionRuntimeIdentity(linkedInputs)).not.toBe(initial);
 });
 
+test("source rule lookup resolves the public preset beside the engine", () => {
+	const expected = new URL("../product/rules/presets/recommended/conventions.jsonl", import.meta.url);
+	expect(ruleData("presets/recommended/conventions.jsonl")).toBe(fileURLToPath(expected));
+	expect(readFileSync(expected, "utf8").length).toBeGreaterThan(0);
+});
+
 test("the installed TypeScript resolver produces a measurable real runtime identity", () => {
 	expect(inspectionRuntimeIdentity()).toMatch(/^sha256:[a-f0-9]{64}$/u);
 });
@@ -114,7 +160,7 @@ test("a standalone Node bundle computes default identity without an external YAM
 	const require    = createRequire(import.meta.url                                                        ) ;
 	const typescript = fileURLToPath(new URL(".", pathToFileURL(require.resolve("typescript/package.json")))) ;
 	symlinkSync(typescript, join(root, "node_modules/typescript"), "junction");
-	const entrypoint = fileURLToPath(new URL("../product/engine/common/41_inspection-context.ts", import.meta.url))                                      ;
+	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/cache/context.ts", import.meta.url))                                          ;
 	const module     = join(root, "dist/identity.mjs")                                                                                                   ;
 	const built      = await Bun.build({ entrypoints: [entrypoint], outdir: join(root, "dist"), naming: "identity.mjs", target: "node", format: "esm" }) ;
 	expect(built.success).toBe(true);

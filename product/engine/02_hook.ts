@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import { ruleData } from "@/05_rule-data.ts";
+import { ruleData } from "@/engine/rules/data-paths.ts";
 /**
  * Claude Code hook entry point (M1.8 S3.6, docs/development/authoring-flow.md). The first scope is read-only.
  *
@@ -11,7 +11,7 @@ import { ruleData } from "@/05_rule-data.ts";
  * Input is the host JSON on stdin. With BOXBOX_HOOKS=off it does nothing. A failing hook never blocks the edit (exit code 0).
  * Latency is recorded in `.boxbox/cache/hook-timing.jsonl` (S3.6 acceptance criterion).
  */
-import      { spawnSync                   } from "node:child_process"    ;
+import      { spawnSync                   } from "node:child_process"                 ;
 import      {
               appendFileSync            ,
               existsSync                ,
@@ -21,9 +21,9 @@ import      {
               rmSync                    ,
               statSync                  ,
               writeFileSync             ,
-                                          } from "node:fs"               ;
-import      { extname, join, relative     } from "node:path"             ;
-import      { fileURLToPath               } from "node:url"              ;
+                                          } from "node:fs"                            ;
+import      { extname, join, relative     } from "node:path"                          ;
+import      { fileURLToPath               } from "node:url"                           ;
 import      {
               coreLines                 ,
               hookTarget                ,
@@ -31,9 +31,9 @@ import      {
               postMessage               ,
               sessionGuide              ,
               type HookInput            ,
-                                          } from "@/common/26_hook.ts"   ;
-import type { Report                      } from "@/common/23_report.ts" ;
-import      { appendUsage, estimateTokens } from "@/common/28_usage.ts"  ;
+                                          } from "@/engine/results/authoring-hook.ts" ;
+import type { Report                      } from "@/engine/results/report.ts"         ;
+import      { appendUsage, estimateTokens } from "@/engine/results/usage.ts"          ;
 
 const CHARTER = ruleData     ("references/charter.md"                   ) ;
 const REPORT  = fileURLToPath(new URL("./01_report.ts", import.meta.url)) ;

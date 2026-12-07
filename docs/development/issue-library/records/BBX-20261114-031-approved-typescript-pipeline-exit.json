@@ -79,18 +79,18 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/common/21_format-pipeline.ts",
+      "path": "product/engine/changes/apply.ts",
       "note": "typescriptEngine.write rejects the nonzero alignment status before the public pipeline can complete."
     },
     {
       "kind": "code",
-      "path": "product/engine/typescript/12_align.ts",
+      "path": "product/engine/inspection/languages/typescript/core/12_align.ts",
       "note": "Owns TypeScript alignment analysis and writer status."
     },
     {
       "kind": "code",
-      "path": "product/engine/00_cli.ts",
-      "note": "Reports approval readiness and wraps public ALIGN_NOT_ELIGIBLE separately."
+      "path": "product/engine/workflow/check.ts",
+      "note": "Reports source approval readiness before format verification."
     },
     {
       "kind": "contract",

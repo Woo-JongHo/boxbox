@@ -1,6 +1,6 @@
-import      { afterEach, expect, test } from "bun:test"                         ;
-import      { spawnSync               } from "node:child_process"               ;
-import      { createHash              } from "node:crypto"                      ;
+import      { afterEach, expect, test } from "bun:test"                     ;
+import      { spawnSync               } from "node:child_process"           ;
+import      { createHash              } from "node:crypto"                  ;
 import      {
               existsSync            ,
               mkdirSync             ,
@@ -10,18 +10,18 @@ import      {
               rmSync                ,
               unlinkSync            ,
               writeFileSync
-                                      } from "node:fs"                          ;
-import      { join                    } from "node:path"                        ;
+                                      } from "node:fs"                      ;
+import      { join                    } from "node:path"                    ;
 import      {
               parseLifecycleReceipt ,
               readLifecycleReceipt
-                                      } from "@/common/29_lifecycle-receipt.ts" ;
-import type { LifecycleReceiptV2      } from "@/common/29_lifecycle-receipt.ts" ;
+                                      } from "@/engine/results/receipts.ts" ;
+import type { LifecycleReceiptV2      } from "@/engine/results/receipts.ts" ;
 
-const roots: string[] = []                                                                         ;
-const modulePath      = (name: string): string => join(import.meta.dir, "../product/engine", name) ;
-const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                          ;
-const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                           ;
+const roots: string[] = []                                                                  ;
+const modulePath      = (name: string): string => join(import.meta.dir, "../product", name) ;
+const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                   ;
+const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                    ;
 
 interface Fixture {
 	readonly root   : string ;
@@ -45,13 +45,13 @@ afterEach(() => {
 const HARNESS = `
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { lifecycleHook } from ${JSON.stringify(modulePath("common/27_lifecycle-hook.ts"))};
-import { runFormatPipeline } from ${JSON.stringify(modulePath("common/21_format-pipeline.ts"))};
-import { documentResolver, loadApprovalRegistry } from ${JSON.stringify(modulePath("common/18_approval-gate.ts"))};
-import { ruleData } from ${JSON.stringify(modulePath("05_rule-data.ts"))};
-import { runAlignCli } from ${JSON.stringify(modulePath("common/22_align-cli.ts"))};
-import { PYTHON_ALIGNER } from ${JSON.stringify(modulePath("python/03_profile.ts"))};
-import { runTypeScriptAlign } from ${JSON.stringify(modulePath("typescript/12_align.ts"))};
+import { lifecycleHook } from ${JSON.stringify(modulePath("packages/cli/hooks.ts"))};
+import { runFormatPipeline } from ${JSON.stringify(modulePath("engine/changes/apply.ts"))};
+import { documentResolver, loadApprovalRegistry } from ${JSON.stringify(modulePath("engine/rules/registry.ts"))};
+import { ruleData } from ${JSON.stringify(modulePath("engine/rules/data-paths.ts"))};
+import { runAlignCli } from ${JSON.stringify(modulePath("engine/changes/line-aligner.ts"))};
+import { PYTHON_ALIGNER } from ${JSON.stringify(modulePath("engine/inspection/languages/python/core/03_profile.ts"))};
+import { runTypeScriptAlign } from ${JSON.stringify(modulePath("engine/inspection/languages/typescript/core/12_align.ts"))};
 const event = process.argv[1];
 const root = process.env.TEST_PROJECT;
 const scenario = process.env.TEST_SCENARIO;

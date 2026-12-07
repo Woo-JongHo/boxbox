@@ -20,7 +20,7 @@ that earlier audit's coverage.
 | `boxbox format --file <file> --dry-run --json` | Five-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
 | `boxbox format --file <file> --json` | Five-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
 | `boxbox check` / `format` with repeated `--file` or `--directory` | Bounded multiple-file selection across supported languages | Per-file results and aggregate exit status; format is atomic per file | A project-wide transaction or per-group approval |
-| TypeScript `product/engine/typescript/07_align-tables.ts` and Python `product/engine/python/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
+| TypeScript `product/engine/inspection/languages/typescript/tools/07_align-tables.ts` and Python `product/engine/inspection/languages/python/tools/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
 
 The dated DOC1 audit reproduced an invalid no-table Python file that passed the old Check path; invalid TypeScript
 was not probed. READINESS1 closed that gap by running read-only syntax validation before inspection and returning a
@@ -41,7 +41,7 @@ the final canonical bytes with the original. The source report remains under `re
 `canonical` separately reports the formatter-then-BoxBox verification or refusal. Intermediate formatter/alignment
 changes are not the canonical difference. Exit codes are 0 for unchanged canonical bytes, 1 for differences and 2 for
 errors/refusals. Invalid syntax and validator execution errors stop inspection explicitly.
-`guide` uses the detected groups and approval records to render guidance. See [00_cli.ts](../../product/engine/00_cli.ts).
+`guide` uses the detected groups and approval records to render guidance. See [guide.ts](../../product/engine/workflow/guide.ts).
 
 `guide --authoring` instead enumerates current language/scope keys and evaluates them through the same approval
 gate, including higher-layer rejections and conflicts. It resolves the verified decision section and examples,
@@ -51,10 +51,27 @@ context or axis combination. Python column sets are source-free representative v
 exact legacy axes, not family-wide approvals; display-only `semanticKind` and `sourceContext` do not change `table`/`pair`
 lookup identities. It does not read or create the target. Its response explicitly
 reports `verification: "not-run"` and `writeAuthorized: false`. See
-[20_authoring-guide.ts](../../product/engine/common/20_authoring-guide.ts).
+[authoring-guide.ts](../../product/engine/rules/authoring-guide.ts).
 
-TypeScript uses AST container/kind information and TypeScript scanner preservation. Python prepares one
-document-local CPython `ast`/`tokenize` analysis before its profile feeds the shared line planner. Container ownership
+The file inspector checks syntax and dispatches to each adapter's `inspect.ts`. TypeScript and Python keep
+their import, early-return, and variable declaration or assignment detectors in
+syntax categories such as `imports/` and `control-flow/`. TypeScript reuses the AST from syntax validation
+and uses the same [check order](../../product/engine/inspection/languages/typescript/core/check-order.ts) for inspection,
+alignment and measurement. Python shares one AST and token analysis among
+its detectors. The table utilities share display-width calculation, including tab stops.
+Each code adapter selects its own rows, groups, and syntax
+boundaries. JSON and YAML share a structured adapter, and CSS uses a declaration adapter. CLI and hook callers
+consume the shared result. See [inspect-file.ts](../../product/engine/inspection/inspect-file.ts).
+
+TypeScript uses AST container/kind information and TypeScript scanner preservation. Source Check also reports
+`import-declarations` for named imports in a section with matching terminator style. Blank lines and default or
+namespace imports can share the section, while comments and intervening code separate it. Check reports `FIXABLE`
+for same-line spacing differences and `SUGGEST` when a compact list needs a vertical layout or inline type specifiers
+need a separate declaration. Sections requiring changes to existing multiline rows are deferred. Import findings
+enter the public read path as diagnostics. See
+[Import declarations](../../product/engine/inspection/languages/typescript/imports/declarations.ts).
+
+Python prepares one document-local CPython `ast`/`tokenize` analysis before its profile feeds the shared line planner. Container ownership
 constrains rows, and formatted strings remain opaque original-source slices. AST UTF-8 byte columns and tokenizer
 character columns map separately to original UTF-16 offsets while retaining physical line separators, including
 CRLF. A separate Python AST-structure check guards changed raw/public write candidates; it does not execute source.
@@ -66,14 +83,14 @@ and guards with `else`, bare returns or additional statements remain unsupported
 no compile-time or enclosing-function semantic validation, and detection does not grant write approval.
 JSON and YAML use a structured-document adapter. These adapters feed the same result lifecycle but retain separate
 parsing, candidate extraction and preservation logic. They emit
-[ResultEnvelope](../../product/engine/common/24_result-json.ts).
+[ResultEnvelope](../../product/engine/results/file-result.ts).
 
 ### Current public write path
 
-[runFormatPipeline](../../product/engine/common/21_format-pipeline.ts) performs the following sequence:
+[runFormatPipeline](../../product/engine/changes/apply.ts) performs the following sequence:
 
 1. Resolve the real root and target; validate formatter settings; snapshot configuration/approval provenance.
-2. Enter [updateFileAtomically](../../product/engine/common/12_safe-file.ts), which creates a working copy and checks target identity.
+2. Enter [updateFileAtomically](../../product/engine/changes/write-file.ts), which creates a working copy and checks target identity.
 3. Run the configured formatter on the copy if present; reject timeout, failure or executable drift.
 4. Assert syntactic acceptance of the formatter/standalone output.
 5. Inspect candidate groups and verify approval proof for every `PASS`/`FIXABLE` group; refuse if any group is
@@ -89,7 +106,7 @@ execution, and results retain completed writes and later errors. There is no pro
 writer. The atomic replacement helper does not make all databases transactional. See [storage.md](storage.md).
 
 `align` uses this pipeline with `alignmentOnly: true` and no formatter. The pipeline rejects a supplied formatter
-before execution. After the first cycle, [10_alignment-only.ts](../../product/engine/common/10_alignment-only.ts) compares
+before execution. After the first cycle, [alignment-only.ts](../../product/engine/changes/alignment-only.ts) compares
 the original and proposed bytes: UTF-8 round-trip, physical line separators, BOM, indentation, trailing whitespace,
 non-whitespace content and language-specific token/protected-text preservation. A broader proposal is refused.
 Dry-run records changed lines as `{line, before, after}` before restoring the working copy. The second cycle and
@@ -124,8 +141,9 @@ inspection time. The receipt's checked-file count includes reused results.
 | Python | Shared line engine + profile | `python3` / `ast.parse` | Yes, approved scope |
 | JSON | Strict structured adapter | `JSON.parse` | Engine support; no default approved write rule |
 | YAML | Guarded structured adapter, YAML 1.2 core | `yaml@2.9.1` strict parse | Engine support; no default approved write rule |
+| CSS | PostCSS declaration adapter | PostCSS syntax diagnostics and horizontal gap preservation | Engine support; project approval required |
 
-Exact commands and diagnostic normalization are owned by [08_parse-check.ts](../../product/engine/common/08_parse-check.ts).
+Exact commands and diagnostic normalization are owned by [parse-check.ts](../../product/engine/changes/parse-check.ts).
 Python syntax and diagnostic comparison send source over stdin to isolated CPython rather than creating temporary
 source files. This keeps Python source inspection (`check --source`) usable in a read-only host sandbox. Configured
 canonical Check and the format pipeline still stage candidates in temporary files and need working-copy write permission.
@@ -158,7 +176,7 @@ or refused rather than treated as an aligned table.
 There are three different meanings of grammar validation:
 
 - **Source syntax:** language parser checks, with the limitations above.
-- **BoxBox grammar:** role/pattern IDs and surface mappings. [04_grammar-ids.ts](../../product/engine/common/04_grammar-ids.ts)
+- **BoxBox grammar:** role/pattern IDs and surface mappings. [grammar-ids.ts](../../product/engine/inspection/tables/grammar-ids.ts)
   is checked against [grammar.md](../../product/rules/references/grammar.md) by `test/surface.test.ts`; current base
   mappings cover TypeScript and Python. Role ambiguity is not a full semantic analysis.
 - **Stored data shape:** schema and approval validation, documented in [storage.md](storage.md).
@@ -170,8 +188,8 @@ approval policy → verify a write candidate → commit or report**. `check --so
 configured-formatter Check verifies the canonical candidate without committing it.
 The format pipeline performs two complete working-copy cycles and commits once after fixed-point and provenance checks.
 
-1. Cover all four public language adapters in the common result contract suite. It currently enumerates TypeScript and
-   Python; the JSON/YAML adapter has its own structured tests. The other line-engine languages were removed on 2026-10-22.
+1. Exercise the five public languages through the shared result surface. Keep parser-specific rules in their
+   adapters and track practical gaps in the [family review](pattern-management.md#reviewing-coverage).
 2. Keep parser outcomes explicit: passed, syntax rejected, unavailable, execution failure, not run.
    Avoid interpreting the current generic availability error as proof that an executable is missing; its probe also
    has a five-second timeout. A versioned result change needs caller/hook compatibility tests.

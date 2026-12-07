@@ -1,36 +1,43 @@
-import      { afterEach, expect, test              } from "bun:test"                            ;
-import      { createHash                           } from "node:crypto"                         ;
-import      { spawnSync                            } from "node:child_process"                  ;
 import      {
-              existsSync                         ,
-              mkdirSync                          ,
-              mkdtempSync                        ,
-              readFileSync                       ,
-              readdirSync                        ,
-              rmSync                             ,
-              statSync                           ,
-              symlinkSync                        ,
+              afterEach                     ,
+              expect                        ,
+              test
+                                              } from "bun:test"                                                             ;
+import      { createHash                      } from "node:crypto"                                                          ;
+import      { spawnSync                       } from "node:child_process"                                                   ;
+import      {
+              existsSync                    ,
+              mkdirSync                     ,
+              mkdtempSync                   ,
+              readFileSync                  ,
+              readdirSync                   ,
+              rmSync                        ,
+              statSync                      ,
+              symlinkSync                   ,
               writeFileSync
-                                                   } from "node:fs"                             ;
-import      { tmpdir                               } from "node:os"                             ;
-import      { join                                 } from "node:path"                           ;
-import      { pathToFileURL                        } from "node:url"                            ;
+                                              } from "node:fs"                                                              ;
+import      { tmpdir                          } from "node:os"                                                              ;
+import      { join                            } from "node:path"                                                            ;
+import      { pathToFileURL                   } from "node:url"                                                             ;
 
 import      {
-              inspectionCacheKey                 ,
-              inspectionDependenciesCurrent      ,
-              inspectionFileSystem               ,
-              observeInspection                  ,
-              readInspectionCache                ,
+              inspectionCacheKey            ,
+              inspectionDependenciesCurrent ,
+              inspectionFileSystem          ,
+              observeInspection             ,
+              readInspectionCache           ,
               writeInspectionCache
-                                                   } from "@/common/40_lifecycle-cache.ts"      ;
-import type { FileResult                           } from "@/common/24_result-json.ts"          ;
-import      { runTypeScriptAlign                   } from "@/typescript/12_align.ts"            ;
-import      { loadSourceFile, syntacticDiagnostics } from "@/typescript/15_load-source-file.ts" ;
+                                              } from "@/engine/inspection/cache/inspection-cache.ts"                        ;
+import type { FileResult                      } from "@/engine/results/file-result.ts"                                      ;
+import      { runTypeScriptAlign              } from "@/engine/inspection/languages/typescript/core/12_align.ts"            ;
+import      {
+              loadSourceFile                ,
+              syntacticDiagnostics
+                                              } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
 
-const roots: string[] = []                                                                                          ;
-const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/common/40_lifecycle-cache.ts")).href ;
-const hookModule      = pathToFileURL(join(import.meta.dir, "../product/engine/common/27_lifecycle-hook.ts")).href  ;
+const roots: string[] = []                                                                                                  ;
+const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/cache/inspection-cache.ts")).href ;
+const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href                       ;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-lifecycle-cache-"));
@@ -280,15 +287,15 @@ for (const race of ["source", "context"] as const) test(`a ${race} race cannot y
 
 
 function configuredAlignHook(root: string, mode: "session" | "post" | "stop", interfere = "") {
-	const base = join(import.meta.dir, "../product/engine");
+	const base = join(import.meta.dir, "../product");
 	const script = `
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lifecycleHook } from ${JSON.stringify(hookModule)};
 import { inspectionFileSystem } from ${JSON.stringify(cacheModule)};
-import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "typescript/15_load-source-file.ts")).href)};
-import { runTypeScriptAlign } from ${JSON.stringify(pathToFileURL(join(base, "typescript/12_align.ts")).href)};
-import { alignApprovedHook } from ${JSON.stringify(pathToFileURL(join(base, "00_cli.ts")).href)};
+import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "engine/inspection/languages/typescript/core/15_load-source-file.ts")).href)};
+import { runTypeScriptAlign } from ${JSON.stringify(pathToFileURL(join(base, "engine/inspection/languages/typescript/core/12_align.ts")).href)};
+import { alignApprovedHook } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/format-file.ts")).href)};
 const root = process.argv[1];
 await lifecycleHook([process.argv[2], "--root", root], async (_root, file) => {
  appendFileSync(join(root, ".boxbox/count"), file + "\\n");
