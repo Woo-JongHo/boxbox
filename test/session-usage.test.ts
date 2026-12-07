@@ -28,12 +28,12 @@ describe("categoryOf", () => {
 	});
 
 	test("names the BoxBox step a tool call belongs to", () => {
-		expect(categoryOf("Bash" , { command: launcher("guide") }                                             )).toBe("boxbox:guide"    ) ;
-		expect(categoryOf("Bash" , { command: launcher("check") }                                             )).toBe("boxbox:check"    ) ;
-		expect(categoryOf("Bash" , { command: "bun product/packages/cli/entry.ts format --file a.ts" }        )).toBe("boxbox:format"   ) ;
+		expect(categoryOf("Bash" , { command: launcher("guide") }                                             )                           ).toBe("boxbox:guide"    ) ;
+		expect(categoryOf("Bash" , { command: launcher("check") }                                             )                           ).toBe("boxbox:check"    ) ;
+		expect(categoryOf("Bash" , { command: "bun product/packages/cli/entry.ts format --file a.ts" }        )                           ).toBe("boxbox:format"   ) ;
 		expect(categoryOf("Bash" , { command: "bun product/engine/inspection/languages/typescript/tools/07_align-tables.ts --file a.ts" })).toBe("boxbox:aligner"  ) ;
-		expect(categoryOf("Skill", { skill: "boxbox:boxbox" }                                                 )).toBe("boxbox:skill"    ) ;
-		expect(categoryOf("Agent", { subagent_type: "boxbox:readability-inspector" }                          )).toBe("boxbox:inspector") ;
+		expect(categoryOf("Skill", { skill: "boxbox:boxbox" }                                                 )                           ).toBe("boxbox:skill"    ) ;
+		expect(categoryOf("Agent", { subagent_type: "boxbox:readability-inspector" }                          )                           ).toBe("boxbox:inspector") ;
 	});
 
 	test("recognizes the numbered source CLI while retaining recorded source CLI commands", () => {

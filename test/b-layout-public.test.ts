@@ -19,10 +19,10 @@ import      { lookupKeyOf                       } from "@/engine/inspection/tabl
 import type { ResultEnvelope, ResultGroup       } from "@/engine/results/file-result.ts"                           ;
 import      { runTypeScriptAlign                } from "@/engine/inspection/languages/typescript/core/12_align.ts" ;
 
-const root                  = resolve(import.meta.dir, "..")                                ;
-const preset                = join(root, "product/rules/presets/recommended")               ;
+const root                  = resolve(import.meta.dir, "..")                                                           ;
+const preset                = join(root, "product/rules/presets/recommended")                                          ;
 const wrapScript            = join(root, "product/engine/inspection/languages/typescript/tools/08_wrap-conditions.ts") ;
-const workspaces : string[] = []                                                            ;
+const workspaces : string[] = []                                                                                       ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

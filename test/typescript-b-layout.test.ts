@@ -27,9 +27,9 @@ import type { DetectedRow               } from "@/engine/inspection/languages/ty
 import      { loadSourceFile            } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
 import      { preservesTokensWithBreaks } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
-const ROOT                  = resolve(import.meta.dir, "..")                                ;
+const ROOT                  = resolve(import.meta.dir, "..")                                                           ;
 const SCRIPT                = resolve(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
-const workspaces : string[] = []                                                            ;
+const workspaces : string[] = []                                                                                       ;
 
 interface Aligned {
 	readonly before       : string                 ;

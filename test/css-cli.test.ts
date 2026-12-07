@@ -13,9 +13,9 @@ import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"    
 import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"              ;
 import      { lookupKeyOf                } from "@/engine/inspection/tables/signature.ts" ;
 
-const repository           = resolve(import.meta.dir, "..")                  ;
+const repository           = resolve(import.meta.dir, "..")                     ;
 const cli                  = resolve(repository, "product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                              ;
+const workspaces: string[] = []                                                 ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

@@ -17,10 +17,10 @@ import      {
 import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
-const CLI             = resolve(import.meta.dir, "../product/packages/cli/cli.ts") ;
-const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval-context.ts");
-const roots: string[] = []                                                      ;
-const SOURCE          = "a=1\nlonger=22\nmid=333\n"                             ;
+const CLI              = resolve(import.meta.dir, "../product/packages/cli/cli.ts")              ;
+const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval-context.ts") ;
+const roots: string[]  = []                                                                      ;
+const SOURCE           = "a=1\nlonger=22\nmid=333\n"                                             ;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-cli-project-"));
@@ -204,7 +204,7 @@ describe("public project commands", () => {
 		const node = Bun.which("node");
 		if (!node) throw new Error("The public Node runtime is required for the POSIX filename regression");
 		const product = resolve(import.meta.dir, "../product") ;
-		const loader = join   (root, "alias-loader.mjs"            ) ;
+		const loader  = join   (root, "alias-loader.mjs"     ) ;
 		writeFileSync(loader, `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(product)}+'/'+name.slice(2)).href:name,context);}`);
 		const source = `import { runCli } from ${JSON.stringify(CLI)}; process.exitCode=await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS),process.cwd());`;
 		const invokeNode = (args: readonly string[]) => {

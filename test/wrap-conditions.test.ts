@@ -2,9 +2,9 @@ import      { afterEach, describe, expect, test                } from "bun:test"
 import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"   ;
 import      { join, relative, resolve                          } from "node:path" ;
 
-const root                 = resolve(import.meta.dir, "..")                                   ;
+const root                 = resolve(import.meta.dir, "..")                                                              ;
 const script               = resolve(root, "product/engine/inspection/languages/typescript/tools/08_wrap-conditions.ts") ;
-const workspaces: string[] = []                                                               ;
+const workspaces: string[] = []                                                                                          ;
 
 function target(text: string, name = "sample.ts"): string {
 	const directory = mkdtempSync(join(import.meta.dir, "boxbox-wrap-")) ;

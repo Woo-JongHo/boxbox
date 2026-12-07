@@ -132,10 +132,10 @@ describe("mutation invariants", () => {
 });
 
 describe("mutation invariants (TypeScript aligner)", () => {
-	const TS_VARIANTS = Number(process.env.BOXBOX_TS_MUTATIONS ?? 5)          ;
-	const root        = fileURLToPath(new URL("..", import.meta.url))         ;
+	const TS_VARIANTS = Number(process.env.BOXBOX_TS_MUTATIONS ?? 5)                                     ;
+	const root        = fileURLToPath(new URL("..", import.meta.url))                                    ;
 	const script      = `${root}product/engine/inspection/languages/typescript/tools/07_align-tables.ts` ;
-	const source      = readFileSync(`${FIXTURES}table-kinds.ts`, "utf8")     ;
+	const source      = readFileSync(`${FIXTURES}table-kinds.ts`, "utf8")                                ;
 
 	test(`${TS_VARIANTS} variants keep the token stream, refuse nothing, parse alike and are idempotent`, () => {
 		const workspace = mkdtempSync(join(import.meta.dir, "mutation-ts-"));

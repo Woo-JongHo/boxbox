@@ -18,10 +18,10 @@ import      {
                                       } from "@/engine/results/receipts.ts" ;
 import type { LifecycleReceiptV2      } from "@/engine/results/receipts.ts" ;
 
-const roots: string[] = []                                                                         ;
+const roots: string[] = []                                                                  ;
 const modulePath      = (name: string): string => join(import.meta.dir, "../product", name) ;
-const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                          ;
-const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                           ;
+const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                   ;
+const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                    ;
 
 interface Fixture {
 	readonly root   : string ;

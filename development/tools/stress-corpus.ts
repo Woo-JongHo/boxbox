@@ -130,10 +130,10 @@ interface FileResult {
 async function processLanguage(language: string, config: LanguageConfig): Promise<readonly FileResult[]> {
 	const dir  = join(OUT, language);
 	mkdirSync(dir, { recursive: true });
-	const target                = ensureClone(config)                                                                                                 ;
-	const results: FileResult[] = []                                                                                                                  ;
+	const target                = ensureClone(config)                                                                                                                            ;
+	const results: FileResult[] = []                                                                                                                                             ;
 	const alignerPath           = join(ROOT, `product/engine/inspection/languages/${language}/tools/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`) ;
-	const spawnOptions          = { encoding: "utf8", timeout: 120_000, cwd: ROOT } as const                                                          ;
+	const spawnOptions          = { encoding: "utf8", timeout: 120_000, cwd: ROOT } as const                                                                                     ;
 	for (const [index, candidate] of collectCandidates(config, target).entries()) {
 		const tag      = `${String(index + 1).padStart(2, "0")}-${basename(candidate.path)}` ;
 		const original = join(dir, tag)                                                      ;

@@ -298,7 +298,7 @@ export const baselineHashes = (value: unknown): Snapshot => decodeLifecycleBasel
 /** Compare observable footprints. Legacy baselines have no reconstructable before sizes. */
 export function compareBaselineFootprints(root: string, baseline: LifecycleBaseline, hashes: Snapshot, captured?: LifecycleBaselineV2): FootprintComparison {
 	if (baseline.schemaVersion === 1) return { available: false, files: [], totals: null };
-	const current = captured ?? captureLifecycleBaseline(root, hashes)                                                                                        ;
+	const current = captured ?? captureLifecycleBaseline(root, hashes)                                                                                                ;
 	const files   = [...new Set([...Object.keys(baseline.hashes), ...Object.keys(hashes)])].filter(file => sessionExtensions.has(extname(file).toLowerCase())).sort() ;
 	const changes = files.map(file => {
 			const old  = baseline.footprints[file]        ;

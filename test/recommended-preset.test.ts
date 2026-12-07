@@ -51,7 +51,7 @@ function registry(root = PRESET): ReturnType<typeof loadApprovalRegistry> {
 }
 
 function inspectTypeScript(root: string, file: string, write = false): ResultEnvelope {
-	const script = join         (import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts"                                                                ) ;
+	const script = join         (import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts"                                     ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", file, "--json", ...(write ? ["--write"] : [])], { cwd: root, stdout: "pipe", stderr: "pipe" }) ;
 	if (run.exitCode !== 0 && run.exitCode !== 1) throw new Error(`TypeScript inspection failed: ${run.stderr.toString()}`);
 	return JSON.parse(run.stdout.toString()) as ResultEnvelope;

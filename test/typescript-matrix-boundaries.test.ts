@@ -20,7 +20,7 @@ import type {
 import      { lookupKeyOf      } from "@/engine/inspection/tables/signature.ts"                                ;
 
 const script               = resolve(import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
-const workspaces: string[] = []                                                                          ;
+const workspaces: string[] = []                                                                                                     ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

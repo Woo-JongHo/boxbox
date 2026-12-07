@@ -20,13 +20,13 @@ await Bun.write(resolve(output, "package.json"), JSON.stringify(manifest, null, 
 
 const build = await Bun.build({
 	entrypoints : [resolve(root, "product/packages/node/internal-runner.ts")] ,
-	outdir      : resolve(output, "dist")                                 ,
-	target      : "node"                                                  ,
-	format      : "esm"                                                   ,
-	external    : ["typescript", "typescript/*"]                          ,
-	minify      : false                                                   ,
-	naming      : "internal-runner.js"                                    ,
-	sourcemap   : "none"                                                  ,
+	outdir      : resolve(output, "dist")                                     ,
+	target      : "node"                                                      ,
+	format      : "esm"                                                       ,
+	external    : ["typescript", "typescript/*"]                              ,
+	minify      : false                                                       ,
+	naming      : "internal-runner.js"                                        ,
+	sourcemap   : "none"                                                      ,
 });
 if (!build.success) throw new Error(build.logs.map(log => log.message).join("\n"));
 

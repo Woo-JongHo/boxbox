@@ -64,8 +64,8 @@ function typescriptEntry(title: string, file: string): Entry {
 	mkdirSync(work, { recursive: true });
 	writeFileSync(target, before);
 	const run    = spawnSync("bun", [join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"), "--file", target.slice(ROOT.length + 1), "--write"], { cwd: ROOT, encoding: "utf8" }) ;
-	const after  = readFileSync(target, "utf8")                                                                                                                                        ;
-	const report = run.stdout ?? ""                                                                                                                                                    ;
+	const after  = readFileSync(target, "utf8")                                                                                                                                                                   ;
+	const report = run.stdout ?? ""                                                                                                                                                                               ;
 	const checks = [
 		`tables ${/groups=(\d+)/u.exec(report)?.[1] ?? "?"}`,
 		`refused ${/refused=(\d+)/u.exec(report)?.[1] ?? "?"}`,

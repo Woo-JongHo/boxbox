@@ -1,9 +1,9 @@
 {
-  "$schema": "../issue.schema.json",
+  "$schema"      : "../issue.schema.json",
   "schemaVersion": 1,
-  "id": "BBX-20261021-008",
-  "title": "Internal import alias requirement conflicts with isolated source-copy resolution",
-  "category": "installation",
+  "id"           : "BBX-20261021-008",
+  "title"        : "Internal import alias requirement conflicts with isolated source-copy resolution",
+  "category"     : "installation",
   "tags": [
     "imports",
     "alias",
@@ -45,9 +45,9 @@
   ],
   "verification": [
     {
-      "name": "Portable alias migration",
+      "name"  : "Portable alias migration",
       "status": "passed",
-      "scope": "Repository-wide source migration, isolated copy execution and installed release bundles after migration.",
+      "scope" : "Repository-wide source migration, isolated copy execution and installed release bundles after migration.",
       "evidence": [
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-report.md",
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-leftovers.json",
@@ -59,9 +59,9 @@
       "result": "All 169 engine-internal module specifiers use @/; the AST inventory retains only the engine-external rules JSON import and three runtime URL paths. Isolated copied-skill TypeScript/JSON/YAML execution, Node bundle smoke, public and installer artifacts, and the final check (629 pass, 5 pre-existing parser-toolchain skips, 0 fail) succeeded. Three pre-existing non-whitespace layout refusals in Kotlin, Rust and Swift profiles remain recorded and unchanged."
     },
     {
-      "name": "Requirement and skill consistency",
+      "name"  : "Requirement and skill consistency",
       "status": "passed",
-      "scope": "Alias guidance and pending migration acceptance only; no implemented source migration or release verdict.",
+      "scope" : "Alias guidance and pending migration acceptance only; no implemented source migration or release verdict.",
       "evidence": [
         "docs/development/issue-library/evidence/import-alias/sonnet-final.md",
         "docs/development/issue-library/evidence/import-alias/glm-final.md",
@@ -112,16 +112,16 @@
   "history": [
     {
       "sequence": 1,
-      "date": "2026-10-21",
-      "event": "reported",
-      "summary": "User reported missing @ alias consistency and requested a remaining-work summary.",
+      "date"    : "2026-10-21",
+      "event"   : "reported",
+      "summary" : "User reported missing @ alias consistency and requested a remaining-work summary.",
       "evidence": []
     },
     {
       "sequence": 2,
-      "date": "2026-10-21",
-      "event": "diagnosed",
-      "summary": "Inspection established the existing alias prohibition, engine-root mapping and copy-install boundary; this is not evidence of a completed migration.",
+      "date"    : "2026-10-21",
+      "event"   : "diagnosed",
+      "summary" : "Inspection established the existing alias prohibition, engine-root mapping and copy-install boundary; this is not evidence of a completed migration.",
       "evidence": [
         "tsconfig.json",
         "development/tools/check-layout.ts",
@@ -131,9 +131,9 @@
     },
     {
       "sequence": 3,
-      "date": "2026-10-21",
-      "event": "decision",
-      "summary": "Add the requirement to authoring guidance and AUTHOR1; implement resolver and import changes together in subsequent work.",
+      "date"    : "2026-10-21",
+      "event"   : "decision",
+      "summary" : "Add the requirement to authoring guidance and AUTHOR1; implement resolver and import changes together in subsequent work.",
       "evidence": [
         "product/plugin/skills/boxbox/SKILL.md",
         "docs/development/plan.md"
@@ -141,10 +141,10 @@
     },
     {
       "sequence": 4,
-      "date": "2026-10-21",
-      "event": "verification-failed",
-      "status": "failed",
-      "summary": "Sonnet identified ambiguity between alias guidance and the retained product-source prohibition. The subsequent pass required explicit project-contract precedence and plan wording.",
+      "date"    : "2026-10-21",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "Sonnet identified ambiguity between alias guidance and the retained product-source prohibition. The subsequent pass required explicit project-contract precedence and plan wording.",
       "evidence": [
         "docs/development/issue-library/evidence/import-alias/sonnet.md",
         "docs/development/issue-library/evidence/import-alias/sonnet-closure.md"
@@ -152,10 +152,10 @@
     },
     {
       "sequence": 5,
-      "date": "2026-10-21",
-      "event": "verified",
-      "status": "passed",
-      "summary": "Clarified guidance and pending acceptance work passed scoped Sonnet/GLM review. Migration remains open and unimplemented.",
+      "date"    : "2026-10-21",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Clarified guidance and pending acceptance work passed scoped Sonnet/GLM review. Migration remains open and unimplemented.",
       "evidence": [
         "docs/development/issue-library/evidence/import-alias/sonnet-final.md",
         "docs/development/issue-library/evidence/import-alias/glm-final.md",
@@ -164,9 +164,9 @@
     },
     {
       "sequence": 6,
-      "date": "2026-10-21",
-      "event": "implemented",
-      "summary": "Added copied-skill alias and dependency isolation, migrated 169 engine-internal module specifiers to the engine-root alias, and enforced the remaining relative-import boundary with one rules-data exception.",
+      "date"    : "2026-10-21",
+      "event"   : "implemented",
+      "summary" : "Added copied-skill alias and dependency isolation, migrated 169 engine-internal module specifiers to the engine-root alias, and enforced the remaining relative-import boundary with one rules-data exception.",
       "evidence": [
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-report.md",
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-leftovers.json"
@@ -174,10 +174,10 @@
     },
     {
       "sequence": 7,
-      "date": "2026-10-21",
-      "event": "verified",
-      "status": "passed",
-      "summary": "Copied-source execution, bundle and artifact isolation, Windows-safe containment and the final repository check (629 pass, 5 pre-existing parser-toolchain skips, 0 fail) verified the migration. The issue remains verifying until the final READINESS1 independent audit covers this source state.",
+      "date"    : "2026-10-21",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Copied-source execution, bundle and artifact isolation, Windows-safe containment and the final repository check (629 pass, 5 pre-existing parser-toolchain skips, 0 fail) verified the migration. The issue remains verifying until the final READINESS1 independent audit covers this source state.",
       "evidence": [
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-copy-execution.log",
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/alias-final-verification.log",
@@ -187,10 +187,10 @@
     },
     {
       "sequence": 8,
-      "date": "2026-10-22",
-      "event": "verified",
-      "status": "passed",
-      "summary": "Closed the bounded implementation with the post-native-fix 632-pass repository check, scoped GLM final audit and supplementary hash/test review. Prior failures and pre-closure verification lists are retained; native host acceptance, rule approvals and publication are separate.",
+      "date"    : "2026-10-22",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Closed the bounded implementation with the post-native-fix 632-pass repository check, scoped GLM final audit and supplementary hash/test review. Prior failures and pre-closure verification lists are retained; native host acceptance, rule approvals and publication are separate.",
       "evidence": [
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/records-before-readiness-closure.json",
         "docs/development/reviews/2026-10-21-readiness-loop-evidence/full-check-post-native-fix.log",

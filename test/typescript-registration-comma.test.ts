@@ -16,7 +16,7 @@ import      { preservesTokens } from "@/engine/inspection/languages/typescript/c
 import type { ResultEnvelope  } from "@/engine/results/file-result.ts"                                        ;
 
 const script               = resolve(import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
-const workspaces: string[] = []                                                                          ;
+const workspaces: string[] = []                                                                                                     ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

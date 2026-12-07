@@ -74,8 +74,8 @@ test("dangling output links never create external files or directories", () => {
 
 test("runtime dependencies resolve through the product alias and remain inside the product", () => {
 	expect(layoutViolations()).toEqual([]);
-	const root = workspace();
-	const role = join(root, "product/engine/inspection/tables");
+	const root = workspace()                                         ;
+	const role = join     (root, "product/engine/inspection/tables") ;
 	mkdirSync(role, { recursive: true });
 	writeFileSync(join(role, "columns.ts"), "export const columns = true;\n");
 
@@ -193,8 +193,8 @@ test.each([
 });
 
 test("engine roles coexist with the established development tool entrypoints", () => {
-	const root = workspace();
-	const engine = join(root, "product/engine");
+	const root   = workspace()                       ;
+	const engine = join     (root, "product/engine") ;
 	for (const file of ["01_report.ts", "inspection/languages/typescript/tools/00_parse.ts", "typescript/00_parse.ts", "inspection/languages/python/tools/00_parse.ts", "python/00_parse.ts", "workflow/session/state.ts", "session.ts"]) {
 		const path = join(engine, file);
 		mkdirSync(resolve(path, ".."), { recursive: true });

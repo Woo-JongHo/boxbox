@@ -19,9 +19,9 @@ import      {
 
 import      { preservesTokensWithBreaks } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
-const root                 = resolve(import.meta.dir, "..")                                     ;
+const root                 = resolve(import.meta.dir, "..")                                                                ;
 const script               = resolve(root, "product/engine/inspection/languages/typescript/tools/00_normalize-imports.ts") ;
-const workspaces: string[] = []                                                                 ;
+const workspaces: string[] = []                                                                                            ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

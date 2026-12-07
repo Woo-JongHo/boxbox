@@ -550,10 +550,10 @@ function listWork(dir: string): Record<string, string> {
 }
 
 function groupRegions(rel: string): Occ[] {
-	const lang : "ts" | "py" = extname(rel) === ".py" ? "py" : "ts"                                                                                                 ;
+	const lang : "ts" | "py" = extname(rel) === ".py" ? "py" : "ts"                                                                                                                               ;
 	const script             = join(ROOT, "product/engine/inspection/languages", lang === "py" ? "python" : "typescript", "tools", lang === "py" ? "00_group-regions.ts" : "02_group-regions.ts") ;
-	const r                  = spawnSync("bun", ["run", script, "--file", rel], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })                       ;
-	const occs : Occ[]       = []                                                                                                                                   ;
+	const r                  = spawnSync("bun", ["run", script, "--file", rel], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })                                                     ;
+	const occs : Occ[]       = []                                                                                                                                                                 ;
 	for (const line of (r.stdout ?? "").split("\n")) {
 		let m = line.match(/^\s+(\d+)(?:-(\d+))?\s+(\S+)\s+(\S+)\s+rows=\s*(\d+)\s+(pair|table)\s+axes=(\S+)\s*$/);
 		if (m) {

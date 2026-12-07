@@ -35,9 +35,9 @@ import      {
               syntacticDiagnostics
                                               } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
 
-const roots: string[] = []                                                                                          ;
+const roots: string[] = []                                                                                                  ;
 const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/cache/inspection-cache.ts")).href ;
-const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href  ;
+const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href                       ;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-lifecycle-cache-"));

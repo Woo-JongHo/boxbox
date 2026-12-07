@@ -35,7 +35,7 @@ const TYPESCRIPT_PIN = "7.0.2"                              ;
 /** All stages in default run order. eval calls a paid model, so it is requested only with --with-eval. */
 const ALL_STAGES = ["self-align", "check", "pack", "artifact-journey", "corpus-gate", "eval"] as const;
 
-const SELF_ALIGN_ROOTS = ["product", "development/tools", "test", "development/harness"]                           ;
+const SELF_ALIGN_ROOTS = ["product", "development/tools", "test", "development/harness"]                                  ;
 const SELF_ALIGN_SKIP  = new Set(["node_modules", "dist", "fixtures", "stress", "TEST_COMPLETED", ".boxbox", "evidence"]) ;
 
 interface SpawnResult {
@@ -147,9 +147,9 @@ function runSelfAlign(): StageOutcome {
 		.sort()                                                                                  ;
 	const normalizeScript = resolve(root, "product/engine/inspection/languages/typescript/tools/00_normalize-imports.ts") ;
 	const alignScript     = resolve(root, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"     ) ;
-	const normalize       = spawn  (bun, [normalizeScript, ...files], 600_000                ) ;
-	const changed         = countOf(normalize.output, /changed=(\d+)/                        ) ;
-	const errors          = countOf(normalize.output, /errors=(\d+)/                         ) ;
+	const normalize       = spawn  (bun, [normalizeScript, ...files], 600_000                                           ) ;
+	const changed         = countOf(normalize.output, /changed=(\d+)/                                                   ) ;
+	const errors          = countOf(normalize.output, /errors=(\d+)/                                                    ) ;
 	let misaligned = 0, misalignedFiles = 0, compressed = 0                                      ;
 	for (const path of files) {
 		const result          = spawn  (bun, [alignScript, "--file", path], 120_000) ;

@@ -259,7 +259,7 @@ test("the new exact key cannot inherit the shipped simple-assignment approval", 
 }, 60_000);
 
 test("public Check and Guide expose the new group without approved write coverage", () => {
-	const root = mkdtempSync(join(tmpdir(), "boxbox-python-envelope-cli-") ) ;
+	const root = mkdtempSync(join(tmpdir(), "boxbox-python-envelope-cli-")    ) ;
 	const cli  = join       (import.meta.dir, "../product/packages/cli/cli.ts") ;
 	const invoke = (args: readonly string[], expectedExit = 1) => {
 		const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`                                                          ;

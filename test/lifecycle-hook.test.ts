@@ -15,9 +15,9 @@ import      { pathToFileURL                                      } from "node:ur
 import      { readLifecycleReceipt                               } from "@/engine/results/receipts.ts" ;
 import      { lifecyclePostFingerprint                           } from "@/engine/results/feedback.ts" ;
 
-const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                                  ;
+const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                     ;
 const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href ;
-const workspaces : string[] = []                                                                                         ;
+const workspaces : string[] = []                                                                            ;
 
 afterEach(() => {
 	for (const root of workspaces.splice(0)) rmSync(root, { recursive: true, force: true });

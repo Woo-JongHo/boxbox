@@ -101,18 +101,18 @@ export function alignmentMessage(aligned: LifecycleReceiptV2["aligned"]): string
 }
 
 interface FeedbackContext {
-	readonly root: string;
-	readonly directory: string;
-	readonly mode: "post" | "stop";
-	readonly input: { readonly cwd?: unknown; readonly editedFile?: unknown };
-	readonly before: Readonly<Record<string, string>>;
-	readonly after: Readonly<Record<string, string>>;
-	readonly receipt: string;
-	readonly record: LifecycleReceiptV2;
-	readonly metrics: { readonly inspected: number; readonly reused: number };
-	readonly syntaxByFile: ReadonlyMap<string, SyntaxValidation>;
-	readonly currentWorkflow: () => Workflow;
-	readonly changedRanges: (file: string) => readonly Range[];
+	readonly root            : string                                                    ;
+	readonly directory       : string                                                    ;
+	readonly mode            : "post" | "stop"                                           ;
+	readonly input           : { readonly cwd?: unknown; readonly editedFile?: unknown } ;
+	readonly before          : Readonly<Record<string, string>>                          ;
+	readonly after           : Readonly<Record<string, string>>                          ;
+	readonly receipt         : string                                                    ;
+	readonly record          : LifecycleReceiptV2                                        ;
+	readonly metrics         : { readonly inspected: number; readonly reused: number }   ;
+	readonly syntaxByFile    : ReadonlyMap<string, SyntaxValidation>                     ;
+	readonly currentWorkflow : () => Workflow                                            ;
+	readonly changedRanges   : (file: string) => readonly Range[]                        ;
 }
 
 export function sessionFeedback(context: FeedbackContext): HookResponse {
@@ -120,7 +120,7 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const { state, mode: setting, event, checked, aligned, coverage: { groups, filesWithGroups } } = record;
 	const { inspected, reused } = metrics;
 
-	const edited   = input.editedFile                                               ;
+	const edited   = input.editedFile                                                          ;
 	const editBase = typeof input.cwd === "string" && isAbsolute(input.cwd) ? input.cwd : root ;
 	let editPath   = typeof edited === "string" ? resolve(editBase, edited) : root             ;
 	try { editPath = realpathSync(editPath); }

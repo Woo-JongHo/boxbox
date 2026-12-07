@@ -129,7 +129,7 @@ describe("check report — alarms", () => {
 	test("A12 surfaces missing or malformed Python tokenizer failures", () => {
 		const root = mkdtempSync(join(tmpdir(), "boxbox-a12-parser-"));
 		try {
-			const module  = join(ROOT, "product/engine/results/report.ts")                                                                                                                                                                       ;
+			const module  = join(ROOT, "product/engine/results/report.ts")                                                                                                                                                                         ;
 			const source  = 'value=f"{1}"\nreturn value ;'                                                                                                                                                                                         ;
 			const result  = fileResult([], "not-run", "python")                                                                                                                                                                                    ;
 			const program = `import { buildReport } from ${JSON.stringify(module)}; try { buildReport({ result: ${JSON.stringify(result)}, text: ${JSON.stringify(source)} }); } catch (error) { console.error(error.message); process.exit(7); }` ;
@@ -264,10 +264,10 @@ describe("check report — exact noncontiguous row membership", () => {
 			writeFileSync(join(root, "sample.ts"), `${lines.join("\n")}\n`);
 
 			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
-			const result = JSON.parse(run.stdout) as ResultEnvelope                                                                                                                    ;
-			const groups = result.results[0]!.groups                                                                                                                                   ;
-			const guards = groups.filter(entry => entry.kind === "return-guards")                                                                                                      ;
-			const nested = groups.filter(entry => entry.kind === "if-headers-return")                                                                                                  ;
+			const result = JSON.parse(run.stdout) as ResultEnvelope                                                                                                                                               ;
+			const groups = result.results[0]!.groups                                                                                                                                                              ;
+			const guards = groups.filter(entry => entry.kind === "return-guards")                                                                                                                                 ;
+			const nested = groups.filter(entry => entry.kind === "if-headers-return")                                                                                                                             ;
 
 			expect(run.status                                                                                                     ).toBe         (1                                    ) ;
 			expect(result.schemaVersion                                                                                           ).toBe         (1                                    ) ;

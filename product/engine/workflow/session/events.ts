@@ -154,8 +154,8 @@ async function inspectSessionChanges(
 	}
 	const metrics = await inspection.finish();
 	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
-	const record = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned);
-	const receipt = recordInspection(directory, record, metrics);
+	const record  = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned) ;
+	const receipt = recordInspection   (directory, record, metrics                                               ) ;
 	return sessionFeedback({
 		root, directory, mode, input, before, after, record, receipt, metrics, syntaxByFile,
 		changedRanges(file) {

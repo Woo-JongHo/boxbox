@@ -49,8 +49,8 @@ function runAligner(language: string, file: string, write: boolean): FileResult 
 		return analyzeCss(sourceText(language, file), file).result;
 	}
 	const script = fileURLToPath(new URL(`./inspection/languages/${language}/tools/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`, import.meta.url)) ;
-	const args   = [script, "--file", file, "--json", ...(write ? ["--write"] : [])]                                                                   ;
-	const run    = spawnSync(process.execPath, args, { encoding: "utf8" })                                                                             ;
+	const args   = [script, "--file", file, "--json", ...(write ? ["--write"] : [])]                                                                                              ;
+	const run    = spawnSync(process.execPath, args, { encoding: "utf8" })                                                                                                        ;
 
 	let envelope: ResultEnvelope;
 	try {

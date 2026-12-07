@@ -12,9 +12,9 @@ import      { join, resolve                     } from "node:path"              
 import      { tmpdir                            } from "node:os"                    ;
 import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts" ;
 
-const repository           = resolve(import.meta.dir, "..")               ;
+const repository           = resolve(import.meta.dir, "..")                  ;
 const cli                  = join(repository, "product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                           ;
+const workspaces: string[] = []                                              ;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-authoring-modes-"));

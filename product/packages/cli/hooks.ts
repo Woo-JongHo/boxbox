@@ -16,13 +16,13 @@ import type { SessionInput         } from "@/engine/workflow/session/state.ts"  
 function readSessionInput(): SessionInput {
 	const input = JSON.parse(readFileSync(0, "utf8"));
 	return {
-		id         : input.session_id,
-		event      : input.hook_event_name,
-		prompt     : input.prompt,
-		cwd        : input.cwd,
-		project    : process.env.CLAUDE_PROJECT_DIR || input.cwd,
-		tool       : input.tool_name,
-		editedFile : input.tool_input?.file_path,
+		id         : input.session_id                            ,
+		event      : input.hook_event_name                       ,
+		prompt     : input.prompt                                ,
+		cwd        : input.cwd                                   ,
+		project    : process.env.CLAUDE_PROJECT_DIR || input.cwd ,
+		tool       : input.tool_name                             ,
+		editedFile : input.tool_input?.file_path                 ,
 	};
 }
 

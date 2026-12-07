@@ -23,11 +23,11 @@ import      { loadSourceFile   } from "@/engine/inspection/languages/typescript/
 
 import      { preservesTokens  } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
-const ROOT                  = resolve(import.meta.dir, "..")                              ;
-const SCRIPT                = join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts")  ;
-const CLI                   = join(ROOT, "product/packages/cli/entry.ts")                 ;
-const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts") ;
-const workspaces : string[] = []                                                          ;
+const ROOT                  = resolve(import.meta.dir, "..")                                                        ;
+const SCRIPT                = join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
+const CLI                   = join(ROOT, "product/packages/cli/entry.ts")                                           ;
+const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts")                           ;
+const workspaces : string[] = []                                                                                    ;
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

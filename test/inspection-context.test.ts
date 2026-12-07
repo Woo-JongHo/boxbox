@@ -90,12 +90,12 @@ test("changing a source entry outside inspection/ invalidates inspection reuse",
 
 test("source identity tracks added and changed role modules while ignoring unrelated directories", () => {
 	const { root, inputs } = fixture(true);
-	const workflow = join(root, "workflow");
-	const entry    = join(workflow, "check.ts");
+	const workflow = join(root    , "workflow") ;
+	const entry    = join(workflow, "check.ts") ;
 	mkdirSync(workflow);
 	writeFileSync(entry, "original workflow");
-	const identity = { ...inputs, entryModules: [workflow] };
-	const before   = inspectionRuntimeIdentity(identity);
+	const identity = { ...inputs, entryModules: [workflow] } ;
+	const before   = inspectionRuntimeIdentity(identity)     ;
 	expect(before).toMatch(/^sha256:[a-f0-9]{64}$/u);
 
 	mkdirSync(join(root, "installer"));
@@ -160,7 +160,7 @@ test("a standalone Node bundle computes default identity without an external YAM
 	const require    = createRequire(import.meta.url                                                        ) ;
 	const typescript = fileURLToPath(new URL(".", pathToFileURL(require.resolve("typescript/package.json")))) ;
 	symlinkSync(typescript, join(root, "node_modules/typescript"), "junction");
-	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/cache/context.ts", import.meta.url))                                      ;
+	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/cache/context.ts", import.meta.url))                                          ;
 	const module     = join(root, "dist/identity.mjs")                                                                                                   ;
 	const built      = await Bun.build({ entrypoints: [entrypoint], outdir: join(root, "dist"), naming: "identity.mjs", target: "node", format: "esm" }) ;
 	expect(built.success).toBe(true);

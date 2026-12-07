@@ -14,7 +14,7 @@ import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"    
 import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"      ;
 
 const roots: string[] = []                                                                                              ;
-const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                         ;
+const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;
 const key             = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
 const control         = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n"                                    ;
 const source          = control + "interface Compact { a: string; b: number; c: boolean }\n"                            ;
