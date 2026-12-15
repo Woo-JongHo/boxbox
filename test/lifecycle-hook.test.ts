@@ -1,6 +1,6 @@
 import      { afterEach, expect, test                            } from "bun:test"                     ;
 import      { createHash                                         } from "node:crypto"                  ;
-import      { existsSync, mkdtempSync, readFileSync, readdirSync } from "node:fs"                      ;
+import      { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs"                      ;
 import      {
               lstatSync                                        ,
               mkdirSync                                        ,
@@ -9,11 +9,11 @@ import      {
               unlinkSync                                       ,
               writeFileSync
                                                                  } from "node:fs"                      ;
-import      { join                                               } from "node:path"                    ;
+import      { dirname, join                                      } from "node:path"                    ;
 import      { spawn, spawnSync                                   } from "node:child_process"           ;
 import      { pathToFileURL                                      } from "node:url"                     ;
 import      { readLifecycleReceipt                               } from "@/engine/results/receipts.ts" ;
-import      { lifecyclePostFingerprint                           } from "@/engine/results/feedback.ts" ;
+import      { baselinePath, sessionRoot                          } from "@/engine/workflow/session/state.ts" ;
 
 const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                     ;
 const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href ;
@@ -50,12 +50,24 @@ function pluginDataHook(root: string, mode: "session" | "post" | "stop", input: 
 	return JSON.parse(run.stdout);
 }
 
-function receiptOf(output: Record<string, unknown>): Record<string, unknown> {
-	const specific = output.hookSpecificOutput as { additionalContext?: unknown } | undefined           ;
-	const context  = String(output.reason ?? output.systemMessage ?? specific?.additionalContext ?? "") ;
-	const path     = /filesWithGroups=\d+\. (.+?\.json) mode=/u.exec(context)?.[1]                      ;
-	if (!path) throw new Error(`receipt path missing: ${context}`);
-	return readLifecycleReceipt(path) as unknown as Record<string, unknown>;
+function receiptPaths(root: string, session: string, data = ""): string[] {
+	const id        = createHash("sha256").update(session).digest("hex")                         ;
+	const directory = dirname(baselinePath(sessionRoot(realpathSync(root), id, data), id, data)) ;
+	return readdirSync(directory)
+		.filter(name => /^\d+-[a-f0-9-]+\.json$/u.test(name))
+		.sort()
+		.map(name => join(directory, name));
+}
+
+function latestReceipt(root: string, session: string, data = "") {
+	const receipt = readLifecycleReceipt(receiptPaths(root, session, data).at(-1)!);
+	if (receipt.schemaVersion !== 2) throw new Error("Expected a current lifecycle receipt");
+
+	return receipt;
+}
+
+function latestInspection(root: string, session: string) {
+	return JSON.parse(readFileSync(`${receiptPaths(root, session).at(-1)}.inspection`, "utf8"));
 }
 
 function concurrentHook(root: string, mode: "post" | "stop", input: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -81,19 +93,6 @@ function stateDirectory(root: string, session: string): string {
 	return join(root, ".boxbox/hooks", createHash("sha256").update(session).digest("hex"));
 }
 
-test("PostToolUse snapshot fingerprints are independent of enumeration order", () => {
-	const left  = { "b.ts": "two", "a.ts": "one" } ;
-	const right = { "a.ts": "one", "b.ts": "two" } ;
-
-	expect(lifecyclePostFingerprint("check", left)).toBe(lifecyclePostFingerprint("check", right));
-	expect(lifecyclePostFingerprint("align", left)).not.toBe(lifecyclePostFingerprint("check", right));
-	const composed   = "é.ts"       ;
-	const decomposed = "e\u0301.ts" ;
-	expect(composed.localeCompare(decomposed)).toBe(0);
-	expect(lifecyclePostFingerprint("check", { [composed]: "one", [decomposed]: "two" }))
-		.toBe(lifecyclePostFingerprint("check", { [decomposed]: "two", [composed]: "one" }));
-});
-
 test("changes to unsupported files do not block later PostToolUse or Stop", () => {
 	const root = project();
 	hook(root, "session", { session_id: "one" });
@@ -103,18 +102,19 @@ test("changes to unsupported files do not block later PostToolUse or Stop", () =
 	expect(hook(root, "stop", { session_id: "one" }).decision                    ).toBeUndefined();
 }, 60_000);
 
-test("Post and Stop retain FAIL receipts while reporting style findings without blocking", () => {
-	const root = project();
-	hook(root, "session", { session_id: "two" });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+test("check mode records unchanged and failed inspections without announcements", () => {
+	const root    = project()      ;
+	const session = "silent-check" ;
+	hook(root, "session", { session_id: session });
 
-	const firstPost = hook(root, "post", { session_id: "two", tool_name: "Write" });
-	expect(firstPost.decision                                          ).toBeUndefined();
-	expect(JSON.stringify(firstPost)                                   ).toContain("attention=sample.py") ;
-	expect(hook(root, "post", { session_id: "two", tool_name: "Edit" })).toEqual  ({}                   ) ;
-	expect(receiptOf(hook(root, "stop", { session_id: "two" })).state  ).toBe     ("FAIL"               ) ;
-	expect(hook(root, "stop", { session_id: "two", stop_hook_active: true }).decision ).toBeUndefined() ;
-	expect(hook(root, "stop", { session_id: "two" }).decision                         ).toBeUndefined() ;
+	expect(hook(root, "stop", { session_id: session })).toEqual({});
+	expect(latestReceipt(root, session).state).toBe("NO_CHANGES");
+
+	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
+	expect(hook(root, "post", { session_id: session, tool_name: "Write" })).toEqual({}    ) ;
+	expect(latestReceipt(root, session).state                             ).toBe   ("FAIL") ;
+	expect(hook(root, "stop", { session_id: session })                    ).toEqual({}    ) ;
+	expect(latestReceipt(root, session).state                             ).toBe   ("FAIL") ;
 }, 60_000);
 
 test("plugin hooks use the cwd input and write records to the plugin data folder, not the project", () => {
@@ -142,7 +142,7 @@ test("the session project root keeps nested repository edits on one baseline whe
 	writeFileSync(join(nested, "sample.py"), source);
 	const output = hook(nested, "post", { session_id: session, tool_name: "Edit", tool_input: { file_path: join(nested, "sample.py") } }, data, root);
 	expect(JSON.stringify(output)).not.toContain("hook error");
-	const receipt = receiptOf(output);
+	const receipt = latestReceipt(nested, session, data);
 
 	expect(receipt                                                                  )    .toMatchObject({ state: "NO_GROUPS", files: ["nested/sample.py"] }) ;
 	expect(readdirSync(join(data, "hooks"))                                         )    .toHaveLength (1                                                  ) ;
@@ -161,12 +161,12 @@ test("a host project that moves below the session root keeps the session baselin
 	writeFileSync(join(nested, "sample.py"), "def answer():\n\treturn 42\n");
 
 	const output = hook(nested, "post", { session_id: session, tool_name: "Edit" }, data, nested);
-	expect(JSON.stringify(output)          ).not.toContain    ("hook error"                            ) ;
-	expect(receiptOf(output)               )    .toMatchObject({ files: [join("nested", "sample.py")] }) ;
-	expect(readdirSync(join(data, "hooks")))    .toHaveLength (1                                       ) ;
+	expect(JSON.stringify(output)              ).not.toContain    ("hook error"                            ) ;
+	expect(latestReceipt(nested, session, data))    .toMatchObject({ files: [join("nested", "sample.py")] }) ;
+	expect(readdirSync(join(data, "hooks"))    )    .toHaveLength (1                                       ) ;
 }, 60_000);
 
-test("outside-project edits report scope without creating another project baseline", () => {
+test("outside-project edits stay quiet without creating another project baseline", () => {
 	const root    = project()                         ;
 	const outside = project()                         ;
 	const data    = project()                         ;
@@ -179,15 +179,15 @@ test("outside-project edits report scope without creating another project baseli
 
 	const output = hook(outside, "post", { session_id: session, tool_name: "Write", tool_input: { file_path: file } }, data, root);
 	expect(JSON.stringify(output)).not.toContain("hook error");
-	expect(JSON.stringify(output)).toContain("outside the session project");
+	expect(output).toEqual({});
 	expect(output.decision).toBeUndefined();
-	expect(receiptOf(output)                   ).toMatchObject({ state: "NO_CHANGES", files: [], checked: [] }) ;
+	expect(latestReceipt(root, session, data)  ).toMatchObject({ state: "NO_CHANGES", files: [], checked: [] }) ;
 	expect(readdirSync(join(data, "hooks"))    ).toEqual      (namespaces                                     ) ;
 	expect(existsSync(join(outside, ".boxbox"))).toBe         (false                                          ) ;
 	expect(readFileSync(file, "utf8")          ).toBe         (source                                         ) ;
 	const stationary = hook(root, "post", { session_id: session, tool_name: "Edit", tool_input: { file_path: file } }, data, root);
-	expect(JSON.stringify(stationary)).toContain("outside the session project");
-	expect(receiptOf(stationary)).toMatchObject({ state: "NO_CHANGES", files: [] });
+	expect(stationary).toEqual({});
+	expect(latestReceipt(root, session, data)).toMatchObject({ state: "NO_CHANGES", files: [] });
 }, 60_000);
 
 test("the session root is canonicalized and explicit roots keep precedence over the host project", () => {
@@ -203,14 +203,15 @@ test("the session root is canonicalized and explicit roots keep precedence over 
 	writeFileSync(join(nested, "sample.py"), "def answer():\n\treturn 42\n");
 	const output = hook(nested, "post", { session_id: session, tool_name: "Edit", tool_input: { file_path: join(linked, "nested/sample.py") } }, data, real);
 	expect(JSON.stringify(output)).not.toContain("outside the session project");
-	const receipt = receiptOf(output);
+	const receipt = latestReceipt(nested, session, data);
 	expect(receipt).toMatchObject({ state: "NO_GROUPS", files: ["nested/sample.py"] });
 	expect(readdirSync(join(data, "hooks"))).toHaveLength(1);
 
 	const explicit = project();
 	hook(explicit, "session", { session_id: "explicit-root" }, undefined, real);
 	writeFileSync(join(explicit, "sample.py"), "def answer():\n\treturn 42\n");
-	expect(receiptOf(hook(explicit, "post", { session_id: "explicit-root", tool_name: "Write" }, undefined, real)).state).toBe("NO_GROUPS");
+	hook(explicit, "post", { session_id: "explicit-root", tool_name: "Write" }, undefined, real);
+	expect(latestReceipt(explicit, "explicit-root").state).toBe("NO_GROUPS");
 }, 60_000);
 
 test("the host project does not replace a missing SessionStart or bypass receipt namespace guards", () => {
@@ -240,7 +241,8 @@ test("fresh Codex and Claude plugin-data paths create every missing ancestor wit
 		const started   = pluginDataHook(root, "session", { session_id: session }, data, variable) ;
 		expect(JSON.stringify(started)).not.toContain("hook error");
 		writeFileSync(join(root, "sample.py"), "def answer():\n\treturn 42\n");
-		const receipt = receiptOf(pluginDataHook(root, "post", { session_id: session, tool_name: "Write" }, data, variable));
+		pluginDataHook(root, "post", { session_id: session, tool_name: "Write" }, data, variable);
+		const receipt = latestReceipt(root, session, data);
 
 		expect(receipt.state                    ).toBe("NO_GROUPS") ;
 		expect(existsSync(join(data, "hooks"))  ).toBe(true       ) ;
@@ -296,7 +298,8 @@ test("a symbolic project root remains a legitimate source root while owned names
 
 	hook(linked, "session", { session_id: "linked-root" });
 	writeFileSync(join(real, "sample.py"), "def answer():\n\treturn 42\n");
-	const receipt = receiptOf(hook(linked, "post", { session_id: "linked-root", tool_name: "Write" }));
+	hook(linked, "post", { session_id: "linked-root", tool_name: "Write" });
+	const receipt = latestReceipt(linked, "linked-root");
 
 	expect(receipt.state).toBe("NO_GROUPS");
 	expect(existsSync(join(real, ".boxbox/hooks"))).toBe(true);
@@ -312,14 +315,16 @@ test("a symbolic project root excludes canonical plugin data stored inside the r
 
 	pluginDataHook(linked, "session", { session_id: "canonical-exclusion" }, data, "PLUGIN_DATA");
 	writeFileSync(join(real, "sample.py"), source);
-	const first  = receiptOf(pluginDataHook(linked, "post", { session_id: "canonical-exclusion", tool_name: "Write" }, data, "PLUGIN_DATA")) ;
-	const second = receiptOf(pluginDataHook(linked, "post", { session_id: "canonical-exclusion", tool_name: "Read"  }, data, "PLUGIN_DATA")) ;
+	pluginDataHook(linked, "post", { session_id: "canonical-exclusion", tool_name: "Write" }, data, "PLUGIN_DATA");
+	const first = latestReceipt(linked, "canonical-exclusion", data);
+	pluginDataHook(linked, "post", { session_id: "canonical-exclusion", tool_name: "Read" }, data, "PLUGIN_DATA");
+	const second = latestReceipt(linked, "canonical-exclusion", data);
 
-	expect((first.checked as { file: string }[]).map(item => item.file) ).toEqual      (["sample.py"]                                  ) ;
-	expect((second.checked as { file: string }[]).map(item => item.file)).toEqual      (["sample.py"]                                  ) ;
-	expect(second                                                       ).toMatchObject({ state: "NO_GROUPS", files: ["sample.py"]   } ) ;
-	expect(readFileSync(join(real, "sample.py"), "utf8")                ).toBe         (source                                         ) ;
-	expect(existsSync(join(real, ".boxbox"))                            ).toBe         (false                                          ) ;
+	expect(first.checked.map(item => item.file)         ).toEqual      (["sample.py"]                                  ) ;
+	expect(second.checked.map(item => item.file)        ).toEqual      (["sample.py"]                                  ) ;
+	expect(second                                       ).toMatchObject({ state: "NO_GROUPS", files: ["sample.py"]   } ) ;
+	expect(readFileSync(join(real, "sample.py"), "utf8")).toBe         (source                                         ) ;
+	expect(existsSync(join(real, ".boxbox"))            ).toBe         (false                                          ) ;
 }, 60_000);
 
 test("project-local plugin data excludes only BoxBox's owned receipt namespace", () => {
@@ -328,19 +333,22 @@ test("project-local plugin data excludes only BoxBox's owned receipt namespace",
 	hook(root, "session", { session_id: "local-data" }, data);
 
 	const unchanged = hook(root, "post", { session_id: "local-data", tool_name: "Read" }, data);
-	expect(receiptOf(unchanged)).toMatchObject({ state: "NO_CHANGES", files: [], checked: [] });
+	expect(unchanged).toEqual({});
+	expect(latestReceipt(root, "local-data", data)).toMatchObject({ state: "NO_CHANGES", files: [], checked: [] });
 
 	writeFileSync(join(data, "user.json"), "{}\n");
-	const userChange  = receiptOf(hook(root, "post", { session_id: "local-data", tool_name: "Write" }, data)) ;
-	const userChecked = userChange.checked as { file: string }[]                                              ;
+	hook(root, "post", { session_id: "local-data", tool_name: "Write" }, data);
+	const userChange  = latestReceipt(root, "local-data", data) ;
+	const userChecked = userChange.checked                      ;
 	expect(userChange.state).toBe("NO_GROUPS");
 	expect(userChecked.map(entry => entry.file)).toContain("plugin-data/user.json");
 
 	const unrelated = join(data, "hooks", "unrelated-project");
 	mkdirSync(unrelated, { recursive: true });
 	writeFileSync(join(unrelated, "receipt.json"), "{}\n");
-	const unrelatedChange  = receiptOf(hook(root, "post", { session_id: "local-data", tool_name: "Write" }, data)) ;
-	const unrelatedChecked = unrelatedChange.checked as { file: string }[]                                         ;
+	hook(root, "post", { session_id: "local-data", tool_name: "Write" }, data);
+	const unrelatedChange  = latestReceipt(root, "local-data", data) ;
+	const unrelatedChecked = unrelatedChange.checked                 ;
 	expect(unrelatedChange.state).toBe("NO_GROUPS");
 	expect(unrelatedChecked.map(entry => entry.file)).toContain("plugin-data/hooks/unrelated-project/receipt.json");
 }, 60_000);
@@ -356,8 +364,9 @@ test("hooks inspect all four supported language boundaries without changing sour
 	]);
 	for (const [file, source] of sources) writeFileSync(join(root, file), source);
 
-	const receipt = receiptOf(hook(root, "post", { session_id: "four-languages", tool_name: "Write" })) ;
-	const checked = receipt.checked as { file: string; result: { language: string } }[]                 ;
+	hook(root, "post", { session_id: "four-languages", tool_name: "Write" });
+	const receipt = latestReceipt(root, "four-languages") ;
+	const checked = receipt.checked                       ;
 	expect(checked.map(item => item.result.language).sort()).toEqual(["json", "python", "typescript", "yaml"]);
 	expect(receipt.coverage).toMatchObject({ changedFiles: 4, checkedFiles: 4, unsupportedFiles: 0 });
 	for (const [file, source] of sources) expect(readFileSync(join(root, file), "utf8")).toBe(source);
@@ -370,21 +379,23 @@ test("unchanged structured posts reuse inspection, corrupt cache recovers, and S
 	writeFileSync(join(root, "sample.json"), "{\n  \"a\": 1,\n  \"longer\": 22,\n  \"mid\": 333\n}\n");
 
 	const first = hook(root, "post", { session_id: session, tool_name: "Write" });
-	expect(JSON.stringify(first)).toContain("inspected=1, reused=0");
+	expect(first).toEqual({});
+	expect(latestInspection(root, session)).toMatchObject({ cacheHits: 0, inspections: 1 });
 	const directory = stateDirectory(root, session);
-	for (const name of readdirSync(directory).filter(name => name.startsWith("post-reported-"))) unlinkSync(join(directory, name));
 
 	const reused = hook(root, "post", { session_id: session, tool_name: "Edit" });
-	expect(JSON.stringify(reused)).toContain("inspected=0, reused=1");
+	expect(reused).toEqual({});
+	expect(latestInspection(root, session)).toMatchObject({ cacheHits: 1, inspections: 0 });
 	const cache = readdirSync(directory).find(name => name.endsWith(".cache"));
 	expect(cache).toBeDefined();
 	writeFileSync(join(directory, cache!), "corrupt");
-	for (const name of readdirSync(directory).filter(name => name.startsWith("post-reported-"))) unlinkSync(join(directory, name));
 
 	const recovered = hook(root, "post", { session_id: session, tool_name: "Edit" });
-	expect(JSON.stringify(recovered)).toContain("inspected=1, reused=0");
+	expect(recovered).toEqual({});
+	expect(latestInspection(root, session)).toMatchObject({ cacheHits: 0, inspections: 1 });
 	const stopped = hook(root, "stop", { session_id: session });
-	expect(JSON.stringify(stopped)).toContain("inspected=1, reused=0");
+	expect(stopped).toEqual({});
+	expect(latestInspection(root, session)).toMatchObject({ cacheHits: 0, inspections: 1 });
 }, 60_000);
 
 test("real two-row suggestions stay nonblocking while an aligned three-row table passes", () => {
@@ -392,8 +403,8 @@ test("real two-row suggestions stay nonblocking while an aligned three-row table
 	const suggestedSource = "a = 1\nlonger = 2\n" ;
 	hook(suggestedRoot, "session", { session_id: "two-row-suggest" });
 	writeFileSync(join(suggestedRoot, "sample.py"), suggestedSource);
-	const suggestedOutput  = hook     (suggestedRoot, "post", { session_id: "two-row-suggest", tool_name: "Write" }) ;
-	const suggestedReceipt = receiptOf(suggestedOutput                                                             ) ;
+	const suggestedOutput  = hook         (suggestedRoot, "post", { session_id: "two-row-suggest", tool_name: "Write" }) ;
+	const suggestedReceipt = latestReceipt(suggestedRoot, "two-row-suggest"                                            ) ;
 
 	expect(suggestedOutput.decision).toBeUndefined();
 	expect(suggestedReceipt.state).toBe("SUGGEST");
@@ -403,8 +414,8 @@ test("real two-row suggestions stay nonblocking while an aligned three-row table
 	const passingSource = "a      = 1\nlonger = 2\nmid    = 3\n" ;
 	hook(passingRoot, "session", { session_id: "three-row-pass" });
 	writeFileSync(join(passingRoot, "sample.py"), passingSource);
-	const passingOutput  = hook     (passingRoot, "post", { session_id: "three-row-pass", tool_name: "Write" }) ;
-	const passingReceipt = receiptOf(passingOutput                                                            ) ;
+	const passingOutput  = hook         (passingRoot, "post", { session_id: "three-row-pass", tool_name: "Write" }) ;
+	const passingReceipt = latestReceipt(passingRoot, "three-row-pass"                                            ) ;
 
 	expect(passingOutput.decision).toBeUndefined();
 	expect(passingReceipt.state).toBe("PASS");
@@ -417,7 +428,8 @@ test("deleted-only changes receive an explicit state and partition coverage", ()
 	hook(root, "session", { session_id: "deleted-only" });
 	unlinkSync(join(root, "deleted.py"));
 
-	const receipt = receiptOf(hook(root, "post", { session_id: "deleted-only", tool_name: "Write" }));
+	hook(root, "post", { session_id: "deleted-only", tool_name: "Write" });
+	const receipt = latestReceipt(root, "deleted-only");
 	expect(receipt.state   ).toBe         ("DELETED_ONLY"                                                            ) ;
 	expect(receipt.deleted ).toEqual      (["deleted.py"]                                                            ) ;
 	expect(receipt.coverage).toMatchObject({ changedFiles: 1, checkedFiles: 0, unsupportedFiles: 0, deletedFiles: 1 }) ;
@@ -428,59 +440,24 @@ test("real invalid syntax produces a refused FAIL receipt with a legal parse sta
 	hook(root, "session", { session_id: "refused-result" });
 	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
-	const output  = hook     (root, "post", { session_id: "refused-result", tool_name: "Write" })                ;
-	const receipt = receiptOf(output                                                                          )  ;
-	const checked = receipt.checked as { result: { summary: { refused: number }; parse: { status: string } } }[] ;
+	const output  = hook     (root, "post", { session_id: "refused-result", tool_name: "Write" }) ;
+	const receipt = latestReceipt(root, "refused-result")                                         ;
+	const checked = receipt.checked                                                               ;
 	expect(output.decision                        ).toBeUndefined();
 	expect(receipt.state                          ).toBe     ("FAIL"                         ) ;
 	expect(checked[0]?.result.summary.refused     ).toBe     (1                              ) ;
 	expect(["ok", "changed", "skipped", "not-run"]).toContain(checked[0]?.result.parse.status) ;
 }, 60_000);
 
-test("Bash and Edit suppress repeated feedback for the same observed source", () => {
-	const root = project();
-	hook(root, "session", { session_id: "bash-advisory" });
-	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
-
-	const bash    = hook          (root, "post", { session_id: "bash-advisory", tool_name: "Bash" }) ;
-	const receipt = receiptOf     (bash                                                            ) ;
-	const context = JSON.stringify(bash.hookSpecificOutput                                         ) ;
-	expect(bash.decision).toBeUndefined();
-	expect(receipt.state                                                         ).toBe     ("FAIL"                                                         ) ;
-	expect(context                                                               ).toContain("PostToolUse: FAIL"                                            ) ;
-	expect(context                                                               ).toContain("checked=1, inspected=1, reused=0, groups=1, filesWithGroups=1") ;
-	expect(hook(root, "post", { session_id: "bash-advisory", tool_name: "Bash" })).toEqual  ({}                                                             ) ;
-	expect(hook(root, "post", { session_id: "bash-advisory", tool_name: "Edit" })).toEqual  ({}                                                             ) ;
-}, 60_000);
-
-test("a dangling PostToolUse marker is a losing claim and never creates its external target", () => {
-	const root     = project()                       ;
-	const outside  = project()                       ;
-	const session  = "dangling-post-marker"          ;
-	const external = join(outside, "must-not-exist") ;
+test("concurrent PostToolUse receipts stay independent without emitting routine feedback", async () => {
+	const root    = project()         ;
+	const session = "concurrent-post" ;
 	hook(root, "session", { session_id: session });
 	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
 
-	expect(hook(root, "post", { session_id: session, tool_name: "Write" }).hookSpecificOutput).toBeDefined();
-	const directory = stateDirectory(root, session)                                          ;
-	const marker    = readdirSync(directory).find(name => name.startsWith("post-reported-")) ;
-	expect(marker).toBeDefined();
-	unlinkSync(join(directory, marker!));
-	symlinkSync(external, join(directory, marker!));
-
-	expect(hook(root, "post", { session_id: session, tool_name: "Edit" })).toEqual({}   ) ;
-	expect(lstatSync(join(directory, marker!)).isSymbolicLink()          ).toBe   (true ) ;
-	expect(existsSync(external)                                          ).toBe   (false) ;
-}, 60_000);
-
-test("concurrent PostToolUse hooks atomically emit one advisory for an unchanged snapshot", async () => {
-	const root = project();
-	hook(root, "session", { session_id: "concurrent-post" });
-	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
-
-	const outputs = await Promise.all(Array.from({ length: 8 }, () => concurrentHook(root, "post", { session_id: "concurrent-post", tool_name: "Write" })));
-	expect(outputs.filter(output => output.hookSpecificOutput !== undefined)).toHaveLength(1);
-	expect(outputs.filter(output => Object.keys(output).length === 0)).toHaveLength(7);
+	const outputs = await Promise.all(Array.from({ length: 8 }, () => concurrentHook(root, "post", { session_id: session, tool_name: "Write" })));
+	expect(outputs).toEqual(Array.from({ length: 8 }, () => ({})));
+	expect(receiptPaths(root, session).map(path => readLifecycleReceipt(path).state)).toEqual(Array(8).fill("FAIL"));
 }, 60_000);
 
 test("concurrent Stop events record failure without claiming a blocking marker", async () => {
@@ -490,9 +467,9 @@ test("concurrent Stop events record failure without claiming a blocking marker",
 	writeFileSync(join(root, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
 
 	const outputs = await Promise.all(Array.from({ length: 8 }, () => concurrentHook(root, "stop", { session_id: session })));
-	expect(outputs.every(output => output.decision === undefined)         ).toBe   (true                 ) ;
-	expect(outputs.map(output => receiptOf(output).state)                 ).toEqual(Array(8).fill("FAIL")) ;
-	expect(existsSync(join(stateDirectory(root, session), "stop-blocked"))).toBe   (false                ) ;
+	expect(outputs.every(output => output.decision === undefined)                   ).toBe   (true                 ) ;
+	expect(receiptPaths(root, session).map(path => readLifecycleReceipt(path).state)).toEqual(Array(8).fill("FAIL")) ;
+	expect(existsSync(join(stateDirectory(root, session), "stop-blocked"))          ).toBe   (false                ) ;
 }, 60_000);
 
 test("an oversized receipt remains a fail-open infrastructure error", () => {

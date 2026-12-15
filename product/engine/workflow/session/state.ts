@@ -23,13 +23,12 @@ import      { resolveMode            } from "@/engine/operations/mode.ts" ;
 export type Workflow = "author" | "align" | "quiet";
 
 export interface SessionInput {
-	readonly id?         : unknown ;
-	readonly event?      : unknown ;
-	readonly prompt?     : unknown ;
-	readonly cwd?        : unknown ;
-	readonly project?    : unknown ;
-	readonly tool?       : string  ;
-	readonly editedFile? : unknown ;
+	readonly id?      : unknown ;
+	readonly event?   : unknown ;
+	readonly prompt?  : unknown ;
+	readonly cwd?     : unknown ;
+	readonly project? : unknown ;
+	readonly tool?    : string  ;
 }
 
 /** Use host plugin data when provided; direct CLI hooks fall back to project-local receipts. */

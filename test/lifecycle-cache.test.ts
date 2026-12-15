@@ -336,9 +336,7 @@ test("approved multi-file project alignment refreshes only its owned stale AST r
 	const root   = configuredAlignProject()             ;
 	const output = configuredAlignHook   (root, "post") ;
 	expect(JSON.stringify(output)).not.toContain    ("hook error"                                    ) ;
-	expect(JSON.stringify(output))    .toContain    ("PostToolUse: PASS"                             ) ;
-	expect(JSON.stringify(output))    .toContain    ("Aligned first.ts"                              ) ;
-	expect(JSON.stringify(output))    .toContain    ("second.ts"                                     ) ;
+	expect(output.systemMessage  )    .toContain    ("Files    2 updated"                            ) ;
 	expect(latestStats(root)     )    .toMatchObject({ cacheHits: 0, cacheMisses: 2, inspections: 6 }) ;
 	const canonical = ["first.ts", "second.ts"].map(file => readFileSync(join(root, file), "utf8"));
 	configuredAlignHook(root, "post");
@@ -353,7 +351,6 @@ for (const interfere of ["source", "dependency"] as const) test(`multi-file alig
 	const root   = configuredAlignProject()                        ;
 	const output = configuredAlignHook   (root, "post", interfere) ;
 	expect(JSON.stringify(output)).toContain("hook error");
-	expect(JSON.stringify(output)).toContain("Aligned first.ts");
 	if (interfere === "source") {
 		expect(JSON.stringify(output)).toContain("Source changed before alignment");
 		expect(readFileSync(join(root, "second.ts"), "utf8")).toBe("const external = true;\n");
@@ -373,12 +370,12 @@ test("Stop ignores an unavailable context provider and reinspects even when cont
 	writeFileSync(join(root, "sample.ts"), "const a = 1;\n");
 	const unavailable = customHook(root, "stop", "throws");
 	expect(JSON.stringify(unavailable)                    ).not.toContain    ("hook error"                                    ) ;
-	expect(JSON.stringify(unavailable)                    )    .toContain    ("Stop: FAIL"                                    ) ;
+	expect(unavailable                                    )    .toEqual      ({}                                              ) ;
 	expect(latestStats(root)                              )    .toMatchObject({ cacheHits: 0, cacheMisses: 0, inspections: 1 }) ;
 	expect(existsSync(join(root, ".boxbox/context-count")))    .toBe         (false                                           ) ;
 	const changing = customHook(root, "stop", "enabled", "context");
 	expect(JSON.stringify(changing)                       ).not.toContain    ("hook error"                                    ) ;
-	expect(JSON.stringify(changing)                       )    .toContain    ("Stop: FAIL"                                    ) ;
+	expect(changing                                       )    .toEqual      ({}                                              ) ;
 	expect(latestStats(root)                              )    .toMatchObject({ cacheHits: 0, cacheMisses: 0, inspections: 1 }) ;
 	expect(existsSync(join(root, ".boxbox/context-count")))    .toBe         (false                                           ) ;
 }, 60_000);
@@ -445,10 +442,10 @@ test("an unchanged post reinspects after transient tool failure and caches the r
 	const source = "const a      =1 ;\nconst longer =2 ;\nconst third  =3 ;\n";
 	writeFileSync(join(root, "sample.ts"), source);
 	const first = customHook(root, "post", "enabled", "transient");
-	expect(JSON.stringify(first)).toContain("PostToolUse: FAIL");
+	expect(first).toEqual({});
 	expect(latestStats(root)).toMatchObject({ cacheHits: 0, cacheMisses: 1, inspections: 1 });
 	const recovered = customHook(root, "post", "enabled", "transient");
-	expect(JSON.stringify(recovered)                        ).toContain    ("PostToolUse: PASS"                             ) ;
+	expect(recovered                                        ).toEqual      ({}                                              ) ;
 	expect(latestStats(root)                                ).toMatchObject({ cacheHits: 0, cacheMisses: 1, inspections: 1 }) ;
 	expect(readFileSync(join(root, ".boxbox/count"), "utf8")).toBe         ("11"                                            ) ;
 	customHook(root, "post", "enabled", "transient");
@@ -467,7 +464,7 @@ test("the real approved hook keeps structural PipelineError recovery when anothe
 	expect(JSON.stringify(output)                       )        .toContain("[structural-prerequisite]"                               ) ;
 	expect(JSON.stringify(output)                       )        .toContain("Write/Refactor"                                          ) ;
 	expect(JSON.stringify(output)                       )        .toContain("owner=agent"                                             ) ;
-	expect(JSON.stringify(output)                       )        .toContain("second.ts (3 changed lines)"                             ) ;
+	expect(output.systemMessage                         )        .toContain("Code     6 lines changed (+6 / −6)"                      ) ;
 	expect(readFileSync(first, "utf8")                  )    .not.toBe     (initial                                                   ) ;
 	expect(readFileSync(first, "utf8")                  )        .toEndWith("interface Compact { a: string; b: number; c: boolean }\n") ;
 	expect(readFileSync(join(root, "second.ts"), "utf8")).not    .toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n"           ) ;

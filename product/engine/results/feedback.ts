@@ -1,8 +1,9 @@
 import      { createHash                                    } from "node:crypto"                     ;
-import      { closeSync, openSync, realpathSync             } from "node:fs"                         ;
-import      { isAbsolute, join, relative, resolve           } from "node:path"                       ;
+import      { closeSync, openSync                            } from "node:fs"                         ;
+import      { dirname, join                                 } from "node:path"                       ;
 import type { FileResult, ResultGroup                       } from "@/engine/results/file-result.ts" ;
 import type { SyntaxValidation                              } from "@/engine/inspection/syntax.ts"   ;
+import      { colorEnabled                                  } from "@/engine/operations/mode.ts"     ;
 import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"    ;
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"    ;
 
@@ -21,12 +22,6 @@ function claimMarker(marker: string): boolean {
 	closeSync(descriptor);
 
 	return true;
-}
-
-export function lifecyclePostFingerprint(setting: string, source: Record<string, string>): string {
-	const entries = Object.entries(source).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
-
-	return createHash("sha256").update(setting).update("\0").update(JSON.stringify(entries)).digest("hex");
 }
 
 interface Range {
@@ -64,9 +59,13 @@ interface FindingNote {
 }
 
 function sessionNotes(
-	directory: string, before: Readonly<Record<string, string>>, after: Readonly<Record<string, string>>,
-	workflow: Exclude<Workflow, "quiet">, changedRanges: (file: string) => readonly Range[],
-	checked: LifecycleReceiptV2["checked"], syntaxByFile: ReadonlyMap<string, SyntaxValidation>
+	directory     : string                             ,
+	before        : Readonly<Record<string, string>>   ,
+	after         : Readonly<Record<string, string>>   ,
+	workflow      : Exclude<Workflow, "quiet">         ,
+	changedRanges : (file: string) => readonly Range[] ,
+	checked       : LifecycleReceiptV2["checked"]      ,
+	syntaxByFile  : ReadonlyMap<string, SyntaxValidation>
 ): string {
 	const notes: FindingNote[] = [];
 	for (const { file, result } of checked) {
@@ -96,57 +95,58 @@ function sessionNotes(
 }
 
 
-export function alignmentMessage(aligned: LifecycleReceiptV2["aligned"]): string {
-	return aligned.length ? ` Aligned ${aligned.map(item => `${item.file} (${item.edits} changed lines)`).join(", ")}; re-read before editing.` : "";
+export function alignmentSummary(aligned: LifecycleReceiptV2["aligned"]): string | undefined {
+	if (aligned.length === 0) return undefined;
+
+	const folders = new Set(aligned.map(item => dirname(item.file)))       ;
+	const lines   = aligned.reduce((total, item) => total + item.edits, 0) ;
+
+	// A horizontal-only replacement preserves the number of physical lines.
+	const added   = `+${lines}`                                                                             ;
+	const removed = `−${lines}`                                                                             ;
+	const term    = process.env.TERM                                                                        ;
+	const color   = process.env.PLUGIN_DATA && term && term !== "dumb" && colorEnabled()                    ;
+	const diff    = color ? `\x1b[32m${added}\x1b[0m / \x1b[31m${removed}\x1b[0m` : `${added} / ${removed}` ;
+
+	return [
+		"┌─ BoxBox alignment",
+		`│ Folders  ${folders.size} affected`,
+		`│ Files    ${aligned.length} updated`,
+		`│ Code     ${lines} lines changed (${diff})`,
+		"└─",
+	].join("\n");
 }
 
 interface FeedbackContext {
-	readonly root            : string                                                    ;
-	readonly directory       : string                                                    ;
-	readonly mode            : "post" | "stop"                                           ;
-	readonly input           : { readonly cwd?: unknown; readonly editedFile?: unknown } ;
-	readonly before          : Readonly<Record<string, string>>                          ;
-	readonly after           : Readonly<Record<string, string>>                          ;
-	readonly receipt         : string                                                    ;
-	readonly record          : LifecycleReceiptV2                                        ;
-	readonly metrics         : { readonly inspected: number; readonly reused: number }   ;
-	readonly syntaxByFile    : ReadonlyMap<string, SyntaxValidation>                     ;
-	readonly currentWorkflow : () => Workflow                                            ;
-	readonly changedRanges   : (file: string) => readonly Range[]                        ;
+	readonly directory       : string                                ;
+	readonly mode            : "post" | "stop"                       ;
+	readonly before          : Readonly<Record<string, string>>      ;
+	readonly after           : Readonly<Record<string, string>>      ;
+	readonly record          : LifecycleReceiptV2                    ;
+	readonly syntaxByFile    : ReadonlyMap<string, SyntaxValidation> ;
+	readonly currentWorkflow : () => Workflow                        ;
+	readonly changedRanges   : (file: string) => readonly Range[]    ;
 }
 
 export function sessionFeedback(context: FeedbackContext): HookResponse {
-	const { root, directory, mode, input, before, after, receipt, record, metrics, syntaxByFile, changedRanges } = context;
-	const { state, mode: setting, event, checked, aligned, coverage: { groups, filesWithGroups } } = record;
-	const { inspected, reused } = metrics;
-
-	const edited   = input.editedFile                                                          ;
-	const editBase = typeof input.cwd === "string" && isAbsolute(input.cwd) ? input.cwd : root ;
-	let editPath   = typeof edited === "string" ? resolve(editBase, edited) : root             ;
-	try { editPath = realpathSync(editPath); }
-	catch { /* Deleted or unavailable edit targets retain their lexical scope; inspection is unchanged. */ }
-	const editRelative = relative(root, editPath)                                                                                                                                                                                                                         ;
-	const outside      = editRelative === ".." || editRelative.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`) || isAbsolute(editRelative)                                                                                                                   ;
-	const scope        = outside ? " Edited file is outside the session project; only session changes were checked." : ""                                                                                                                                                 ;
-	const attention    = checked.filter(item => item.result.summary.misaligned || item.result.summary.refused).map(item => item.file)                                                                                                                                     ;
-	const names        = attention.length ? ` attention=${attention.slice(0, 3).join(",")}${attention.length > 3 ? `,+${attention.length - 3}` : ""};` : ""                                                                                                               ;
-	const recovery     = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)))                                                                                                                                                                       ;
-	const recoveryText = recovery.issues.length ? ` Recovery:\n${renderRecovery(recovery)}` : ""                                                                                                                                                                          ;
-	const reason       = `[boxbox] ${event}: ${state}; checked=${checked.length}, inspected=${inspected}, reused=${reused}, groups=${groups}, filesWithGroups=${filesWithGroups}. ${receipt} mode=${setting};${names}${alignmentMessage(aligned)}${scope}${recoveryText}` ;
-
-	if (setting === "auto") {
-		const workflow = context.currentWorkflow();
-		const note = mode === "post" && workflow !== "quiet"
-			? sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile) : "";
-		const detail = note && recoveryText ? `${note}${recoveryText}` : note;
-		return detail ? { context: detail } : {};
+	const { directory, mode, before, after, record, syntaxByFile, changedRanges } = context;
+	const { mode: setting, checked, aligned } = record;
+	const summary = alignmentSummary(aligned);
+	if (summary) {
+		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ")                  ;
+		const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file))) ;
+		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                 ;
+		return { systemMessage: summary, context: recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail };
 	}
 
-	// Explicit inspection modes keep their established receipts and scope messages.
-	if (mode === "post" && state === "FAIL" && aligned.length === 0
-		&& !claimMarker(join(directory, `post-reported-${lifecyclePostFingerprint(setting, after)}`))) {
-		return {};
-	}
+	if (setting !== "auto" || mode !== "post") return {};
 
-	return mode === "stop" ? { systemMessage: reason } : { context: reason };
+	const workflow = context.currentWorkflow();
+	if (workflow === "quiet")                  return {};
+
+	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
+	if (!note)                                 return {};
+
+	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
+	return { context: recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note };
 }
