@@ -206,9 +206,9 @@ The session mode controls how hooks respond to the workflow you request.
 |---|---|
 | `auto` | Infer Write for new code, Align for explicit layout requests and Quiet for other work. Quiet records results silently. |
 | `off` | Skip inspection |
-| `check` | Inspect and report without changing source |
+| `check` | Record inspections without changing source |
 | `align` | After a matched tool call, attempt approved horizontal-only alignment and inspect again; Stop remains read-only |
-| `refactor` | Inspect and report; structural edits remain the agent's work |
+| `refactor` | Record inspections; structural edits remain the agent's work |
 
 ```bash
 boxbox mode
@@ -223,7 +223,11 @@ Project mode overrides the global default. A valid `BOXBOX_MODE` overrides both 
 `mode align` setting opts into approved alignment after an edit. Align inferred from the conversation only provides
 advisory notes. In automatic Write and Align, edit notes cover groups that intersect new or changed rows from the
 session. Auto stores a private baseline copy of tracked supported files in the hook data folder to compare rows.
-In a project without Git, row notes cover new files. Stop records its read-only check. Off skips snapshots and
+In a project without Git, row notes cover new files. Routine inspection receipts stay in local hook data.
+After BoxBox writes an alignment, the hook displays a compact summary with the number of affected folders and files
+and the number of changed lines. Replacing a line contributes one addition and one removal to the displayed diff
+counts. Codex plugin hooks color additions and removals in ANSI terminals. Set `NO_COLOR` or `BOXBOX_COLOR=0`
+for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and
 inspection. After turning Off back on, start a fresh session to receive edit notes.
 
 Run these commands through the host's configured plugin launcher if `boxbox` is unavailable in a separate terminal.

@@ -23,7 +23,7 @@ import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/c
 import      { recordInspection                     } from "@/engine/results/receipts.ts"                    ;
 import      { summarizeInspection                  } from "@/engine/results/summary.ts"                     ;
 import type { HookResponse                         } from "@/engine/results/feedback.ts"                    ;
-import      { alignmentMessage, sessionFeedback    } from "@/engine/results/feedback.ts"                    ;
+import      { alignmentSummary, sessionFeedback    } from "@/engine/results/feedback.ts"                    ;
 
 export interface LifecycleHookOptions {
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
@@ -38,7 +38,7 @@ export async function runSessionEvent(
 	mode      : SessionMode        ,
 	event     : string             ,
 	given     : string | undefined ,
-	readInput : () => SessionInput      ,
+	readInput : () => SessionInput ,
 	inspect   : Inspection         ,
 	options   : LifecycleHookOptions
 ): Promise<HookResponse> {
@@ -74,8 +74,10 @@ export async function runSessionEvent(
 			const message = error instanceof Error ? error.message : String(error);
 			return { context: `[boxbox] Approval request refused: ${message}` };
 		}
-		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}${alignmentMessage(progress.aligned)}`;
-		// Explicit modes report infrastructure failures and any alignment completed before the error.
+		const reason  = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}` ;
+		const summary = alignmentSummary(progress.aligned)                                               ;
+		if (summary) return { systemMessage: summary, context: reason };
+		// Explicit modes report infrastructure failures.
 		const silent = setting === "auto" && (progress.workflow === "quiet" || mode === "stop");
 		if (silent) return {};
 		return mode === "stop" ? { systemMessage: reason } : { context: reason };
@@ -128,10 +130,10 @@ async function applyApprovedAlignments(
 }
 
 async function inspectSessionChanges(
-	session  : SessionPaths & { readonly mode: "post" | "stop" }                                                               ,
-	input    : SessionInput ,
-	inspect  : Inspection                                                                                                      ,
-	options  : LifecycleHookOptions                                                                                            ,
+	session  : SessionPaths & { readonly mode: "post" | "stop" } ,
+	input    : SessionInput                                      ,
+	inspect  : Inspection                                        ,
+	options  : LifecycleHookOptions                              ,
 	progress : InspectionProgress
 ): Promise<HookResponse> {
 	const { root, directory, exclusions, baseline, setting, event, mode } = session;
@@ -155,9 +157,9 @@ async function inspectSessionChanges(
 	const metrics = await inspection.finish();
 	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
 	const record  = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned) ;
-	const receipt = recordInspection   (directory, record, metrics                                               ) ;
+	recordInspection(directory, record, metrics);
 	return sessionFeedback({
-		root, directory, mode, input, before, after, record, receipt, metrics, syntaxByFile,
+		directory, mode, before, after, record, syntaxByFile,
 		changedRanges(file) {
 			const ranges = sessionRanges(root, directory, file, before[file]);
 			return ranges.length && currentFileHash(root, file) !== after[file] ? [] : ranges;
