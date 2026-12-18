@@ -12,7 +12,7 @@ export interface HookResponse {
 	readonly systemMessage?: string;
 }
 
-function claimMarker(marker: string): boolean {
+export function claimMarker(marker: string): boolean {
 	let descriptor: number;
 	try { descriptor = openSync(marker, "wx", 0o600); }
 	catch (error) {

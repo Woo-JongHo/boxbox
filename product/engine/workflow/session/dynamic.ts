@@ -14,6 +14,7 @@ import { authoringGuideScope, resolveToolScopes } from "@/engine/workflow/sessio
 import { runSessionEvent } from "@/engine/workflow/session/events.ts";
 import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts";
 import type { Inspection } from "@/engine/inspection/cache/session-inspection.ts";
+import { claimMarker } from "@/engine/results/feedback.ts";
 import type { HookResponse } from "@/engine/results/feedback.ts";
 
 /** A null watch covers an identified project; otherwise only explicit paths are watched, including absent files. */
@@ -86,9 +87,10 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 	const currentScope = (root: string, directory: string, exclusions: ReadonlySet<string>) => snapshotWatch(root, readBaseline(join(directory, "baseline.json")).watch, exclusions, deadline) ;
 	try {
 		const { root, id } = sessionIdentity(undefined, input);
-		const cwd              = typeof input.cwd === "string" ? input.cwd : root                                                ;
-		const registered       = registeredSessionRoots(root, id)                                                                ;
-		const incompleteMarker = registered.length ? join(stateDirectory(registered[0]!, id), "coverage-incomplete") : undefined ;
+		const cwd              = typeof input.cwd === "string" ? input.cwd : root                                           ;
+		const registered       = registeredSessionRoots(root, id)                                                           ;
+		const markers          = registered.map(project => join(dirname(baselinePath(project, id)), "coverage-incomplete")) ;
+		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0]                                   ;
 		if (mode === "approval") {
 			if (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string") return {};
 			if (!input.prompt.startsWith("BoxBox ")) {
@@ -114,7 +116,9 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				if (!existsSync(baselinePath(project, id)) || resolveMode(project) === "off") continue;
 				responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope }));
 			}
-			if (registered.some(project => existsSync(join(dirname(baselinePath(project, id)), "coverage-incomplete")))) responses.push({ systemMessage: "[boxbox] Some tool write scopes remained incomplete in this session. Project receipts cover identified changes only." });
+			const unresolved = markers   .filter(marker => existsSync(marker)              ) ;
+			const delivered  = unresolved.some  (marker => existsSync(`${marker}-reported`)) ;
+			if (!delivered && unresolved.length && claimMarker(`${unresolved[0]}-reported`)) responses.push({ systemMessage: "[boxbox] Some tool write scopes remained incomplete in this session. Project receipts cover identified changes only." });
 			return mergeResponse(responses);
 		}
 		if (mode === "pre" && !input.remote) {

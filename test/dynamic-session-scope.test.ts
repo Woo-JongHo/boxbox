@@ -72,10 +72,10 @@ test("unknown or malformed tool input does not imply completed scope discovery",
 
 test("simple reads avoid scanning, while compound or potentially mutating commands stay incomplete", () => {
 	const root = repository(fixture(), "project");
-	for (const command of ["pwd", "ls -la", "cat file.ts", "rg -n 'hello world'", "git status --short"]) {
+	for (const command of ["pwd", "ls -la", "cat file.ts", "rg -n 'hello world'", "git status --short", "cat ~/.codex/woo.yaml; cat ~/.codex/coding-guidelines.md", "codex --version"]) {
 		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [], incomplete: false, files: [] });
 	}
-	for (const command of ["cat a.ts > b.ts", "ls && touch a.ts", "rg --pre script.ts foo", 'rg "--pre" script.ts foo', "pwd\ntouch a.ts", "ls $(touch a.ts)", "git -c alias.status=script status"]) {
+	for (const command of ["cat a.ts > b.ts", "cat ~/a.ts > b.ts", "codex --version && touch a.ts", "ls && touch a.ts", "rg --pre script.ts foo", 'rg "--pre" script.ts foo', "pwd\ntouch a.ts", "ls $(touch a.ts)", "git -c alias.status=script status"]) {
 		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [root], incomplete: true, files: [] });
 	}
 });

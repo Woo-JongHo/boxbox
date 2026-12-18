@@ -34,7 +34,7 @@ remain scoped to their actual projects, even when the host starts in a parent wo
 
 Recognized read-only commands do not create source baselines. Shell commands may write to paths that are not visible
 in their input, so BoxBox snapshots identified project scopes and literal standalone write targets within the hook
-budget. An unresolved scope is reported as incomplete, with a final session notice if any such tools occurred. Run an
+budget. An unresolved scope is reported as incomplete, with a deduplicated session notice if any such tools occurred. Run an
 explicit check on other affected files. A missing before-state is never reconstructed from only the post-tool state.
 The explicit-root CLI hook contract remains available for integrations that use a fixed project baseline.
 

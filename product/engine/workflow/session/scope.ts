@@ -58,11 +58,13 @@ function directPaths(tool: string | undefined, input: Record<string, unknown>): 
 }
 
 /** Recognize simple literal shell words; never expand substitutions, redirects, or shell syntax. */
-function literalWords(command: unknown): string[] | undefined {
-	if (typeof command !== "string" || /[;|&<>$`\\\n\r(){}*?\[\]~!]/u.test(command)) return undefined;
+function literalWords(command: unknown, allowHome = false): string[] | undefined {
+	if (typeof command !== "string" || /[;|&<>$`\\\n\r(){}*?\[\]!]/u.test(command))                                       return undefined;
 	const words = command.trim().match(/"[^"\n]*"|'[^'\n]*'|[^\s"']+/gu) ?? [];
-	if (words.join(" ") !== command.trim().replace(/\s+/gu, " ")) return undefined;
-	return words.map(word => /^["'].*["']$/u.test(word) ? word.slice(1, -1) : word);
+	if (words.join(" ") !== command.trim().replace(/\s+/gu, " "))                                                         return undefined;
+	const values = words.map(word => /^["'].*["']$/u.test(word) ? word.slice(1, -1) : word);
+	if (values.some(word => word.includes("~") && (!allowHome || !word.startsWith("~/") || word.slice(2).includes("~")))) return undefined;
+	return values;
 }
 
 function trustedLauncherArgs(words: readonly string[]): readonly string[] | undefined {
@@ -106,7 +108,7 @@ function readOnlyGit(args: readonly string[]): boolean {
 
 /** Skip simple read-only commands without executing or expanding shell syntax. */
 function isReadOnlyCommand(command: unknown): boolean {
-	const words = literalWords(command);
+	const words = literalWords(command, true);
 	if (!words)                                            return false;
 	const [name, ...args] = words;
 	if (name === "pwd" || name === "ls" || name === "cat") return true;
@@ -117,6 +119,7 @@ function isReadOnlyCommand(command: unknown): boolean {
 	if (name === "rg" && !process.env.RIPGREP_CONFIG_PATH)
 		return args.every(arg => !arg.startsWith("-") || ["-n", "-l", "-i", "-F", "-g", "--glob", "--files", "--hidden", "--no-config"].includes(arg));
 	if (name === "git") return readOnlyGit(args);
+	if (name === "codex") return args.length === 1 && args[0] === "--version";
 	return readOnlyBoxBox(words);
 }
 
