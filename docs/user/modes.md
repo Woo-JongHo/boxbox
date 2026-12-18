@@ -34,7 +34,7 @@ remain scoped to their actual projects, even when the host starts in a parent wo
 
 Recognized read-only commands do not create source baselines. Shell commands may write to paths that are not visible
 in their input, so BoxBox snapshots identified project scopes and literal standalone write targets within the hook
-budget. An unresolved scope is reported as incomplete, with a final session notice if any such tools occurred. Run an
+budget. An unresolved scope is reported as incomplete, with a deduplicated session notice if any such tools occurred. Run an
 explicit check on other affected files. A missing before-state is never reconstructed from only the post-tool state.
 The explicit-root CLI hook contract remains available for integrations that use a fixed project baseline.
 
@@ -245,10 +245,11 @@ Project mode overrides the global default. A valid `BOXBOX_MODE` overrides both 
 advisory notes. In automatic Write and Align, edit notes cover groups that intersect new or changed rows from the
 session. Auto stores a private baseline copy of tracked supported files in the hook data folder to compare rows.
 In a project without Git, row notes cover new files. Routine inspection receipts stay in local hook data.
-After BoxBox writes an alignment, the hook displays a compact summary with the number of affected folders and files
-and the number of changed lines. Replacing a line contributes one addition and one removal to the displayed diff
-counts. Codex plugin hooks color additions and removals in ANSI terminals. Set `NO_COLOR` or `BOXBOX_COLOR=0`
-for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and
+During dynamic host sessions, the agent announces meaningful authoring and explicit verification stages in normal
+conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
+checks of the same source and routine reads remain quiet. Explicit-root integrations retain the compact alignment
+summary with affected folders, files and changed lines. Replacing a line contributes one addition and one removal
+to the displayed diff counts. Supported terminals color these counts; set `NO_COLOR` or `BOXBOX_COLOR=0` for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and
 inspection. After turning Off back on, start a fresh session to receive edit notes.
 
 Run these commands through the host's configured plugin launcher if `boxbox` is unavailable in a separate terminal.

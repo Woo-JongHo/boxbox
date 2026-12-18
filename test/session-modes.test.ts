@@ -80,6 +80,7 @@ const align = async (project, file) => {
 };
 await lifecycleHook([event], inspect, {
  ...(process.env.TEST_VERSION ? {version: process.env.TEST_VERSION} : {}),
+ conversationFeedback: process.env.TEST_CONVERSATION === "1",
  ...(process.env.TEST_CALLBACK === "0" ? {} : {align}),
 });
 `;
@@ -177,6 +178,20 @@ test("align records actual changed lines from the approved callback and rechecks
 	expect(output.systemMessage                                                 ).toContain      ("Files    1 updated"                                                                                                ) ;
 	expect(hook(value, "stop", "align")                                         ).toEqual        ({}                                                                                                                  ) ;
 	expect(baseline(value)                                                      ).toBe           (before                                                                                                              ) ;
+}, 60_000);
+
+test("conversational feedback reports confirmed alignment without a routine warning", () => {
+	const value = fixture()                  ;
+	const env   = { TEST_CONVERSATION: "1" } ;
+	hook(value, "session", "align", { env });
+	writeFileSync(join(value.root, "sample.py"), SOURCE);
+	const output = hook  (value, "post", "align", { env }) ;
+	const record = latest(value                          ) ;
+	expect(record.automaticFixPerformed).toBe(true);
+	expect(output.systemMessage).toBeUndefined();
+	expect(JSON.stringify(output)               ).toContain(`Confirmed alignment: 1 files, ${record.aligned[0]?.edits} lines changed`) ;
+	expect(hook(value, "post", "align", { env })).toEqual  ({}                                                                       ) ;
+	expect(hook(value, "stop", "align", { env })).toEqual  ({}                                                                       ) ;
 }, 60_000);
 
 test("alignment summaries style diff counts on Codex terminals and retain plain-text fallbacks", () => {

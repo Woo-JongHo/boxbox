@@ -28,9 +28,10 @@ import      { alignmentSummary, sessionFeedback    } from "@/engine/results/feed
 export interface LifecycleHookOptions {
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
-	readonly inspectionContext? : (root: string, files: readonly string[]) => string | null | Promise<string | null>             ;
-	readonly scopedSnapshot?    : (root: string, directory: string, exclusions: ReadonlySet<string>) => Snapshot                 ;
-	readonly align?             : (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }> ;
+	readonly inspectionContext?    : (root: string, files: readonly string[]) => string | null | Promise<string | null>             ;
+	readonly conversationFeedback? : boolean                                                                                        ;
+	readonly scopedSnapshot?       : (root: string, directory: string, exclusions: ReadonlySet<string>) => Snapshot                 ;
+	readonly align?                : (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }> ;
 }
 
 type SessionMode = "approval" | "post" | "stop";
@@ -162,6 +163,7 @@ async function inspectSessionChanges(
 	recordInspection(directory, record, metrics);
 	return sessionFeedback({
 		directory, mode, before, after, record, syntaxByFile,
+		conversation: options.conversationFeedback,
 		changedRanges(file) {
 			const ranges = sessionRanges(root, directory, file, before[file]);
 			return ranges.length && currentFileHash(root, file) !== after[file] ? [] : ranges;

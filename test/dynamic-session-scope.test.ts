@@ -1,8 +1,8 @@
-import { afterEach, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { authoringGuideScope, projectScope, resolveToolScopes } from "@/engine/workflow/session/scope.ts";
+import      { afterEach, expect, test                                     } from "bun:test"                           ;
+import      { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs"                            ;
+import      { tmpdir                                                      } from "node:os"                            ;
+import      { join                                                        } from "node:path"                          ;
+import      { authoringGuideScope, projectScope, resolveToolScopes        } from "@/engine/workflow/session/scope.ts" ;
 
 const fixtures: string[] = [];
 afterEach(() => {
@@ -72,11 +72,44 @@ test("unknown or malformed tool input does not imply completed scope discovery",
 
 test("simple reads avoid scanning, while compound or potentially mutating commands stay incomplete", () => {
 	const root = repository(fixture(), "project");
-	for (const command of ["pwd", "ls -la", "cat file.ts", "rg -n 'hello world'", "git status --short"]) {
+	for (const command of ["pwd", "ls -la", "cat file.ts", "rg -n 'hello world'", "git status --short", "cat ~/.codex/woo.yaml; cat ~/.codex/coding-guidelines.md", "codex --version"]) {
 		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [], incomplete: false, files: [] });
 	}
-	for (const command of ["cat a.ts > b.ts", "ls && touch a.ts", "rg --pre script.ts foo", 'rg "--pre" script.ts foo', "pwd\ntouch a.ts", "ls $(touch a.ts)", "git -c alias.status=script status"]) {
+	for (const command of ["cat a.ts > b.ts", "cat ~/a.ts > b.ts", "codex --version && touch a.ts", "ls && touch a.ts", "rg --pre script.ts foo", 'rg "--pre" script.ts foo', "pwd\ntouch a.ts", "ls $(touch a.ts)", "git -c alias.status=script status"]) {
 		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [root], incomplete: true, files: [] });
+	}
+});
+
+test("read-only pipelines and quoted search patterns avoid scanning", () => {
+	const workspace = fixture   ()                     ;
+	const project   = repository(workspace, "project") ;
+
+	for (const command of [
+		"rg --files | head -100",
+		"rg --files -g '!node_modules'",
+		"rg --files -g '*.ts' | head -100",
+		'rg --files -g "*.ts" | head -100',
+		"rg -n 'foo|bar' | head -100",
+		"pwd; rg --files -g '!vendor' | head -100; ls -la",
+	]) {
+		for (const cwd of [workspace, project]) {
+			expect(resolveToolScopes(cwd, "Bash", { command })).toEqual({ roots: [], incomplete: false, files: [] });
+		}
+	}
+
+	for (const command of [
+		"rg --files | tee files.txt",
+		"rg --files | head -100 > files.txt",
+		"rg --files | unknown",
+		"rg --files || head -100",
+		"rg --files |& head -100",
+		"rg --files |",
+		"rg --files -g *.ts",
+		'rg -n "$(touch a.ts)" | head -100',
+		"rg --files | rg --pre script.ts foo",
+		"rg --files | head -100; touch a.ts",
+	]) {
+		expect(resolveToolScopes(project, "Bash", { command }).incomplete).toBe(true);
 	}
 });
 

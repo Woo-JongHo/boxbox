@@ -43,9 +43,10 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 		writeFileSync(existing, original);
 		writeFileSync(join(a, "unrelated.ts"), "const unrelated = 99;\n");
 		const start = f.hook("session", f.root);
-		expect(start.hookSpecificOutput.additionalContext).toContain("before composing code");
-		expect(existsSync(f.baseline(f.root))).toBe(false);
-		const read = { tool_name: "Bash", tool_use_id: "read", tool_input: { command: "pwd" } };
+		expect(start.hookSpecificOutput.additionalContext).toContain("before composing code"         ) ;
+		expect(start.hookSpecificOutput.additionalContext).toContain("normal conversational progress") ;
+		expect(existsSync(f.baseline(f.root))            ).toBe     (false                           ) ;
+		const read = { tool_name: "Bash", tool_use_id: "read", tool_input: { command: "cat ~/.codex/woo.yaml; cat ~/.codex/coding-guidelines.md; codex --version" } };
 		expect(f.hook("pre", a, read)   ).toEqual({}   ) ;
 		expect(f.hook("post", a, read)  ).toEqual({}   ) ;
 		expect(existsSync(f.baseline(a))).toBe   (false) ;
@@ -55,13 +56,34 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 		expect(JSON.parse(readFileSync(f.baseline(b), "utf8"))).toMatchObject({ watch: ["created.ts"], hashes: {} }                                ) ;
 		writeFileSync(existing, original.replace("1", "5"));
 		writeFileSync(added, original);
-		f.hook("post", f.root, patch);
-		expect(f.receipts(a).at(-1)?.files).toEqual(["existing.ts"]);
-		expect(f.receipts(b).at(-1)?.files).toEqual(["created.ts"]);
+		const checked = f.hook("post", f.root, patch);
+		expect(checked.hookSpecificOutput.additionalContext).toContain("Inspection result:");
+		expect(checked.systemMessage).toBeUndefined();
+		f.hook("pre", f.root, patch);
+		expect(f.hook("post", f.root, patch)).toEqual({}             ) ;
+		expect(f.receipts(a).at(-1)?.files  ).toEqual(["existing.ts"]) ;
+		expect(f.receipts(b).at(-1)?.files  ).toEqual(["created.ts"] ) ;
 		f.hook("stop", f.root);
 		expect(f.receipts(a).some(receipt => receipt.event === "Stop")).toBe(true ) ;
 		expect(f.receipts(b).some(receipt => receipt.event === "Stop")).toBe(true ) ;
 		expect(existsSync(f.baseline(f.root))                         ).toBe(false) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("read-only pipelines and quoted glob patterns complete without hook warnings", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("project");
+		writeFileSync(join(project, "source.ts"), "const value = 1;\n");
+		f.hook("session", f.root);
+		for (const [index, command] of ["rg --files | head -100", "rg --files -g '!node_modules'"].entries()) {
+			const read = { tool_name: "Bash", tool_use_id: `read-${index}`, tool_input: { command } };
+			expect(f.hook("pre", f.root, read)).toEqual({});
+			expect(f.hook("post", f.root, read)).toEqual({});
+			expect(f.hook("stop", f.root).systemMessage).toBeUndefined();
+		}
+		expect(existsSync(f.baseline(project))).toBe(false);
+		expect(existsSync(f.baseline(f.root))).toBe(false);
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -98,6 +120,14 @@ test("arbitrary parent shell does not scan unrelated projects and reports incomp
 		expect(result.hookSpecificOutput.additionalContext).toContain("write scope could not be fully determined") ;
 		expect(existsSync(f.baseline(project))            ).toBe     (false                                      ) ;
 		expect(existsSync(f.baseline(f.root))             ).toBe     (false                                      ) ;
+		expect(f.hook("stop", f.root).systemMessage       ).toContain("tool write scopes remained incomplete"    ) ;
+		const edit = { tool_name: "Write", tool_use_id: "later-edit", tool_input: { file_path: join(project, "source.py") } };
+		f.hook("pre", f.root, edit);
+		writeFileSync(join(project, "source.py"), "a = 2\n");
+		f.hook("post", f.root, edit);
+		f.hook("pre", f.root, command);
+		expect(f.hook("post", f.root, command)).toEqual({});
+		expect(f.hook("stop", f.root).systemMessage).toBeUndefined();
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -172,6 +202,8 @@ test("shell writes across known projects and standalone paths preserve scoped be
 		expect(f.receipts(f.root).at(-1)?.files                          ).toEqual  (["standalone.py"]                      ) ;
 		expect(JSON.parse(readFileSync(f.baseline(f.root), "utf8")).watch).toEqual  (["standalone.py"]                      ) ;
 		expect(f.hook("stop", f.root).systemMessage                      ).toContain("tool write scopes remained incomplete") ;
+		expect(f.hook("stop", f.root).systemMessage).toBeUndefined();
+		expect([f.root, a, b].some(project => existsSync(join(f.directory(project), "coverage-incomplete")))).toBe(true);
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 

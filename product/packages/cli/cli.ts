@@ -70,7 +70,7 @@ import type { PublicLanguage                } from "@/engine/operations/config.t
 import      { PYTHON_AXIS_NOTES             } from "@/engine/inspection/languages/python/core/08_kind-vocabulary.ts" ;
 import      { guardedRun, guardStatus       } from "@/engine/workflow/guarded-run.ts"                                ;
 
-export const CLI_VERSION = "0.2.11";
+export const CLI_VERSION = "0.2.12";
 
 const HELP = `Usage: boxbox <command> [options]
 
