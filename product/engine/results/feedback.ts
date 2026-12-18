@@ -118,6 +118,7 @@ export function alignmentSummary(aligned: LifecycleReceiptV2["aligned"]): string
 }
 
 interface FeedbackContext {
+	readonly conversation?   : boolean                               ;
 	readonly directory       : string                                ;
 	readonly mode            : "post" | "stop"                       ;
 	readonly before          : Readonly<Record<string, string>>      ;
@@ -128,25 +129,44 @@ interface FeedbackContext {
 	readonly changedRanges   : (file: string) => readonly Range[]    ;
 }
 
+function inspectionFeedback(context: FeedbackContext): string {
+	const { directory, record, after } = context;
+	if (!record.files.length || (record.mode === "auto" && context.currentWorkflow() === "quiet")) return "";
+
+	const files       = record.files.map(file => [file, after[file]])                                                 ;
+	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex") ;
+	if (!claimMarker(join(directory, `inspection-${fingerprint}`))) return "";
+
+	return `[boxbox] Inspection result: ${record.state}; ${record.checked.length} checked files, ${record.unsupported.length} unsupported, ${record.deleted.length} deleted. Use this evidence in the task's conversational summary when relevant.`;
+}
+
 export function sessionFeedback(context: FeedbackContext): HookResponse {
-	const { directory, mode, before, after, record, syntaxByFile, changedRanges } = context;
+	const { directory, mode, before, after, record, syntaxByFile, changedRanges, conversation } = context;
 	const { mode: setting, checked, aligned } = record;
-	const summary = alignmentSummary(aligned);
+	const inspectionNote = conversation && mode === "post" ? inspectionFeedback(context) : "" ;
+	const summary        = alignmentSummary(aligned)                                          ;
 	if (summary) {
-		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ")                  ;
-		const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file))) ;
-		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                 ;
-		return { systemMessage: summary, context: recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail };
+		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ")                            ;
+		const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)))           ;
+		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                           ;
+		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail ;
+		if (conversation && mode === "post") {
+			const lines = aligned.reduce((total, item) => total + item.edits, 0);
+			return { context: `[boxbox] Confirmed alignment: ${aligned.length} files, ${lines} lines changed. Inspection result: ${record.state}. Report the actual result once in normal conversation. ${message}` };
+		}
+		return { systemMessage: summary, context: message };
 	}
 
-	if (setting !== "auto" || mode !== "post") return {};
+	if (mode !== "post")      return {};
+
+	if (setting !== "auto")   return inspectionNote ? { context: inspectionNote } : {};
 
 	const workflow = context.currentWorkflow();
-	if (workflow === "quiet")                  return {};
+	if (workflow === "quiet") return {};
 
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
-	if (!note)                                 return {};
+	if (!note)                return inspectionNote ? { context: inspectionNote } : {};
 
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
-	return { context: recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note };
+	return { context: [inspectionNote, recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note].filter(Boolean).join("\n") };
 }

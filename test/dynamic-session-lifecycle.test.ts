@@ -43,8 +43,9 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 		writeFileSync(existing, original);
 		writeFileSync(join(a, "unrelated.ts"), "const unrelated = 99;\n");
 		const start = f.hook("session", f.root);
-		expect(start.hookSpecificOutput.additionalContext).toContain("before composing code");
-		expect(existsSync(f.baseline(f.root))).toBe(false);
+		expect(start.hookSpecificOutput.additionalContext).toContain("before composing code"         ) ;
+		expect(start.hookSpecificOutput.additionalContext).toContain("normal conversational progress") ;
+		expect(existsSync(f.baseline(f.root))            ).toBe     (false                           ) ;
 		const read = { tool_name: "Bash", tool_use_id: "read", tool_input: { command: "cat ~/.codex/woo.yaml; cat ~/.codex/coding-guidelines.md; codex --version" } };
 		expect(f.hook("pre", a, read)   ).toEqual({}   ) ;
 		expect(f.hook("post", a, read)  ).toEqual({}   ) ;
@@ -55,9 +56,13 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 		expect(JSON.parse(readFileSync(f.baseline(b), "utf8"))).toMatchObject({ watch: ["created.ts"], hashes: {} }                                ) ;
 		writeFileSync(existing, original.replace("1", "5"));
 		writeFileSync(added, original);
-		f.hook("post", f.root, patch);
-		expect(f.receipts(a).at(-1)?.files).toEqual(["existing.ts"]);
-		expect(f.receipts(b).at(-1)?.files).toEqual(["created.ts"]);
+		const checked = f.hook("post", f.root, patch);
+		expect(checked.hookSpecificOutput.additionalContext).toContain("Inspection result:");
+		expect(checked.systemMessage).toBeUndefined();
+		f.hook("pre", f.root, patch);
+		expect(f.hook("post", f.root, patch)).toEqual({}             ) ;
+		expect(f.receipts(a).at(-1)?.files  ).toEqual(["existing.ts"]) ;
+		expect(f.receipts(b).at(-1)?.files  ).toEqual(["created.ts"] ) ;
 		f.hook("stop", f.root);
 		expect(f.receipts(a).some(receipt => receipt.event === "Stop")).toBe(true ) ;
 		expect(f.receipts(b).some(receipt => receipt.event === "Stop")).toBe(true ) ;

@@ -107,14 +107,14 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				return pending.correlation === reply.correlation && pending.digest === reply.digest;
 			});
 			if (matches.length !== 1) return { context: "[boxbox] Approval request refused: No unique matching active request" };
-			return runSessionEvent(mode, event, matches[0], () => input, inspect, { ...options, scopedSnapshot: currentScope });
+			return runSessionEvent(mode, event, matches[0], () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true });
 		}
 		if (!registered.length) return { context: "[boxbox] Session registration unavailable; automatic change coverage is incomplete." };
 		if (mode === "stop") {
 			const responses: HookResponse[] = [];
 			for (const project of registered) {
 				if (!existsSync(baselinePath(project, id)) || resolveMode(project) === "off") continue;
-				responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope }));
+				responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true }));
 			}
 			const unresolved = markers   .filter(marker => existsSync(marker)              ) ;
 			const delivered  = unresolved.some  (marker => existsSync(`${marker}-reported`)) ;
@@ -149,7 +149,7 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				responses.push({ context: `[boxbox] Before-state unavailable for ${project}; automatic change coverage is incomplete. Run an explicit check on affected files.` });
 				continue;
 			}
-			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope }));
+			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true }));
 		}
 		if (mode === "pre" && token && (scope.roots.length || scope.incomplete)) {
 			stateDirectory(root, id);
