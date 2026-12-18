@@ -107,6 +107,12 @@ Every check and fix goes through the bundled launcher. The standard shim require
 
 ## Write and Refactor
 
+When BoxBox is enabled in auto or refactor mode, normal code-writing requests use this guidance before composing a
+change, even without an explicit BoxBox request. Resolve the actual target project and query `mode --json` from that
+project. Use the configured launcher in that project for the file-specific guide below. Reuse guidance for the same
+file while its approved rules remain current; refresh it when the target or approval context changes. Standalone
+files use their own working scope. Skip this authoring step for read-only tasks and respect off, Check, and Align.
+
 1. Run `guide --authoring --brief --json` before composing a change. Use `guide --authoring --json` when rule text or
    examples are needed. For TypeScript the full response also returns
    `columnSets` (every registered kind with its ordered columns; `approved` marks kinds an approved rule covers; `{i}`
@@ -242,9 +248,11 @@ Read the documents in this folder when a judgment is needed.
 
 ## Authoring hooks
 
-The default `auto` setting uses the current request to choose a session workflow. When SessionStart supplies a
-session key, run `hooks workflow <session-key> author` for new code, `hooks workflow <session-key> align` for an
-explicit alignment request, or `hooks workflow <session-key> quiet` for unrelated work. Use the configured launcher
+The default `auto` setting uses the current request to choose a session workflow. The dynamic pre-tool hook selects
+Write for the actual project when the configured launcher invokes `guide --authoring` before code composition.
+When SessionStart supplies a session key, explicit workflow selection remains available: `hooks workflow <session-key>
+author` for new code, `hooks workflow <session-key> align` for an explicit alignment request, or `hooks workflow
+<session-key> quiet` for unrelated work. Use the configured launcher
 described above. Choose Quiet when the request is unrelated or the task changes. An explicit Check or Refactor
 request still selects its workflow. If the user asks to turn BoxBox off, run `boxbox mode off` through that launcher.
 

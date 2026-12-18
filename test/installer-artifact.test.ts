@@ -158,12 +158,12 @@ test("Windows native host discovery, permanent paths and PowerShell quotes suppo
 	for (const version of ["20.22.3", "22.22.2", "22.21.9"]) expect(platform.supportedNode(version)).toBe(false);
 	const command = platform.engineCommand (executable, "C:\\A Person's Files\\BoxBox\\plugin\\scripts\\boxbox.mjs", true                                        ) ;
 	const skill   = platform.configureSkill("```bash\n@BOXBOX_ENGINE_COMMAND@ doctor\n```\n```bash\n@BOXBOX_ENGINE_COMMAND@ check\n```", command, undefined, true) ;
-	expect(skill.match(/```powershell/gu)?.length                     )    .toBe     (2                                                                                                     ) ;
-	expect(skill                                                      )    .toContain("& 'C:\\Program Files\\nodejs\\node.exe' 'C:\\A Person''s Files\\BoxBox\\plugin\\scripts\\boxbox.mjs'") ;
-	expect(skill                                                      ).not.toContain("@BOXBOX_ENGINE_COMMAND@"                                                                             ) ;
-	expect(platform.powershellQuote("C:\\A‘B’C‚D‛E'F\\BoxBox")        )    .toBe     ("'C:\\A‘‘B’’C‚‚D‛‛E''F\\BoxBox'"                                                                      ) ;
-	expect(platform.hookCommands(executable, "session").commandWindows)    .toBe     ("& 'C:\\Program Files\\nodejs\\node.exe' \"$env:PLUGIN_ROOT/scripts/boxbox.mjs\" hook session"        ) ;
-	expect(platform.hookCommands(executable, "post", "claude")        )    .toEqual  ({ command: executable, args: ["${CLAUDE_PLUGIN_ROOT}/scripts/boxbox.mjs", "hook", "post"] }           ) ;
+	expect(skill.match(/```powershell/gu)?.length                     )    .toBe     (2                                                                                                                  ) ;
+	expect(skill                                                      )    .toContain("& 'C:\\Program Files\\nodejs\\node.exe' 'C:\\A Person''s Files\\BoxBox\\plugin\\scripts\\boxbox.mjs'"             ) ;
+	expect(skill                                                      ).not.toContain("@BOXBOX_ENGINE_COMMAND@"                                                                                          ) ;
+	expect(platform.powershellQuote("C:\\A‘B’C‚D‛E'F\\BoxBox")        )    .toBe     ("'C:\\A‘‘B’’C‚‚D‛‛E''F\\BoxBox'"                                                                                   ) ;
+	expect(platform.hookCommands(executable, "session").commandWindows)    .toBe     ("& 'C:\\Program Files\\nodejs\\node.exe' \"$env:PLUGIN_ROOT/scripts/boxbox.mjs\" hook session --dynamic"           ) ;
+	expect(platform.hookCommands(executable, "post", "claude")        )    .toEqual  ({ command: executable, args: ["${CLAUDE_PLUGIN_ROOT}/scripts/boxbox.mjs", "hook", "post", "--dynamic"] }           ) ;
 	const koreanProfile = "C:\\Users\\\uD64D\uAE38\uB3D9\\AppData\\Local";
 	expect(platform.installationRoot(VERSION, "claude", { windows: true, environment: { LOCALAPPDATA: koreanProfile } })).toBe(`${koreanProfile}\\BoxBox\\Claude\\${VERSION}`);
 	const literal = "$& | $` | $' | $$";
@@ -316,8 +316,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(JSON.parse(String(doctor.stdout))).toMatchObject({ command: "doctor", ok: true, runtimeUsable: true, releaseReady: false });
 		const hooks = JSON.parse(readFileSync(join(plugin, "hooks/hooks.json"), "utf8"));
 		const hook = (event: string) => {
-			const spec    = hooks.hooks[event][0].hooks[0]                                                                                                                                                                                                                                    ;
-			const options = { cwd: targetProject, input: JSON.stringify({ session_id: host, cwd: targetProject, tool_name: "apply_patch" }), env: { ...env, ...(host === "codex" ? { PLUGIN_ROOT: plugin, PLUGIN_DATA: data } : { CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PLUGIN_DATA: data }) } } ;
+			const spec    = hooks.hooks[event][0].hooks[0]                                                                                                                                                                                                                                                                                                                                                                                                                         ;
+			const options = { cwd: targetProject, input: JSON.stringify({ session_id: host, cwd: targetProject, hook_event_name: event, tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Add File: sample.ts\n+const a = make(1);\n+const longer = make(22);\n+const mid = make(333);\n*** End Patch" } }), env: { ...env, ...(host === "codex" ? { PLUGIN_ROOT: plugin, PLUGIN_DATA: data } : { CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PLUGIN_DATA: data }) } } ;
 			return host === "claude" ? run(spec.command, spec.args.map((arg: string) => arg.replaceAll("${CLAUDE_PLUGIN_ROOT}", plugin)), options) : run("/bin/sh", ["-c", spec.command], options);
 		};
 		if (host === "claude") {
@@ -331,6 +331,7 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expectStatus(run(node, [launcher, "hooks", "workflow", workflowKey!, "author"], { cwd: targetProject, env }), 0);
 		const target  = join(targetProject, "sample.ts")                                         ;
 		const content = "const a = make(1);\nconst longer = make(22);\nconst mid = make(333);\n" ;
+		expectStatus(hook("PreToolUse"), 0);
 		writeFileSync(target, content);
 		const check = run(node, [launcher, "check", "--file", "sample.ts", "--json"], { cwd: targetProject, env });
 		expectStatus(check, 1);

@@ -4,6 +4,7 @@ import      {
               lstatSync            ,
               mkdirSync            ,
               readFileSync         ,
+              readdirSync          ,
               renameSync           ,
               realpathSync         ,
               statSync             ,
@@ -18,17 +19,23 @@ import      {
               resolve              ,
               sep
                                      } from "node:path"                   ;
+import      { projectScope           } from "@/engine/workflow/session/scope.ts";
 import      { resolveMode            } from "@/engine/operations/mode.ts" ;
+
+export const authoringInstruction = "The startup mode applies to the launch scope. For ordinary code-writing requests, determine the actual target project before composing each change. From that project use the configured BoxBox launcher (see the BoxBox skill) with mode --json. In auto or refactor mode, run guide --file <target> --authoring --brief --json before composing code, including new files, and apply the returned approved rules. Query again when the target or its approved rules change. Respect off and explicitly selected Check or Align workflows. For read-only tasks, skip authoring guidance. A missing guide result is not verified guidance.";
 
 export type Workflow = "author" | "align" | "quiet";
 
 export interface SessionInput {
-	readonly id?      : unknown ;
-	readonly event?   : unknown ;
-	readonly prompt?  : unknown ;
-	readonly cwd?     : unknown ;
-	readonly project? : unknown ;
-	readonly tool?    : string  ;
+	readonly id?        : unknown ;
+	readonly event?     : unknown ;
+	readonly prompt?    : unknown ;
+	readonly cwd?       : unknown ;
+	readonly project?   : unknown ;
+	readonly tool?      : string  ;
+	readonly toolInput? : unknown ;
+	readonly toolId?    : unknown ;
+	readonly remote?    : boolean ;
 }
 
 /** Use host plugin data when provided; direct CLI hooks fall back to project-local receipts. */
@@ -154,9 +161,12 @@ export function activeApprovalSession(start: string, key: string): { root: strin
 	const data = Buffer.from(parts[2]!, "base64url").toString("utf8");
 	if (!isAbsolute(data)) throw new Error("Invalid approval session directory");
 
-	const root = sessionRoot(realpathSync(start), parts[1]!, data);
+	const canonical = realpathSync(start)                                                                      ;
+	const dynamic   = registeredSessionRoots(canonical, parts[1]!, data).length > 0                            ;
+	const root      = dynamic ? projectScope(canonical) ?? canonical : sessionRoot(canonical, parts[1]!, data) ;
 	if (resolveMode(root) === "off") throw new Error("Approval session is disabled in mode off");
 	if (!isExternalApprovalData(root, data)) throw new Error("Approval data must be outside the workspace");
+	if (dynamic) return { root, directory: registerSessionScope(root, parts[1]!, data) };
 	const baseline = baselinePath(root, parts[1]!, data);
 	if (!existsSync(baseline)) throw new Error("No matching active BoxBox session");
 	const directory = stateDirectory(root, parts[1]!, data) ;
@@ -164,6 +174,34 @@ export function activeApprovalSession(start: string, key: string): { root: strin
 	if (!status.isFile() || status.isSymbolicLink()) throw new Error("Unsafe approval session baseline");
 
 	return { root, directory };
+}
+
+/** Scope markers are host-owned and bind an existing session to its canonical project path. */
+export function registeredSessionRoots(root: string, id: string, data = pluginData()): string[] {
+	if (!data) return lstatSync(join(dirname(baselinePath(root, id, data)), "registration.json"), { throwIfNoEntry: false })?.isFile() ? [root] : [];
+	if (!isAbsolute(data)) throw new Error("Plugin data must be an absolute path");
+	const hooks = join(data, "hooks");
+	if (!existsSync(hooks)) return [];
+	const roots: string[] = [];
+	for (const entry of readdirSync(hooks, { withFileTypes: true })) {
+		if (!entry.isDirectory() || !/^[a-f0-9]{16}$/u.test(entry.name)) continue;
+		const directory = join(hooks, entry.name, id);
+		if (!lstatSync(directory, { throwIfNoEntry: false })?.isDirectory()) continue;
+		const marker = join     (directory, "registration.json"   ) ;
+		const status = lstatSync(marker, { throwIfNoEntry: false }) ;
+		if (!status?.isFile() || status.size > 65_536) continue;
+		const candidate = JSON.parse(readFileSync(marker, "utf8")).root;
+		if (typeof candidate !== "string" || !isAbsolute(candidate) || !existsSync(candidate)) continue;
+		if (realpathSync(candidate) !== candidate || createHash("sha256").update(candidate).digest("hex").slice(0, 16) !== entry.name) continue;
+		roots.push(candidate);
+	}
+	return roots;
+}
+
+export function registerSessionScope(root: string, id: string, data = pluginData()): string {
+	const directory = stateDirectory(root, id, data);
+	writePrivateFile(join(directory, "registration.json"), JSON.stringify({ root }));
+	return directory;
 }
 
 export function readWorkflow(directory: string): Workflow {

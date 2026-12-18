@@ -28,8 +28,9 @@ import      { alignmentSummary, sessionFeedback    } from "@/engine/results/feed
 export interface LifecycleHookOptions {
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
-	readonly inspectionContext?: (root: string, files: readonly string[]) => string | null | Promise<string | null>;
-	readonly align?: (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }>;
+	readonly inspectionContext? : (root: string, files: readonly string[]) => string | null | Promise<string | null>             ;
+	readonly scopedSnapshot?    : (root: string, directory: string, exclusions: ReadonlySet<string>) => Snapshot                 ;
+	readonly align?             : (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number }> ;
 }
 
 type SessionMode = "approval" | "post" | "stop";
@@ -50,9 +51,9 @@ export async function runSessionEvent(
 		if (mode === "approval" && (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string" || !input.prompt.startsWith("BoxBox "))) {
 			return {};
 		}
-		const identity = sessionIdentity(given, input)           ;
-		const root     = sessionRoot(identity.root, identity.id) ;
-		const id       = identity.id                             ;
+		const identity = sessionIdentity(given, input)                                                    ;
+		const root     = options.scopedSnapshot ? identity.root : sessionRoot(identity.root, identity.id) ;
+		const id       = identity.id                                                                      ;
 		setting = resolveMode(root);
 		if (setting === "off") return {};
 
@@ -142,20 +143,21 @@ async function inspectSessionChanges(
 	if (!existsSync(baseline)) throw new Error("Missing SessionStart baseline. Start a new host session after enabling hooks.");
 
 	if (setting === "auto") progress.workflow = readWorkflow(directory);
-	const { before, after, files } = sessionChanges(root, baseline, exclusions);
+	const current = () => options.scopedSnapshot ? options.scopedSnapshot(root, directory, exclusions) : snapshot(root, "", {}, [], exclusions);
+	const { before, after, files } = sessionChanges(root, baseline, exclusions, current);
 	const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext);
 	const { checked, unsupported, deleted, syntaxByFile, inspectCurrent } = inspection;
 
-	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
+	if (changed(after, current()).length) throw new Error("Source changed during check");
 	if (setting === "align" && mode === "post" && options.align) {
 		await applyApprovedAlignments(root, checked, after, aligned, options.align, inspectCurrent);
-		if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment");
+		if (changed(after, current()).length) throw new Error("Source changed during alignment");
 	}
 	if (aligned.length && await inspection.refreshAlignedDependencies(aligned)) {
-		if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during alignment recheck");
+		if (changed(after, current()).length) throw new Error("Source changed during alignment recheck");
 	}
 	const metrics = await inspection.finish();
-	if (changed(after, snapshot(root, "", {}, [], exclusions)).length) throw new Error("Source changed during check");
+	if (changed(after, current()).length) throw new Error("Source changed during check");
 	const record  = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned) ;
 	recordInspection(directory, record, metrics);
 	return sessionFeedback({

@@ -104,9 +104,9 @@ describe("plugin distribution contract", () => {
 		expect(pluginDrift()).toEqual([]);
 	});
 
-	test("post-tool inspection includes host-normalized shell calls and excludes unrelated tools", () => {
-		const hooks   = JSON.parse(read("product/plugin/hooks/hooks.json")) as { hooks: { PostToolUse: Array<{ matcher: string }> } } ;
-		const matches = (tool: string): boolean => hooks.hooks.PostToolUse.some(group => new RegExp(group.matcher, "u").test(tool))   ;
+	test("pre- and post-tool inspection includes host-normalized shell calls and excludes unrelated tools", () => {
+		const hooks   = JSON.parse(read("product/plugin/hooks/hooks.json")) as { hooks: { PreToolUse: Array<{ matcher: string }>; PostToolUse: Array<{ matcher: string }> } }         ;
+		const matches = (tool: string): boolean => [hooks.hooks.PreToolUse, hooks.hooks.PostToolUse].every(groups => groups.some(group => new RegExp(group.matcher, "u").test(tool))) ;
 
 		// Codex exec_command and completed write_stdin report the canonical hook name Bash.
 		for (const tool of ["Write", "Edit", "MultiEdit", "apply_patch", "Bash"]) expect(matches(tool), tool).toBe(true);
@@ -116,8 +116,8 @@ describe("plugin distribution contract", () => {
 	test("hooks call only the shim inside the plugin, and the shim requires an explicit local engine", () => {
 		const hooks    = JSON.parse(read("plugin/hooks/hooks.json")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> } ;
 		const commands = Object.values(hooks.hooks).flat().flatMap(entry => entry.hooks.map(hook => hook.command))                              ;
-		expect(commands.length).toBe(4);
-		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|post|stop|approval)$/u);
+		expect(commands.length).toBe(5);
+		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|pre|post|stop|approval) --dynamic$/u);
 		expect(read("plugin/scripts/boxbox")).toContain('exec node "$BOXBOX_CLI" "$@"');
 		expect(read("plugin/scripts/boxbox")).not.toContain("exec npx");
 	});
