@@ -132,8 +132,8 @@ for (const [path, text] of Object.entries(pathLaunchers(node, launcher))) writeF
 
 const hooksPath = join      (plugin, "hooks/hooks.json"     ) ;
 const hooks     = JSON.parse(readFileSync(hooksPath, "utf8")) ;
-for (const [event, mode] of [["SessionStart", "session"], ["PostToolUse", "post"], ["UserPromptSubmit", "approval"], ["Stop", "stop"]]) {
-	const groups = event === "UserPromptSubmit" ? hooks.hooks[event] ?? [] : hooks.hooks[event];
+for (const [event, mode] of [["SessionStart", "session"], ["PreToolUse", "pre"], ["PostToolUse", "post"], ["UserPromptSubmit", "approval"], ["Stop", "stop"]]) {
+	const groups = event === "UserPromptSubmit" || event === "PreToolUse" ? hooks.hooks[event] ?? [] : hooks.hooks[event];
 	for (const group of groups) {
 		for (const hook of group.hooks) {
 			delete hook.commandWindows;

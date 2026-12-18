@@ -79,13 +79,13 @@ export function buildInstallerArtifact(): string {
 		}
 		const hooksPath = join      (plugin, "hooks/hooks.json"     ) ;
 		const hooks     = JSON.parse(readFileSync(hooksPath, "utf8")) ;
-		for (const [event, mode] of [["SessionStart", "session"], ["PostToolUse", "post"], ["Stop", "stop"]]) {
+		for (const [event, mode] of [["SessionStart", "session"], ["PreToolUse", "pre"], ["PostToolUse", "post"], ["UserPromptSubmit", "approval"], ["Stop", "stop"]]) {
 			for (const group of hooks.hooks[event!]) {
 				for (const hook of group.hooks) {
 					delete hook.commandWindows;
 					delete hook.args;
-					if (host === "claude") Object.assign(hook, { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/scripts/boxbox.mjs", "hook", mode] });
-					else Object.assign(hook, { command: `node "\${PLUGIN_ROOT}/scripts/boxbox.mjs" hook ${mode}`, commandWindows: `node "$env:PLUGIN_ROOT/scripts/boxbox.mjs" hook ${mode}` });
+					if (host === "claude") Object.assign(hook, { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/scripts/boxbox.mjs", "hook", mode, "--dynamic"] });
+					else Object.assign(hook, { command: `node "\${PLUGIN_ROOT}/scripts/boxbox.mjs" hook ${mode} --dynamic`, commandWindows: `node "$env:PLUGIN_ROOT/scripts/boxbox.mjs" hook ${mode} --dynamic` });
 				}
 			}
 		}

@@ -11,9 +11,10 @@ import      { join, resolve  } from "node:path"   ;
 
 const cli = resolve(import.meta.dir, "../product/packages/cli/entry.ts");
 
-function start(root: string, data: string, input: object) {
-	const child = Bun.spawnSync([process.execPath, cli, "hook", "session", "--root", root], {
-		env: { ...process.env, BOXBOX_MODE: "auto", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, PLUGIN_DATA: "" },
+function start(root: string, data: string, input: object, mode = "auto", dynamic = false) {
+	const args = dynamic ? ["--dynamic"] : ["--root", root];
+	const child = Bun.spawnSync([process.execPath, cli, "hook", "session", ...args], {
+		env: { ...process.env, BOXBOX_MODE: mode, BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, PLUGIN_DATA: "" },
 		stdin: Buffer.from(JSON.stringify(input)), stdout: "pipe", stderr: "pipe",
 	});
 	expect(child.exitCode).toBe(0);
@@ -40,6 +41,25 @@ test.each(["external", "internal", "unset"])("SessionStart reports applicable ke
 		expected.push(`Use the BoxBox launcher with hooks workflow ${key} followed by author, align, or quiet. Start Write with guide --authoring --brief.`);
 
 		expect(result).toEqual({ hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: expected.join(" ") } });
+	} finally {
+		rmSync(base, { recursive: true, force: true });
+	}
+});
+
+test.each(["auto", "off", "check", "align", "refactor"])("dynamic SessionStart supplies target-aware authoring instructions in %s mode", mode => {
+	const base = realpathSync(mkdtempSync(join(tmpdir(), "boxbox-ready-dynamic-")));
+	try {
+		const root = join(base, "workspace");
+		mkdirSync(root);
+		const result  = start(root, join(base, "plugin-data"), { session_id: "ready", cwd: root }, mode, true) ;
+		const context = result.hookSpecificOutput.additionalContext                                            ;
+		const modeAt  = context.indexOf("mode --json")                                                         ;
+		const guideAt = context.indexOf("guide --file <target> --authoring --brief --json")                    ;
+		expect(context               ).toMatch               (/target project.*mode --json/u     ) ;
+		expect(modeAt                ).toBeGreaterThanOrEqual(0                                  ) ;
+		expect(guideAt               ).toBeGreaterThan       (modeAt                             ) ;
+		expect(context.slice(guideAt)).toMatch               (/before composing.*approved rules/u) ;
+		expect(context.slice(guideAt)).toMatch               (/off.*Check.*Align.*read-only/u    ) ;
 	} finally {
 		rmSync(base, { recursive: true, force: true });
 	}

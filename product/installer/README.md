@@ -114,10 +114,12 @@ including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell 
 read-only inspection, store receipts in host plugin data, and refuse a hook when the host omits its data directory.
 An explicit `boxbox mode align` enables only approved horizontal alignment after matched PostToolUse calls, followed
 by reinspection; `check` and `refactor` keep hooks read-only, `off` skips inspection, and Stop never writes source.
-PostToolUse checks all session changes after matched file-edit or shell calls, including read-only shell calls;
-it does not infer which command wrote a file. Codex exposes `exec_command` and a completed `write_stdin` through the
-hook name `Bash`. File-edit and shell hook findings are advisory and preserve the tool's output and exit status.
-Stop inspects session changes without writing. Explicit CLI Check and Align retain their failure exits.
+SessionStart registers the session without scanning the launch directory. PreToolUse resolves target project scopes
+and captures the available before-state, then PostToolUse inspects changed files in those scopes. Unknown shell
+write scopes are reported as incomplete coverage; explicitly check other affected files. Codex exposes
+`exec_command` and a completed `write_stdin` through the hook name `Bash`. File-edit and shell hook findings are
+advisory and preserve the tool's output and exit status. Stop inspects recorded scopes without writing. Explicit
+CLI Check and Align retain their failure exits.
 Other tool paths may not match.
 A receipt with `NO_GROUPS` means
 the file was inspected but no supported table groups were found, rather than whole-file alignment coverage.

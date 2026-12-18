@@ -1,0 +1,195 @@
+import { expect, test } from "bun:test";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+const cli  = resolve(import.meta.dir, "../product/packages/cli/entry.ts")      ;
+const hash = (path: string) => createHash("sha256").update(path).digest("hex") ;
+
+function fixture() {
+	const base = realpathSync(mkdtempSync(join(tmpdir(), "boxbox-dynamic-lifecycle-"))) ;
+	const root = join        (base, "workspace"                                       ) ;
+	const data = join        (base, "plugin-data"                                     ) ;
+	mkdirSync(root);
+	mkdirSync(data);
+	const session   = "dynamic-fixture"                                                                                                                                                                           ;
+	const directory = (project: string) => join(data, "hooks", hash(project).slice(0, 16), hash(session))                                                                                                         ;
+	const baseline  = (project: string) => join(directory(project), "baseline.json")                                                                                                                              ;
+	const env       = { ...process.env, BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", PLUGIN_DATA: data, CLAUDE_PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: "", XDG_CONFIG_HOME: join(base, "config") }                ;
+	const command   = (cwd: string, args: string[], overrides: NodeJS.ProcessEnv = {}) => Bun.spawnSync([process.execPath, cli, ...args], { cwd, env: { ...env, ...overrides }, stdout: "pipe", stderr: "pipe" }) ;
+	const hook = (mode: string, cwd: string, extra: object = {}, overrides: NodeJS.ProcessEnv = {}) => {
+		const events: Record<string, string> = { session: "SessionStart", pre: "PreToolUse", post: "PostToolUse", stop: "Stop", approval: "UserPromptSubmit" };
+		const run = Bun.spawnSync([process.execPath, cli, "hook", mode, "--dynamic"], {
+			env: { ...env, ...overrides },
+			stdin: Buffer.from(JSON.stringify({ session_id: session, cwd, hook_event_name: events[mode], ...extra })), stdout: "pipe", stderr: "pipe",
+		});
+		expect(run.exitCode).toBe(0);
+		return JSON.parse(run.stdout.toString());
+	};
+	const receipts = (project: string) => readdirSync(directory(project)).filter(file => /^\d+-[0-9a-f-]+\.json$/u.test(file)).sort().map(file => JSON.parse(readFileSync(join(directory(project), file), "utf8"))) ;
+	const repo     = (name: string) => { const project = join(root, name); mkdirSync(project); mkdirSync(join(project, ".git")); return project; }                                                                  ;
+	return { base, root, data, baseline, directory, hook, command, receipts, repo };
+}
+
+test("lightweight start and read-only tools never capture unrelated sources; direct patch captures exact first-before state across projects", () => {
+	const f = fixture();
+	try {
+		const a        = f.repo("a")                                  ;
+		const b        = f.repo("b")                                  ;
+		const original = "const a = 1;\nconst b = 2;\nconst c = 3;\n" ;
+		const existing = join(a, "existing.ts")                       ;
+		const added    = join(b, "created.ts")                        ;
+		writeFileSync(existing, original);
+		writeFileSync(join(a, "unrelated.ts"), "const unrelated = 99;\n");
+		const start = f.hook("session", f.root);
+		expect(start.hookSpecificOutput.additionalContext).toContain("before composing code");
+		expect(existsSync(f.baseline(f.root))).toBe(false);
+		const read = { tool_name: "Bash", tool_use_id: "read", tool_input: { command: "pwd" } };
+		expect(f.hook("pre", a, read)   ).toEqual({}   ) ;
+		expect(f.hook("post", a, read)  ).toEqual({}   ) ;
+		expect(existsSync(f.baseline(a))).toBe   (false) ;
+		const patch = { tool_name: "apply_patch", tool_use_id: "patch", tool_input: { command: `*** Begin Patch\n*** Update File: ${existing}\n*** Add File: ${added}\n*** End Patch` } };
+		expect(f.hook("pre", f.root, patch)                   ).toEqual      ({}                                                                   ) ;
+		expect(JSON.parse(readFileSync(f.baseline(a), "utf8"))).toMatchObject({ watch: ["existing.ts"], hashes: { "existing.ts": hash(original) } }) ;
+		expect(JSON.parse(readFileSync(f.baseline(b), "utf8"))).toMatchObject({ watch: ["created.ts"], hashes: {} }                                ) ;
+		writeFileSync(existing, original.replace("1", "5"));
+		writeFileSync(added, original);
+		f.hook("post", f.root, patch);
+		expect(f.receipts(a).at(-1)?.files).toEqual(["existing.ts"]);
+		expect(f.receipts(b).at(-1)?.files).toEqual(["created.ts"]);
+		f.hook("stop", f.root);
+		expect(f.receipts(a).some(receipt => receipt.event === "Stop")).toBe(true ) ;
+		expect(f.receipts(b).some(receipt => receipt.event === "Stop")).toBe(true ) ;
+		expect(existsSync(f.baseline(f.root))                         ).toBe(false) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("new non-Git nested files keep the pre-tool scope and missing pre-tool coverage is reported honestly", () => {
+	const f = fixture();
+	try {
+		f.hook("session", f.root);
+		const file  = join(f.root, "new", "nested", "sample.py")                                    ;
+		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } } ;
+		f.hook("pre", f.root, write);
+		mkdirSync(join(f.root, "new", "nested"), { recursive: true });
+		writeFileSync(file, "a = 1\nlonger = 22\nmid = 333\n");
+		f.hook("post", f.root, write);
+		expect(f.receipts(f.root).at(-1)?.files).toEqual(["new/nested/sample.py"]);
+		const missed   = { tool_name: "Write", tool_use_id: "missed", tool_input: { file_path: join(f.root, "unobserved.py") } } ;
+		const response = f.hook("post", f.root, missed)                                                                          ;
+		expect(response.hookSpecificOutput.additionalContext).toContain("coverage is incomplete");
+		f.hook("pre", f.root, missed);
+		writeFileSync(join(f.root, "unobserved.py"), "x = 1\n");
+		f.hook("post", f.root, missed);
+		expect(f.receipts(f.root).at(-1)?.files).toContain("unobserved.py");
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("arbitrary parent shell does not scan unrelated projects and reports incomplete coverage", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("untouched");
+		writeFileSync(join(project, "source.py"), "a = 1\n");
+		f.hook("session", f.root);
+		const command = { tool_name: "Bash", tool_use_id: "shell", tool_input: { command: "python3 -c 'print(1)'" } };
+		f.hook("pre", f.root, command);
+		const result = f.hook("post", f.root, command);
+		expect(result.hookSpecificOutput.additionalContext).toContain("write scope could not be fully determined") ;
+		expect(existsSync(f.baseline(project))            ).toBe     (false                                      ) ;
+		expect(existsSync(f.baseline(f.root))             ).toBe     (false                                      ) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+
+test("dynamic project workflow selection and trusted guide intent work without a launch baseline", () => {
+	const f = fixture();
+	try {
+		const a     = f.repo("a")                                                                   ;
+		const b     = f.repo("b")                                                                   ;
+		const auto  = { BOXBOX_MODE: "auto" }                                                       ;
+		const start = f.hook("session", f.root, {}, auto)                                           ;
+		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
+		expect(f.command(a, ["hooks", "workflow", key, "align"], auto).exitCode).toBe(0      ) ;
+		expect(f.command(b, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe(0      ) ;
+		expect(readFileSync(join(f.directory(a), "workflow"), "utf8")          ).toBe("align") ;
+		const plugin = join(f.base, "plugin");
+		mkdirSync(join(plugin, "scripts"), { recursive: true });
+		const launcher = join(plugin, "scripts", "boxbox");
+		writeFileSync(launcher, "");
+		const guide = { tool_name: "Bash", tool_use_id: "guide", tool_input: { command: `${launcher} guide --file future.ts --authoring --brief --json` } };
+		expect(f.hook("pre", a, guide, { ...auto, PLUGIN_ROOT: plugin })).toEqual({}      ) ;
+		expect(readFileSync(join(f.directory(a), "workflow"), "utf8")   ).toBe   ("author") ;
+		expect(readFileSync(join(f.directory(b), "workflow"), "utf8")   ).toBe   ("quiet" ) ;
+		for (const project of [a, b, f.root]) expect(existsSync(f.baseline(project))).toBe(false);
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("dynamic approval reply from parent consumes only matching project consent", () => {
+	const f = fixture();
+	try {
+		const a      = f.repo("a")                                       ;
+		const b      = f.repo("b")                                       ;
+		const source = "const a=1;\nconst longerName=2;\nconst mid=3;\n" ;
+		for (const project of [a, b]) writeFileSync(join(project, "sample.ts"), source);
+		const start = f.hook("session", f.root)                                                                                       ;
+		const key   = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
+		const rule  = "v1|typescript|SourceFile|declaration-values|equals>semicolon"                                                  ;
+		const open = (project: string) => {
+			const result = f.command(project, ["approval-preview", "--file", "sample.ts", "--key", rule, "--session", key, "--json"]);
+			expect(result.exitCode).toBe(0);
+			return JSON.parse(result.stdout.toString()).delivery.request;
+		};
+		const first  = open  (a                                                                                      ) ;
+		const second = open  (b                                                                                      ) ;
+		const reply  = f.hook("approval", f.root, { prompt: `BoxBox Approve ${second.correlation} ${second.digest}` }) ;
+		expect(reply.hookSpecificOutput.additionalContext                                            ).not.toContain("refused"        ) ;
+		expect(readFileSync(join(a, "sample.ts"), "utf8")                                            )    .toBe     (source           ) ;
+		expect(readFileSync(join(b, "sample.ts"), "utf8")                                            ).not.toBe     (source           ) ;
+		expect(JSON.parse(readFileSync(join(f.directory(a), "approval.pending"), "utf8")).correlation)    .toBe     (first.correlation) ;
+		expect(existsSync(join(f.directory(b), "approval.pending"))                                  )    .toBe     (false            ) ;
+		const replay = f.hook("approval", f.root, { prompt: `BoxBox Approve ${second.correlation} ${second.digest}` });
+		expect(replay.hookSpecificOutput.additionalContext).toContain("No unique matching active request");
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+
+test("shell writes across known projects and standalone paths preserve scoped before-state", () => {
+	const f = fixture();
+	try {
+		const a          = f.repo("a"                    ) ;
+		const b          = f.repo("b"                    ) ;
+		const first      = join  (a, "one.py"            ) ;
+		const second     = join  (b, "two.py"            ) ;
+		const standalone = join  (f.root, "standalone.py") ;
+		f.hook("session", f.root);
+		const command = { tool_name: "Bash", tool_use_id: "shell-writing", tool_input: { command: `echo a > ${first} && echo b > ${second} && echo c > ${standalone}` } };
+		f.hook("pre", f.root, command);
+		for (const file of [first, second, standalone]) writeFileSync(file, "a = 1\nlonger = 2\nmid = 3\n");
+		f.hook("post", f.root, command);
+		expect(f.receipts(a).at(-1)?.files                               ).toEqual  (["one.py"]                             ) ;
+		expect(f.receipts(b).at(-1)?.files                               ).toEqual  (["two.py"]                             ) ;
+		expect(f.receipts(f.root).at(-1)?.files                          ).toEqual  (["standalone.py"]                      ) ;
+		expect(JSON.parse(readFileSync(f.baseline(f.root), "utf8")).watch).toEqual  (["standalone.py"]                      ) ;
+		expect(f.hook("stop", f.root).systemMessage                      ).toContain("tool write scopes remained incomplete") ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("launch scope off does not disable an enabled nested project", () => {
+	const f = fixture();
+	try {
+		const a     = f.repo("a")         ;
+		const b     = f.repo("b")         ;
+		const modes = { BOXBOX_MODE: "" } ;
+		expect(f.command(f.root, ["mode", "off", "--global"], modes).exitCode).toBe(0);
+		expect(f.command(b, ["mode", "check"], modes).exitCode).toBe(0);
+		f.hook("session", f.root, {}, modes);
+		const patch = { tool_name: "apply_patch", tool_use_id: "mode", tool_input: { command: `*** Begin Patch\n*** Add File: ${join(a, "a.py")}\n*** Add File: ${join(b, "b.py")}\n*** End Patch` } };
+		f.hook("pre", f.root, patch, modes);
+		writeFileSync(join(a, "a.py"), "a = 1\n");
+		writeFileSync(join(b, "b.py"), "b = 2\n");
+		f.hook("post", f.root, patch, modes);
+		expect(existsSync(f.baseline(a))).toBe(false);
+		expect(f.receipts(b).at(-1)?.files).toEqual(["b.py"]);
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);

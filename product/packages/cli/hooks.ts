@@ -7,6 +7,7 @@ import      {
 import      { isAbsolute, join     } from "node:path"                                       ;
 
 import      { prepareConnection    } from "@/engine/connection/ready.ts"                    ;
+import      { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts";
 import      { runSessionEvent      } from "@/engine/workflow/session/events.ts"             ;
 import type { Inspection           } from "@/engine/inspection/cache/session-inspection.ts" ;
 import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts"             ;
@@ -16,18 +17,22 @@ import type { SessionInput         } from "@/engine/workflow/session/state.ts"  
 function readSessionInput(): SessionInput {
 	const input = JSON.parse(readFileSync(0, "utf8"));
 	return {
-		id      : input.session_id                            ,
-		event   : input.hook_event_name                       ,
-		prompt  : input.prompt                                ,
-		cwd     : input.cwd                                   ,
-		project : process.env.CLAUDE_PROJECT_DIR || input.cwd ,
-		tool    : input.tool_name                             ,
+		id        : input.session_id                            ,
+		event     : input.hook_event_name                       ,
+		prompt    : input.prompt                                ,
+		cwd       : input.cwd                                   ,
+		project   : process.env.CLAUDE_PROJECT_DIR || input.cwd ,
+		tool      : input.tool_name                             ,
+		toolInput : input.tool_input                            ,
+		toolId    : input.tool_use_id                           ,
+		remote    : input.tool_target_is_remote === true        ,
 	};
 }
 
 /** The host event each hook mode answers; one table so the dispatcher and the installer cannot disagree. */
 const HOOK_EVENTS = [
 	["SessionStart", "session"],
+	["PreToolUse"  , "pre"    ],
 	["PostToolUse" , "post"   ],
 	["Stop"        , "stop"   ],
 	["UserPromptSubmit", "approval"],
@@ -40,14 +45,17 @@ function rootOf(args: readonly string[]): string {
 
 export async function lifecycleHook(args: readonly string[], inspect: Inspection, options: LifecycleHookOptions & { readonly version?: string } = {}): Promise<number> {
 	const registration = HOOK_EVENTS.find(([, name]) => name === args[0]);
-	if (!registration) throw new Error("Expected session|post|stop|approval");
+	if (!registration) throw new Error("Expected session|pre|post|stop|approval");
 
 	const [event, mode] = registration;
 
-	const root      = args.length > 1 ? rootOf(args.slice(1)) : undefined ;
-	const response  = mode === "session"
-		? prepareConnection(root, readSessionInput, options.version)
-		: await runSessionEvent(mode, event, root, readSessionInput, inspect, options) ;
+	const dynamic = args.length === 2 && args[1] === "--dynamic"                    ;
+	const root    = !dynamic && args.length > 1 ? rootOf(args.slice(1)) : undefined ;
+	const response = mode === "session"
+		? prepareConnection(root, readSessionInput, options.version, dynamic)
+		: dynamic || mode === "pre"
+			? await runDynamicSessionEvent(mode, event, readSessionInput(), inspect, options)
+			: await runSessionEvent(mode, event, root, readSessionInput, inspect, options);
 	console.log(JSON.stringify({
 		...(response.systemMessage === undefined ? {} : { systemMessage: response.systemMessage }),
 		...(response.context === undefined ? {} : { hookSpecificOutput: { hookEventName: event, additionalContext: response.context } })
@@ -72,6 +80,7 @@ export function installHooks(args: readonly string[]): number {
 	const prefix = `${quote(process.execPath)} ${quote(entry)}`;
 	document.hooks ??= {};
 	for (const [event, mode] of HOOK_EVENTS) {
+		if (mode === "pre") continue; // Explicit-root legacy registration retains its established baseline contract.
 		const list    = document.hooks[event] ?? []                    ;
 		const command = `${prefix} hook ${mode} --root ${quote(root)}` ;
 

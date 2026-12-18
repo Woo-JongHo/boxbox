@@ -17,6 +17,27 @@ unrelated files or add abstractions just to fill columns. Agent authoring procee
 and `format` also accept repeated `--file` arguments or a bounded recursive `--directory` selection; `align` and
 `guide` retain a single-file scope.
 
+For ordinary code-writing requests, the dynamic host session hook supplies an instruction to consult the mode and
+approved authoring guidance of the actual target project before composing a change. In auto or refactor mode the
+agent obtains that guidance for the intended file, including a file that does not exist yet. Read-only tasks skip
+authoring guidance, and off, Check and Align retain their selected behavior. This guidance is advisory to the host
+agent: the tool's edit payload may already contain composed code by the time a pre-tool hook runs. Use the actual
+guide invocation and subsequent inspection as evidence of the workflow.
+
+## Dynamic host inspection scope
+
+The installed host hooks register a session without walking the launch directory. The pre-tool hook captures the
+before-state of explicit file targets, including new files and files in other repositories. A trusted authoring guide
+invocation selects Write for the target's auto mode without requiring the agent to write private host receipt data.
+The post-tool hook checks changed files and Stop rechecks the watched projects. Project settings and approval requests
+remain scoped to their actual projects, even when the host starts in a parent workspace.
+
+Recognized read-only commands do not create source baselines. Shell commands may write to paths that are not visible
+in their input, so BoxBox snapshots identified project scopes and literal standalone write targets within the hook
+budget. An unresolved scope is reported as incomplete, with a final session notice if any such tools occurred. Run an
+explicit check on other affected files. A missing before-state is never reconstructed from only the post-tool state.
+The explicit-root CLI hook contract remains available for integrations that use a fixed project baseline.
+
 ## First check and alignment
 
 After installation, restart your host and select the BoxBox skill. In a project folder, save the `Before` lines from the

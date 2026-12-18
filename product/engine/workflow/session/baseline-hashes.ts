@@ -249,11 +249,12 @@ function footprint(root: string, file: string, expectedHash: string, pending: Ma
 }
 
 /** Extend a supplied hash snapshot without changing the shared Snapshot contract. */
-export function captureLifecycleBaseline(root: string, hashes: Snapshot): LifecycleBaselineV2 {
+export function captureLifecycleBaseline(root: string, hashes: Snapshot, deadline = Infinity): LifecycleBaselineV2 {
 	const footprints: Record<string, FileFootprint> = {}                        ;
 	const pending                                   = new Map<string, string>() ;
 	let pendingBytes                                = 0                         ;
 	for (const [file, hash] of Object.entries(hashes)) {
+		if (Date.now() >= deadline) break;
 		sourceName(file);
 		if (!sessionExtensions.has(extname(file).toLowerCase()) || !HEX.test(hash)) continue;
 		let value: FileFootprint | null;
@@ -266,7 +267,7 @@ export function captureLifecycleBaseline(root: string, hashes: Snapshot): Lifecy
 			pendingBytes = 0;
 		}
 	}
-	flushPythonFingerprints(footprints, pending);
+	if (Date.now() < deadline) flushPythonFingerprints(footprints, pending);
 	return { schemaVersion: 2, hashes: { ...hashes }, footprints };
 }
 

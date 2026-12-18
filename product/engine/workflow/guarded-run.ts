@@ -16,7 +16,7 @@ import      {
               statSync                         ,
               writeFileSync                    ,
                                                  } from "node:fs"                                   ;
-import      { extname, isAbsolute, join, resolve } from "node:path"                                 ;
+import      { extname, isAbsolute, join, relative, resolve, sep } from "node:path"                                 ;
 import      { tmpdir                             } from "node:os"                                   ;
 import type { FileResult                         } from "@/engine/results/file-result.ts"           ;
 import      { acquireProcessLock                 } from "@/engine/changes/process-lock.ts"          ;
@@ -74,13 +74,14 @@ export function lockDirectory(root: string): string {
 	return join(base, createHash("sha256").update(canonical).digest("hex").slice(0, 32));
 }
 
-function hashFile(path: string): string {
+function hashFile(path: string, deadline = Infinity): string {
 	const hash       = createHash        ("sha256" ) ;
 	const descriptor = openSync          (path, "r") ;
 	const buffer     = Buffer.allocUnsafe(64 * 1024) ;
 
 	try {
 		for (;;) {
+			if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
 			const bytes = readSync(descriptor, buffer, 0, buffer.length, null);
 			if (!bytes) break;
 
@@ -181,19 +182,46 @@ function options(args: readonly string[], run: boolean) {
 	return { root: resolve(root), json, command };
 }
 
+/** Snapshot only declared source targets. Paths are relative to the canonical project. */
+export function snapshotSelected(root: string, files: readonly string[], deadline = Infinity): Snapshot {
+	const result: Snapshot = {};
+	for (const file of files) {
+		if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
+		if (!code.has(extname(file).toLowerCase())) continue;
+		const path  = join    (root, file) ;
+		const local = relative(root, path) ;
+		if (local === ".." || local.startsWith(`..${sep}`) || isAbsolute(local)) throw new Error("Source target escapes its project");
+		const status = lstatSync(path, { throwIfNoEntry: false });
+		if (!status) continue;
+		if (existsSync(path)) {
+			const physical = relative(root, realpathSync(path));
+			if (physical === ".." || physical.startsWith(`..${sep}`) || isAbsolute(physical)) throw new Error("Source target escapes its project");
+		}
+		if (!status.isFile() && !status.isSymbolicLink()) throw new Error("Non-regular source file cannot be checked");
+		const hash = existsSync(path) ? hashFile(path, deadline) : createHash("sha256").update(readlinkSync(path)).digest("hex");
+		result[file] = `${status.isSymbolicLink() ? "symlink:" : ""}${hash}`;
+	}
+	return result;
+}
+
 export function snapshot(
 	root: string,
 	prefix = "",
 	result: Snapshot = {},
 	ignored: string[] = [],
-	excludedDirectories: ReadonlySet<string> = new Set()
+	excludedDirectories: ReadonlySet<string> = new Set(),
+	projectOnly = false,
+	deadline = Infinity
 ): Snapshot {
 	for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
+		if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
 		const file     = join   (prefix, entry.name) ;
 		const absolute = resolve(root, file        ) ;
 
-		if      (entry.isDirectory() && !excluded.has(entry.name) && !excludedDirectories.has(absolute))
-			snapshot(root, file, result, ignored, excludedDirectories);
+		if      (entry.isDirectory() && !excluded.has(entry.name) && !excludedDirectories.has(absolute)) {
+			if (!projectOnly || (!existsSync(join(absolute, ".git")) && !existsSync(join(absolute, ".boxbox"))))
+				snapshot(root, file, result, ignored, excludedDirectories, projectOnly, deadline);
+		}
 		else if (entry.isSymbolicLink() && !code.has(extname(entry.name).toLowerCase())                )
 			ignored.push(file);
 		else if (code.has(extname(entry.name).toLowerCase())                                           ) {
@@ -201,7 +229,7 @@ export function snapshot(
 
 			const path = join(root, file);
 			const hash = existsSync(path)
-				? hashFile(path)
+				? hashFile(path, deadline)
 				: createHash("sha256").update(readlinkSync(path)).digest("hex");
 
 			result[file] = `${entry.isSymbolicLink() ? "symlink:" : ""}${hash}`;

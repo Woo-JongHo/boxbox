@@ -23,32 +23,36 @@ import      {
               isExternalApprovalData                 ,
               pluginData                             ,
               sessionKey                             ,
-              sessionIdentity
+              sessionIdentity                     ,
+              registerSessionScope
                                                        } from "@/engine/workflow/session/state.ts"           ;
 
 export interface ActiveSession {
-	readonly mode      : Exclude<Mode, "off"> ;
-	readonly directory : string               ;
-	readonly key       : string               ;
+	readonly mode      : Mode   ;
+	readonly directory : string ;
+	readonly key       : string ;
 	/** Available for approval handoff when host data resides outside the workspace. */
 	readonly approvalKey?: string;
 }
 
 /** Start a session once and retain its initial baseline when the host repeats SessionStart. */
-export function openSession(given: string | undefined, input: SessionInput): ActiveSession | { mode: "off" } {
+export function openSession(given: string | undefined, input: SessionInput, options: { lightweight?: boolean } = {}): ActiveSession | { mode: "off" } {
 	const { root, id } = sessionIdentity(given, input) ;
 	const mode         = resolveMode(root)                            ;
-	if (mode === "off") return { mode };
+	if (mode === "off" && !options.lightweight) return { mode };
 
 	const directory  = stateDirectory    (root, id                  ) ;
-	const exclusions = snapshotExclusions(root                      ) ;
-	const baseline   = join              (directory, "baseline.json") ;
-	if (!existsSync(baseline)) {
-		const sources = snapshot(root, "", {}, [], exclusions);
-		if (mode === "auto") captureSourceBaselines(root, directory, sources);
-		const captured = JSON.stringify(captureLifecycleBaseline(root, sources));
-		try { writeFileSync(baseline, captured, { flag: "wx", mode: 0o600 }); }
-		catch (error) { if (!existingPath(error)) throw error; }
+	if (options.lightweight) registerSessionScope(root, id);
+	if (!options.lightweight) {
+		const exclusions = snapshotExclusions(root                      ) ;
+		const baseline   = join              (directory, "baseline.json") ;
+		if (!existsSync(baseline)) {
+			const sources = snapshot(root, "", {}, [], exclusions);
+			if (mode === "auto") captureSourceBaselines(root, directory, sources);
+			const captured = JSON.stringify(captureLifecycleBaseline(root, sources));
+			try { writeFileSync(baseline, captured, { flag: "wx", mode: 0o600 }); }
+			catch (error) { if (!existingPath(error)) throw error; }
+		}
 	}
 
 	const key = sessionKey(id);
@@ -71,13 +75,14 @@ export function snapshotExclusions(root: string): ReadonlySet<string> {
 
 export const digest     = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex") ;
 
-function captureSourceBaselines(root: string, directory: string, before: Snapshot): void {
+export function captureSourceBaselines(root: string, directory: string, before: Snapshot, deadline = Infinity): void {
 	const listed = spawnSync("git", ["ls-files", "--cached", "-z", "--", "."], {
 		cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 5_000,
 	});
 	if (listed.status !== 0) return;
 	const tracked = new Set(listed.stdout.split("\0").map(file => file.replaceAll("/", sep)));
 	for (const file of tracked) {
+		if (Date.now() >= deadline) break;
 		const hash = before[file];
 		if (!hash || !/^[a-f0-9]{64}$/u.test(hash) || !sessionExtensions.has(extname(file).toLowerCase())) continue;
 		try {
@@ -121,8 +126,8 @@ export function sessionRanges(root: string, directory: string, file: string, bef
 	return ranges;
 }
 
-export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>) {
+export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>, current = () => snapshot(root, "", {}, [], exclusions)) {
 	const before = baselineHashes(JSON.parse(readFileSync(baseline, "utf8"))) ;
-	const after  = snapshot      (root, "", {}, [], exclusions              ) ;
+	const after  = current       ()                                           ;
 	return { before, after, files: changed(before, after) };
 }

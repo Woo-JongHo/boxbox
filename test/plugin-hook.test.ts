@@ -6,7 +6,7 @@ import      {
               readFileSync          ,
                                       } from "node:fs"            ;
 import      { rmSync, writeFileSync   } from "node:fs"            ;
-import      { join, resolve           } from "node:path"          ;
+import      { join, relative, resolve } from "node:path"          ;
 import      { spawnSync               } from "node:child_process" ;
 
 const ROOT                  = resolve(import.meta.dir, "..")              ;
@@ -41,19 +41,27 @@ test("hooks.json commands run the configured local CLI through the shim and leav
 	fakeNode(bin, log);
 	const run = (event: string, input: Record<string, unknown>): Record<string, unknown> => {
 		const result = spawnSync("/bin/sh", ["-c", command(event)], {
-			cwd      : project                                                                                                                         ,
-			input    : JSON.stringify({ ...input, cwd: project })                                                                                      ,
-			encoding : "utf8"                                                                                                                          ,
-			env      : { ...process.env, PATH: `${bin}:${process.env.PATH}`, BOXBOX_CLI: ENTRY, CLAUDE_PLUGIN_ROOT: PLUGIN, CLAUDE_PLUGIN_DATA: data } ,
+			cwd      : project                                                                                                                                               ,
+			input    : JSON.stringify({ ...input, cwd: project, hook_event_name: event })                                                                                    ,
+			encoding : "utf8"                                                                                                                                                ,
+			env      : { ...process.env, PATH: `${bin}:${process.env.PATH}`, BOXBOX_CLI: ENTRY, BOXBOX_MODE: "check", CLAUDE_PLUGIN_ROOT: PLUGIN, CLAUDE_PLUGIN_DATA: data } ,
 		});
 		expect(result.status).toBe(0);
 		return JSON.parse(result.stdout);
 	};
 
 	run("SessionStart", { session_id: "plugin" });
+	const write = { session_id: "plugin", tool_name: "Write", tool_input: { file_path: join(project, "sample.py") } };
+	run("PreToolUse", write);
 	writeFileSync(join(project, "sample.py"), "a = 1\nlonger = 22\nmid = 333\n");
 
-	expect(run("PostToolUse", { session_id: "plugin", tool_name: "Write" }).decision ).toBeUndefined();
+	const post = run("PostToolUse", write);
+	expect(post.decision).toBeUndefined();
+	expect(JSON.stringify(post)).not.toContain("coverage is incomplete");
+	const receipts = [...new Bun.Glob("hooks/*/*/[0-9]*-*.json").scanSync({ cwd: data })];
+	expect(receipts).toHaveLength(1);
+	const receipt = JSON.parse(readFileSync(join(data, receipts[0]!), "utf8"));
+	expect(receipt).toMatchObject({ event: "PostToolUse", files: [relative(ROOT, join(project, "sample.py"))], coverage: { checkedFiles: 1 } });
 	expect(run("Stop", { session_id: "plugin" }).decision                            ).toBeUndefined();
 	expect(run("Stop", { session_id: "plugin" }).decision                            ).toBeUndefined()              ;
 	expect(existsSync(join(project, ".boxbox"))                                         ).toBe(false)                  ;
@@ -69,7 +77,7 @@ test("without an engine, hooks never block the host and only the session hook ex
 	expect(session.status).toBe     (0                                        ) ;
 	expect(session.stdout).toContain("no local engine configured"             ) ;
 	expect(session.stdout).toContain("boxbox#install-the-plugin"              ) ;
-	for (const mode of ["post", "stop"]) {
+	for (const mode of ["pre", "post", "stop"]) {
 		const result = hook(mode);
 		expect(result.status).toBe(0 ) ;
 		expect(result.stdout).toBe("") ;
