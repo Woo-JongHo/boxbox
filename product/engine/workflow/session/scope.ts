@@ -58,12 +58,17 @@ function directPaths(tool: string | undefined, input: Record<string, unknown>): 
 }
 
 /** Recognize simple literal shell words; never expand substitutions, redirects, or shell syntax. */
-function literalWords(command: unknown, allowHome = false): string[] | undefined {
-	if (typeof command !== "string" || /[;|&<>$`\\\n\r(){}*?\[\]!]/u.test(command))                                       return undefined;
+function literalWords(command: unknown, readOnly = false): string[] | undefined {
+	if (typeof command !== "string" || /[$`\\\n\r]/u.test(command))                                                      return undefined;
 	const words = command.trim().match(/"[^"\n]*"|'[^'\n]*'|[^\s"']+/gu) ?? [];
-	if (words.join(" ") !== command.trim().replace(/\s+/gu, " "))                                                         return undefined;
+	if (words.join(" ") !== command.trim().replace(/\s+/gu, " "))                                                        return undefined;
+	for (const word of words) {
+		const quoted = /^["'].*["']$/u.test(word)                                 ;
+		const unsafe = readOnly && quoted ? /[;&<>(){}]/u : /[;|&<>(){}*?\[\]!]/u ;
+		if (unsafe.test(word)) return undefined;
+	}
 	const values = words.map(word => /^["'].*["']$/u.test(word) ? word.slice(1, -1) : word);
-	if (values.some(word => word.includes("~") && (!allowHome || !word.startsWith("~/") || word.slice(2).includes("~")))) return undefined;
+	if (values.some(word => word.includes("~") && (!readOnly || !word.startsWith("~/") || word.slice(2).includes("~")))) return undefined;
 	return values;
 }
 
@@ -123,7 +128,7 @@ function isReadOnlyCommand(command: unknown): boolean {
 	return readOnlyBoxBox(words);
 }
 
-/** Split only unconditional separators and && outside simple quotes. */
+/** Split unconditional separators, &&, and pipes outside simple quotes. */
 function literalShellParts(command: unknown): { parts: string[]; separators: string[] } | undefined {
 	if (typeof command !== "string" || command.includes("\\")) return undefined;
 	let quote                   = "" ;
@@ -132,14 +137,14 @@ function literalShellParts(command: unknown): { parts: string[]; separators: str
 	const separators : string[] = [] ;
 	for (let index = 0; index < command.length; index++) {
 		const character = command[index]!;
-		if (quote                                               ) {
+		if (quote                                                                    ) {
 			if (character === quote) quote = "";
 			continue;
 		}
-		if (character === "'" || character === '"'              ) { quote = character; continue; }
-		if (character === ";" || command.startsWith("&&", index)) {
+		if (character === "'" || character === '"'                                   ) { quote = character; continue; }
+		if (character === ";" || character === "|" || command.startsWith("&&", index)) {
 			parts.push(command.slice(start, index));
-			separators.push(character === "&" ? "&&" : ";");
+			separators.push(character === "&" ? "&&" : character);
 			if (character === "&") index++;
 			start = index + 1;
 		}

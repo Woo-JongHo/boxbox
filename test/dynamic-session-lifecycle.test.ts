@@ -70,6 +70,23 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
+test("read-only pipelines and quoted glob patterns complete without hook warnings", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("project");
+		writeFileSync(join(project, "source.ts"), "const value = 1;\n");
+		f.hook("session", f.root);
+		for (const [index, command] of ["rg --files | head -100", "rg --files -g '!node_modules'"].entries()) {
+			const read = { tool_name: "Bash", tool_use_id: `read-${index}`, tool_input: { command } };
+			expect(f.hook("pre", f.root, read)).toEqual({});
+			expect(f.hook("post", f.root, read)).toEqual({});
+			expect(f.hook("stop", f.root).systemMessage).toBeUndefined();
+		}
+		expect(existsSync(f.baseline(project))).toBe(false);
+		expect(existsSync(f.baseline(f.root))).toBe(false);
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
 test("new non-Git nested files keep the pre-tool scope and missing pre-tool coverage is reported honestly", () => {
 	const f = fixture();
 	try {
