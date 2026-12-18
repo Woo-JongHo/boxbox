@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format follows
 installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
 documentation when preparing a GitHub release.
 
+## [0.2.12] - 2026-12-18
+
+### Changed
+
+- BoxBox tracks edits and authoring guidance by target project, including sessions launched from a parent directory. See [#100](https://github.com/Woo-JongHo/boxbox/pull/100).
+- Hook writes report compact summaries, and meaningful BoxBox activity is reported through the host agent's conversational progress. See [#97](https://github.com/Woo-JongHo/boxbox/pull/97) and [#102](https://github.com/Woo-JongHo/boxbox/issues/102).
+
+### Fixed
+
+- Read-only shell exploration avoids false-positive write-scope warnings, and repeated unresolved-scope notices are deduplicated. See [#101](https://github.com/Woo-JongHo/boxbox/issues/101) and [#103](https://github.com/Woo-JongHo/boxbox/issues/103).
+
 ## [0.2.11] - 2026-12-07
 
 ### Added
