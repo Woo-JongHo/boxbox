@@ -10,7 +10,7 @@ import      {
               realpathSync                           ,
               writeFileSync
                                                        } from "node:fs"                                      ;
-import      { extname, isAbsolute, join, relative, sep } from "node:path"                                    ;
+import      { extname, isAbsolute, join, relative      } from "node:path"                                    ;
 import      { snapshot, changed                        } from "@/engine/workflow/guarded-run.ts"             ;
 import type { Snapshot                                 } from "@/engine/workflow/guarded-run.ts"             ;
 import      { resolveMode                              } from "@/engine/operations/mode.ts"                  ;
@@ -80,7 +80,7 @@ export function captureSourceBaselines(root: string, directory: string, before: 
 		cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 5_000,
 	});
 	if (listed.status !== 0) return;
-	const tracked = new Set(listed.stdout.split("\0").map(file => file.replaceAll("/", sep)));
+	const tracked = new Set(listed.stdout.split("\0"));
 	for (const file of tracked) {
 		if (Date.now() >= deadline) break;
 		const hash = before[file];

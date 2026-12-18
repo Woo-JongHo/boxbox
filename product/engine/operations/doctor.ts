@@ -72,8 +72,8 @@ export function doctorReport(root: string) {
 	}
 	const limitations = [
 		"format readiness is finally decided per file by exact approval proof",
-		"only one explicit TypeScript, Python, JSON, YAML or CSS file is accepted",
-		"installation and hook registration do not prove native host event delivery"
+		"Align and Guide take one file. Check and Format also accept multiple files or a directory.",
+		"CLI checks do not verify native hook delivery. If Codex reports changed plugin contents, review BoxBox in /hooks and start a fresh session."
 	] ;
 	const pythonRequired   = config.languages?.includes("python") ?? true           ;
 	const runtimeUsable    = node.ok && config.ok && (!pythonRequired || python.ok) ;

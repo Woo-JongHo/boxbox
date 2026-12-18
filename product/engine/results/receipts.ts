@@ -194,19 +194,21 @@ export function validateLifecycleReceipt(value: unknown, where = "lifecycle rece
 		|| parsedCoverage.filesWithGroups  !== filesWithGroups
 		|| parsedCoverage.groups           !== groups
 	) throw new Error(`${where}.coverage: counts do not match receipt contents`);
-	if (new Set(partition).size !== partition.length || partition.some(file => !shared.files.includes(file)) || partition.length !== shared.files.length) {
+	const fileSet = new Set(shared.files);
+	if (new Set(partition).size !== partition.length || partition.some(file => !fileSet.has(file)) || partition.length !== shared.files.length) {
 		throw new Error(`${where}: checked, unsupported and deleted files must be a disjoint partition of files`);
 	}
 	if (shared.state !== expectedState) throw new Error(`${where}.state: expected ${expectedState}`);
 	if (receipt.schemaVersion === 1) return { schemaVersion: 1, ...shared, deleted, coverage: parsedCoverage };
 	if (!isMode(receipt.mode)) throw new Error(`${where}.mode: unsupported mode`);
 	if (!Array.isArray(receipt.aligned)) throw new Error(`${where}.aligned: must be an array`);
+	const checkedSet = new Set(checkedFiles);
 	const aligned = receipt.aligned.map((item, index) => {
 		const entry = record(item, `${where}.aligned[${index}]`);
 		unknownKeys(entry, ["file", "edits"], `${where}.aligned[${index}]`);
 		const file  = string(entry.file, `${where}.aligned[${index}].file`  ) ;
 		const edits = count (entry.edits, `${where}.aligned[${index}].edits`) ;
-		if (!checkedFiles.includes(file) || edits === 0) throw new Error(`${where}.aligned[${index}]: requires a checked file and positive edit count`);
+		if (!checkedSet.has(file) || edits === 0) throw new Error(`${where}.aligned[${index}]: requires a checked file and positive edit count`);
 
 		return { file, edits };
 	});
@@ -237,7 +239,7 @@ export function readLifecycleReceipt(path: string): LifecycleReceipt {
 }
 
 export function encodeLifecycleReceipt(value: LifecycleReceiptV1 | LifecycleReceiptV2): string {
-	const text = `${JSON.stringify(validateLifecycleReceipt(value), null, 2)}\n`;
+	const text = `${JSON.stringify(validateLifecycleReceipt(value))}\n`;
 	if (Buffer.byteLength(text) > LIFECYCLE_RECEIPT_MAX_BYTES) throw new Error(`lifecycle receipt: exceeds ${LIFECYCLE_RECEIPT_MAX_BYTES} bytes`);
 
 	return text;

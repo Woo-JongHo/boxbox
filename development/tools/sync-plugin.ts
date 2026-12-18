@@ -6,7 +6,7 @@ import      {
               readFileSync                                     ,
               writeFileSync                                    ,
                                                                  } from "node:fs"                ;
-import      { dirname, join, resolve                             } from "node:path"              ;
+import      { dirname, resolve                                   } from "node:path"              ;
 import      { readModelConfig, stampClaudeAgent, stampCodexAgent } from "./model-assignments.ts" ;
 
 const ROOT       = resolve(import.meta.dir, "../..")                                                      ;
@@ -153,7 +153,7 @@ function pluginFiles(root: string, directory = "plugin"): string[] {
 	if (!stat) return [];
 	if (stat.isSymbolicLink() || !stat.isDirectory()) return [directory];
 	return readdirSync(absolute).flatMap(name => {
-		const path = join(directory, name);
+		const path = `${directory}/${name}`;
 		return lstatSync(resolve(root, path)).isDirectory() ? pluginFiles(root, path) : [path];
 	});
 }
@@ -163,7 +163,7 @@ export function pluginDrift(root = ROOT): readonly string[] {
 	const drift = [...expected].filter(([path, text]) => {
 		const absolute = resolve  (root, path                         ) ;
 		const stat     = lstatSync(absolute, { throwIfNoEntry: false }) ;
-		return !stat || !stat.isFile() || readFileSync(absolute, "utf8") !== text || (path === "plugin/scripts/boxbox" && (stat.mode & 0o111) === 0);
+		return !stat || !stat.isFile() || readFileSync(absolute, "utf8") !== text || (process.platform !== "win32" && path === "plugin/scripts/boxbox" && (stat.mode & 0o111) === 0);
 	}).map(([path]) => path);
 	return [...drift, ...pluginFiles(root).filter(path => !expected.has(path))];
 }

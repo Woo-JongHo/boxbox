@@ -199,7 +199,7 @@ export function snapshotSelected(root: string, files: readonly string[], deadlin
 		}
 		if (!status.isFile() && !status.isSymbolicLink()) throw new Error("Non-regular source file cannot be checked");
 		const hash = existsSync(path) ? hashFile(path, deadline) : createHash("sha256").update(readlinkSync(path)).digest("hex");
-		result[file] = `${status.isSymbolicLink() ? "symlink:" : ""}${hash}`;
+		result[file.split(sep).join("/")] = `${status.isSymbolicLink() ? "symlink:" : ""}${hash}`;
 	}
 	return result;
 }
@@ -232,7 +232,7 @@ export function snapshot(
 				? hashFile(path, deadline)
 				: createHash("sha256").update(readlinkSync(path)).digest("hex");
 
-			result[file] = `${entry.isSymbolicLink() ? "symlink:" : ""}${hash}`;
+			result[file.split(sep).join("/")] = `${entry.isSymbolicLink() ? "symlink:" : ""}${hash}`;
 		}
 	}
 

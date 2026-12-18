@@ -22,7 +22,7 @@ type Watch = readonly string[] | null;
 
 function localPath(root: string, file: string): string | undefined {
 	const path = relative(root, file);
-	return path && path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path) ? path : undefined;
+	return path && path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path) ? path.split(sep).join("/") : undefined;
 }
 
 function readBaseline(path: string) {

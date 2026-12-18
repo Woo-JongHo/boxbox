@@ -87,6 +87,23 @@ test("schema-1 receipts accept every ResultJson parse status and an explicit del
 	expect(validateLifecycleReceipt(deletedOnly).state).toBe("DELETED_ONLY");
 });
 
+test("large Stop reports retain every group within the on-disk limit", () => {
+	const base = receipt();
+	const groups = Array.from({ length: 30_000 }, (_, index) => ({
+		kind: "table", startLine: index * 3 + 1, endLine: index * 3 + 3,
+		rows: 3, axes: ["key", "colon", "value"], state: "PASS" as const, edits: 0,
+	}));
+	const item = base.checked[0]!;
+	const result = { ...item.result, groups, summary: { ...item.result.summary, groups: groups.length } };
+	const large: LifecycleReceiptV1 = {
+		...base, event: "Stop", state: "PASS", checked: [{ ...item, result }],
+		coverage: { ...base.coverage, groups: groups.length, filesWithGroups: 1 },
+	};
+
+	expect(Buffer.byteLength(JSON.stringify(large, null, 2))).toBeGreaterThan(LIFECYCLE_RECEIPT_MAX_BYTES);
+	expect(parseLifecycleReceipt(encodeLifecycleReceipt(large)).checked[0]!.result.groups).toEqual(groups);
+});
+
 test("receipt parsing rejects malformed and oversized input before accepting it as evidence", () => {
 	expect(() => parseLifecycleReceipt("{")) .toThrow("malformed JSON");
 	expect(() => parseLifecycleReceipt(" ".repeat(LIFECYCLE_RECEIPT_MAX_BYTES + 1))).toThrow("exceeds");

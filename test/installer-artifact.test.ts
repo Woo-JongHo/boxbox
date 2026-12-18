@@ -495,11 +495,15 @@ test("help, invalid flags, missing hosts and invalid Codex home refuse without i
 	expect(String(help.stdout)).toContain("Usage: boxbox");
 	expect(existsSync(env.XDG_DATA_HOME!)).toBe(false);
 	for (const flags of [["--unknown"], ["--engine-only", "--codex"]]) expectStatus(run(node, [entry, ...flags], { env }), 1);
-	const missingHosts = run(node, [entry], { env });
+	// Discovery also searches beside process.execPath, which can contain a developer's real hosts.
+	const isolatedNode = join(workspace, "isolated-node");
+	const missingEnv = { ...env, PATH: join(workspace, "bin") };
+	cpSync(node, isolatedNode);
+	const missingHosts = run(isolatedNode, [entry], { env: missingEnv });
 	expectStatus(missingHosts, 1);
 	expect(String(missingHosts.stderr)).toContain("Neither Codex nor Claude Code");
 	for (const host of ["codex", "claude"]) {
-		const missing = run(node, [entry, `--${host}`], { env });
+		const missing = run(isolatedNode, [entry, `--${host}`], { env: missingEnv });
 		expectStatus(missing, 1);
 		expect(String(missing.stderr)).toContain("was not found on PATH");
 	}

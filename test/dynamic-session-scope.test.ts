@@ -72,6 +72,10 @@ test("unknown or malformed tool input does not imply completed scope discovery",
 
 test("simple reads avoid scanning, while compound or potentially mutating commands stay incomplete", () => {
 	const root = repository(fixture(), "project");
+	if (process.platform === "win32") {
+		expect(resolveToolScopes(root, "Bash", { command: "Get-Content -LiteralPath 'src/config.ts' -TotalCount 10" }).roots).toEqual([]);
+		expect(resolveToolScopes(root, "Bash", { command: "Get-Content a.ts | Set-Content b.ts" }).incomplete).toBe(true);
+	}
 	for (const command of ["pwd", "ls -la", "cat file.ts", "rg -n 'hello world'", "git status --short", "cat ~/.codex/woo.yaml; cat ~/.codex/coding-guidelines.md", "codex --version"]) {
 		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [], incomplete: false, files: [] });
 	}
@@ -122,11 +126,12 @@ test("only configured host launcher read commands avoid project scans", () => {
 	const launcher = join(installed, "boxbox.mjs") ;
 	writeFileSync(node, "");
 	writeFileSync(launcher, "");
-	writeFileSync(join(host, "runtime.json"), JSON.stringify({ node, cli: "unused", skillCommand: `'${node}' '${launcher}'` }));
+	writeFileSync(join(host, "runtime.json"), JSON.stringify({ node, cli: "unused", skillCommand: (process.platform === "win32" ? "& " : "") + `'${node}' '${launcher}'` }));
 	const before = process.env.PLUGIN_ROOT;
 	process.env.PLUGIN_ROOT = host;
 	try {
-		const configured = `'${node}' '${launcher}'`;
+		const configured = (process.platform === "win32" ? "& " : "") + `'${node}' '${launcher}'`;
+		expect(authoringGuideScope(root, "Bash", { command: configured + " guide --file new.ts --authoring" })).toBe(root);
 		for (const tail of ["mode --json", "guide --file new.ts --authoring --brief --json", "check --source --file a.ts", `hooks workflow ${"a".repeat(64)}.Zm9v author`]) {
 			expect(resolveToolScopes(root, "Bash", { command: `${configured} ${tail}` })).toEqual({ roots: [], incomplete: false, files: [] });
 		}

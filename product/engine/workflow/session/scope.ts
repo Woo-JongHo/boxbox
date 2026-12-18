@@ -1,4 +1,5 @@
 import { existsSync, lstatSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import { sessionExtensions } from "@/engine/inspection/session-extensions.ts";
 
@@ -27,6 +28,8 @@ export function projectScope(path: string): string | undefined {
 	for (let current = existingDirectory(path); ; current = dirname(current)) {
 		const git    = lstatSync(join(current, ".git")   , { throwIfNoEntry: false}) ;
 		const boxbox = lstatSync(join(current, ".boxbox"), { throwIfNoEntry: false}) ;
+		// A stray empty .git in the home directory must not enroll every project and temporary file.
+		if (current === homedir() && !boxbox?.isDirectory() && !git?.isFile() && !existsSync(join(current, ".git/HEAD"))) return undefined;
 		if (git?.isFile() || git?.isDirectory() || boxbox?.isDirectory()) return current;
 		if (dirname(current) === current) return undefined;
 	}
@@ -57,14 +60,21 @@ function directPaths(tool: string | undefined, input: Record<string, unknown>): 
 	return [...patch.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)\r?$/gmu)].map(match => match[1]!.replace(/\r$/u, ""));
 }
 
-/** Recognize simple literal shell words; never expand substitutions, redirects, or shell syntax. */
+// The Windows installer emits a call operator and single-quoted absolute paths.
+function launcherCommand(command: unknown): unknown {
+	if (process.platform !== "win32" || typeof command !== "string") return command;
+	return command.replace(/^&\s+(?='[A-Za-z]:[\\/][^']+'\s+'[A-Za-z]:[\\/][^']+[/\\]scripts[/\\]boxbox\.mjs'(?: |$))/u, "");
+}
+
+/** Recognize simple literal shell words without expanding substitutions or redirects. */
 function literalWords(command: unknown, readOnly = false): string[] | undefined {
-	if (typeof command !== "string" || /[$`\\\n\r]/u.test(command))                                                      return undefined;
+	if (typeof command !== "string" || /[$`\n\r]/u.test(command))                                                      return undefined;
 	const words = command.trim().match(/"[^"\n]*"|'[^'\n]*'|[^\s"']+/gu) ?? [];
 	if (words.join(" ") !== command.trim().replace(/\s+/gu, " "))                                                        return undefined;
 	for (const word of words) {
 		const quoted = /^["'].*["']$/u.test(word)                                 ;
 		const unsafe = readOnly && quoted ? /[;&<>(){}]/u : /[;|&<>(){}*?\[\]!]/u ;
+		if (word.includes("\\") && !(process.platform === "win32" && /^(?:'[A-Za-z]:[\\/][^']*'|[A-Za-z]:[\\/][\w.\\/-]+)$/u.test(word))) return undefined;
 		if (unsafe.test(word)) return undefined;
 	}
 	const values = words.map(word => /^["'].*["']$/u.test(word) ? word.slice(1, -1) : word);
@@ -80,7 +90,7 @@ function trustedLauncherArgs(words: readonly string[]): readonly string[] | unde
 				if (words[0] === launcher && statSync(launcher, { throwIfNoEntry: false })?.isFile()) return words.slice(1);
 			}
 			const runtime    = JSON.parse  (readFileSync(join(root, "runtime.json"), "utf8")) ;
-			const configured = literalWords(runtime.skillCommand                            ) ;
+			const configured = literalWords(launcherCommand(runtime.skillCommand)) ;
 			// The cache's runtime configuration may deliberately refer to a versioned installed launcher elsewhere.
 			if (configured?.length !== 2 || configured[0] !== runtime.node || !configured.every(isAbsolute)) continue;
 			if (basename(configured[1]!) !== "boxbox.mjs" || basename(dirname(configured[1]!)) !== "scripts") continue;
@@ -90,8 +100,19 @@ function trustedLauncherArgs(words: readonly string[]): readonly string[] | unde
 	return undefined;
 }
 
-function readOnlyBoxBox(words: readonly string[]): boolean {
-	const args = trustedLauncherArgs(words);
+// Match the installed Claude Windows shim byte-for-byte. Never evaluate or parse arbitrary node -e code.
+function claudeLauncherArgs(command: unknown): readonly string[] | undefined {
+	const root = process.env.CLAUDE_PLUGIN_ROOT;
+	if (process.platform !== "win32" || !root || !isAbsolute(root)) return undefined;
+	if (typeof command !== "string" || !command.startsWith('node -e "')) return undefined;
+	try {
+		const { skillCommand } = JSON.parse(readFileSync(join(root, "runtime.json"), "utf8"));
+		if (typeof skillCommand !== "string" || !skillCommand.endsWith('" --') || !command.startsWith(skillCommand + " ")) return undefined;
+		return literalWords(command.slice(skillCommand.length + 1));
+	} catch { return undefined; }
+}
+
+function readOnlyBoxBox(args: readonly string[] | undefined): boolean {
 	if (!args)               return false;
 	const [command, ...rest] = args;
 	if (command === "mode")  return rest.length === 1 && rest[0] === "--json";
@@ -116,6 +137,8 @@ function isReadOnlyCommand(command: unknown): boolean {
 	const words = literalWords(command, true);
 	if (!words)                                            return false;
 	const [name, ...args] = words;
+	if (process.platform === "win32" && name === "Get-Content")
+		return args.every(arg => !arg.startsWith("-") || ["-LiteralPath", "-Path", "-TotalCount", "-Tail", "-Raw", "-Encoding"].includes(arg));
 	if (name === "pwd" || name === "ls" || name === "cat") return true;
 	if (name === "cd")                                     return args.length === 1 && !args[0]!.startsWith("-");
 	if (name === "head" || name === "tail")
@@ -125,12 +148,13 @@ function isReadOnlyCommand(command: unknown): boolean {
 		return args.every(arg => !arg.startsWith("-") || ["-n", "-l", "-i", "-F", "-g", "--glob", "--files", "--hidden", "--no-config"].includes(arg));
 	if (name === "git") return readOnlyGit(args);
 	if (name === "codex") return args.length === 1 && args[0] === "--version";
-	return readOnlyBoxBox(words);
+	return readOnlyBoxBox(trustedLauncherArgs(words));
 }
 
 /** Split unconditional separators, &&, and pipes outside simple quotes. */
 function literalShellParts(command: unknown): { parts: string[]; separators: string[] } | undefined {
-	if (typeof command !== "string" || command.includes("\\")) return undefined;
+	command = launcherCommand(command);
+	if (typeof command !== "string" || (process.platform !== "win32" && command.includes("\\"))) return undefined;
 	let quote                   = "" ;
 	let start                   = 0  ;
 	const parts      : string[] = [] ;
@@ -155,6 +179,8 @@ function literalShellParts(command: unknown): { parts: string[]; separators: str
 }
 
 function isReadOnlyShell(command: unknown): boolean {
+	const args = claudeLauncherArgs(command);
+	if (args) return readOnlyBoxBox(args);
 	return literalShellParts(command)?.parts.every(isReadOnlyCommand) ?? false;
 }
 
@@ -162,7 +188,8 @@ function isReadOnlyShell(command: unknown): boolean {
 export function authoringGuideScope(cwd: string, tool: string | undefined, toolInput: unknown): string | undefined {
 	if (tool !== "Bash") return undefined;
 	const input = toolObject       (toolInput    ) ;
-	const shell = literalShellParts(input.command) ;
+	const shim = claudeLauncherArgs(input.command);
+	const shell = shim ? { parts: [], separators: [] } : literalShellParts(input.command);
 	if (!shell || shell.parts.length > 2 || shell.separators.some(separator => separator !== "&&")) return undefined;
 	let directory = toolDirectory(cwd, input);
 	try {
@@ -173,7 +200,7 @@ export function authoringGuideScope(cwd: string, tool: string | undefined, toolI
 			if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return undefined;
 		}
 		const words = literalWords(shell.parts.at(-1))    ;
-		const args  = words && trustedLauncherArgs(words) ;
+		const args  = shim ?? (words && trustedLauncherArgs(words));
 		if (args?.[0] !== "guide") return undefined;
 		let file: string | undefined;
 		const seen = new Set<string>();
@@ -200,7 +227,7 @@ function shellScopes(cwd: string, command: unknown): ToolScopes {
 	const files      = new Set<string>()                                                    ;
 	const wholeRoots = new Set<string>()                                                    ;
 	let directory    = cwd                                                                  ;
-	const literal    = (path: string) => path.length > 0 && !/[$`*?\[\]{}\\\n]/u.test(path) ;
+	const literal    = (path: string) => path.length > 0 && !/[$`*?\[\]{}\n]/u.test(path) && (!path.includes("\\") || (process.platform === "win32" && isAbsolute(path))) ;
 	const add = (path: string, write = false) => {
 		if (!literal(path)) return;
 		try {

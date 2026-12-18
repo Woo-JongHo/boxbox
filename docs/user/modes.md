@@ -225,7 +225,7 @@ The session mode controls how hooks respond to the workflow you request.
 
 | Mode | Hook behavior |
 |---|---|
-| `auto` | Infer Write for new code, Align for explicit layout requests and Quiet for other work. Quiet records results silently. |
+| `auto` | Dynamic sessions flag new or changed rows after edits even if the agent skipped the guide. Explicit Quiet records findings silently. Align requests provide advice. |
 | `off` | Skip inspection |
 | `check` | Record inspections without changing source |
 | `align` | After a matched tool call, attempt approved horizontal-only alignment and inspect again; Stop remains read-only |
@@ -245,8 +245,7 @@ Project mode overrides the global default. A valid `BOXBOX_MODE` overrides both 
 advisory notes. In automatic Write and Align, edit notes cover groups that intersect new or changed rows from the
 session. Auto stores a private baseline copy of tracked supported files in the hook data folder to compare rows.
 In a project without Git, row notes cover new files. Routine inspection receipts stay in local hook data.
-During dynamic host sessions, the agent announces meaningful authoring and explicit verification stages in normal
-conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
+During dynamic host sessions, the agent reports changes and outstanding findings in normal conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
 checks of the same source and routine reads remain quiet. Explicit-root integrations retain the compact alignment
 summary with affected folders, files and changed lines. Replacing a line contributes one addition and one removal
 to the displayed diff counts. Supported terminals color these counts; set `NO_COLOR` or `BOXBOX_COLOR=0` for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and

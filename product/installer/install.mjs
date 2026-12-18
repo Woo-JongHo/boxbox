@@ -159,6 +159,6 @@ if (host) {
 }
 claude?.verify();
 state.advance("verified");
-console.log(engineOnly ? "BoxBox local engine is ready; host checks and registration were skipped." : `BoxBox is installed for ${metadata.host === "codex" ? "Codex" : "Claude Code"}. Restart that host, select the BoxBox skill, and ask it to check one file. Review the current hooks before enabling automatic checks.`);
+console.log(engineOnly ? "BoxBox local engine is ready; host checks and registration were skipped." : `BoxBox is installed for ${metadata.host === "codex" ? "Codex" : "Claude Code"}. Restart the host. ${metadata.host === "codex" ? "Review BoxBox hooks in /hooks, including any changed plugin contents." : "Review BoxBox hooks in Claude Code settings."} After enabling hooks, start a fresh session for automatic checks.`);
 console.log(`Permanent installation: ${root}`);
-console.log("Use Check first and Align preview to review approved whitespace changes before applying them.");
+if (!engineOnly) console.log("Automatic checks are read-only by default. Use Align preview to review approved whitespace changes.");

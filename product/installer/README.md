@@ -108,6 +108,9 @@ walkthrough uses one TypeScript sample from inspection through preview and verif
 
 For automatic checks, review the current hook definitions in your host. In Codex, use `/hooks` to review and explicitly
 trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
+Start a fresh session after enabling hooks. If Codex reports changed plugin contents, review the current
+BoxBox entries in `/hooks` again. A successful CLI check does not establish hook delivery. If the warning
+returns without an update, record the host and plugin versions and the affected hook names before reinstalling.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
 including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters default to

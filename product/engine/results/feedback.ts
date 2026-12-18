@@ -131,7 +131,8 @@ interface FeedbackContext {
 
 function inspectionFeedback(context: FeedbackContext): string {
 	const { directory, record, after } = context;
-	if (!record.files.length || (record.mode === "auto" && context.currentWorkflow() === "quiet")) return "";
+	if (!record.files.length) return "";
+	if (record.mode === "auto" && (context.currentWorkflow() === "quiet" || record.state !== "FAIL")) return "";
 
 	const files       = record.files.map(file => [file, after[file]])                                                 ;
 	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex") ;
@@ -167,6 +168,7 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
 	if (!note)                return inspectionNote ? { context: inspectionNote } : {};
 
+	if (conversation && !checked.some(item => item.result.summary.refused)) return { context: note };
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
 	return { context: [inspectionNote, recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note].filter(Boolean).join("\n") };
 }
