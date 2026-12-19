@@ -6,6 +6,7 @@ import      {
               writeFileSync
                               } from "node:fs"                         ;
 import type { FileResult      } from "@/engine/results/file-result.ts" ;
+import { isAssignmentCoverage } from "@/engine/results/file-result.ts";
 import      { isMode          } from "@/engine/operations/mode.ts"     ;
 import type { Mode            } from "@/engine/operations/mode.ts"     ;
 
@@ -101,7 +102,7 @@ function checkedFiles(value: unknown, where: string, strict: boolean): readonly 
 		const summary = record(result.summary, `${where}[${index}].result.summary`) ;
 		if (strict) {
 			unknownKeys(entry, ["file", "result"], `${where}[${index}]`);
-			unknownKeys(result, ["file", "language", "mode", "summary", "groups", "parse", "unsupported"], `${where}[${index}].result`);
+			unknownKeys(result, ["file", "language", "mode", "summary", "groups", "parse", "unsupported", "assignmentCoverage"], `${where}[${index}].result`);
 			unknownKeys(summary, ["groups", "misaligned", "edits", "refused", "suggested"], `${where}[${index}].result.summary`);
 			for (const key of ["misaligned", "edits", "refused", "suggested"] as const) count(summary[key], `${where}[${index}].result.summary.${key}`);
 			string(result.file, `${where}[${index}].result.file`);
@@ -112,6 +113,9 @@ function checkedFiles(value: unknown, where: string, strict: boolean): readonly 
 			if (!["ok", "changed", "skipped", "not-run"].includes(String(parse.status))) throw new Error(`${where}[${index}].result.parse.status: unsupported status`);
 			if (typeof parse.tool !== "string") throw new Error(`${where}[${index}].result.parse.tool: must be a string`);
 			if (parse.passes !== undefined) count(parse.passes, `${where}[${index}].result.parse.passes`);
+		}
+		if (result.assignmentCoverage !== undefined && !isAssignmentCoverage(result.assignmentCoverage)) {
+			throw new Error(`${where}[${index}].result.assignmentCoverage: invalid assignment partition counts`);
 		}
 		if (!Array.isArray(result.groups)) throw new Error(`${where}[${index}].result.groups: must be an array`);
 		if (count(summary.groups, `${where}[${index}].result.summary.groups`) !== result.groups.length) {

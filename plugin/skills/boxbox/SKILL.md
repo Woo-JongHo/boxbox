@@ -161,10 +161,18 @@ files use their own working scope. Skip this authoring step for read-only tasks 
 5. Where approved and requested, use Align below for final whitespace. Then run the final `check --source --json`, passing each
    boundary you named in step 2 as `--expect-axis <axis>` (repeatable). The engine returns `axisExpectation`: `covered`
    (axis, group count, start lines), `missing` (no group carries it) and `unknown` (not an axis name; fix the spelling).
-   It never changes the exit status and shows only that a group carries the axis, not that its columns are right.
+   In ordinary Check it does not change exit status; it shows only that a group carries the axis, not that its columns are right.
    Account for every `missing` axis, including unsupported or single-row boundaries. Inspect their actual columns and
    record manual verification or an unresolved coverage gap. Completion requires
    each requested boundary to be verified or explicitly reported unresolved, alongside remaining findings and checks not run.
+   For Python Write/Refactor, use `check --source --authoring --json` for this final gate. Read
+   `authoringReadiness`, not only the misalignment count. Exit 1 means structural/advisory findings, unsupported
+   ranges, missing/unknown requested axes or no detected coverage remain. Address them or explicitly report retained
+   and unverified ranges; do not call the whole request verified while those ranges remain unresolved. Recheck after
+   each actual change rather than relying on an earlier result. `checked` covers detected source boundaries only;
+   behavioral/performance verification and automatic write approval remain separate. This option does not run a
+   formatter and is not an instruction to expand source during an Align-only request. Auto authoring sessions also
+   give one read-only Stop reminder for changed Python structural gaps; Quiet and Align workflows stay nonblocking.
    When the user or project instructions require issue-history records, use that schema within the authorized scope to
    retain the reproduction, cause, decision and verification evidence, including failed attempts and unresolved work.
 

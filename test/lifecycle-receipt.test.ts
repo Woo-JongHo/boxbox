@@ -1,5 +1,5 @@
 import      { afterEach, expect, test                         } from "bun:test"                     ;
-import      { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                      ;
+import      { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                      ;
 import      { tmpdir                                          } from "node:os"                      ;
 import      { join                                            } from "node:path"                    ;
 import      {
@@ -7,6 +7,7 @@ import      {
               encodeLifecycleReceipt                        ,
               parseLifecycleReceipt                         ,
               readLifecycleReceipt                          ,
+              recordInspection                              ,
               validateLifecycleReceipt                      ,
                                                               } from "@/engine/results/receipts.ts" ;
 import type { LifecycleReceiptV1, LifecycleReceiptV2          } from "@/engine/results/receipts.ts" ;
@@ -87,14 +88,53 @@ test("schema-1 receipts accept every ResultJson parse status and an explicit del
 	expect(validateLifecycleReceipt(deletedOnly).state).toBe("DELETED_ONLY");
 });
 
+test("assignment coverage round-trips through both receipt versions and rejects corrupt partitions", () => {
+	const coverage                   = { statements: 6, grouped: 3, single: 1, unsupported: 2 }                                                                ;
+	const base                       = receipt()                                                                                                               ;
+	const legacy                     = { ...base, checked: base.checked.map(item => ({ ...item, result: { ...item.result, assignmentCoverage: coverage } })) } ;
+	const modern: LifecycleReceiptV2 = { ...legacy, schemaVersion: 2, mode: "check", aligned: [] }                                                             ;
+
+	for (const value of [legacy, modern]) {
+		expect(parseLifecycleReceipt(encodeLifecycleReceipt(value))).toEqual(value);
+		for (const invalid of [{ ...coverage, grouped: 4 }, { ...coverage, single: -1 }, { ...coverage, extra: 0 }, null]) {
+			const checked = value.checked.map(item => ({ ...item, result: { ...item.result, assignmentCoverage: invalid } }));
+			expect(() => validateLifecycleReceipt({ ...value, checked })).toThrow("partition counts");
+		}
+	}
+});
+
+test("new receipt identity survives wall-clock rollback without confusing Stop with PostToolUse", () => {
+	const root                      = workspace()                                                                       ;
+	const base                      = receipt()                                                                         ;
+	const value: LifecycleReceiptV2 = { ...base, schemaVersion: 2, mode: "auto", aligned: [] }                          ;
+	const metrics                   = { reused: 0, cacheMisses: 0, inspected: 0, inspectionStarted: performance.now() } ;
+	const now                       = Date.now                                                                          ;
+	try {
+		Date.now = () => 2000;
+		recordInspection(root, value, metrics);
+		const before = new Set(readdirSync(root));
+
+		Date.now = () => 1000;
+		recordInspection(root, { ...value, event: "Stop" }, metrics);
+		const names = readdirSync(root).filter(name => name.endsWith(".json")) ;
+		const fresh = names.filter(name => !before.has(name))                  ;
+
+		expect(readLifecycleReceipt(join(root, [...names].sort().at(-1)!)).event).toBe        ("PostToolUse") ;
+		expect(fresh                                                            ).toHaveLength(1            ) ;
+		expect(readLifecycleReceipt(join(root, fresh[0]!)).event                ).toBe        ("Stop"       ) ;
+	} finally {
+		Date.now = now;
+	}
+});
+
 test("large Stop reports retain every group within the on-disk limit", () => {
 	const base = receipt();
 	const groups = Array.from({ length: 30_000 }, (_, index) => ({
 		kind: "table", startLine: index * 3 + 1, endLine: index * 3 + 3,
 		rows: 3, axes: ["key", "colon", "value"], state: "PASS" as const, edits: 0,
 	}));
-	const item = base.checked[0]!;
-	const result = { ...item.result, groups, summary: { ...item.result.summary, groups: groups.length } };
+	const item   = base.checked[0]!                                                                       ;
+	const result = { ...item.result, groups, summary: { ...item.result.summary, groups: groups.length } } ;
 	const large: LifecycleReceiptV1 = {
 		...base, event: "Stop", state: "PASS", checked: [{ ...item, result }],
 		coverage: { ...base.coverage, groups: groups.length, filesWithGroups: 1 },

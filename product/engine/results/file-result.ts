@@ -55,6 +55,25 @@ export interface FileResult {
 	readonly parse    : ResultParse            ;
 	/** Valid syntax outside automatic layout coverage; these rows remain unchanged. */
 	readonly unsupported?: readonly { readonly line: number; readonly reason: string }[];
+	/** Python assignment census; grouped includes advisory and refused groups, not just writable rows. */
+	readonly assignmentCoverage?: AssignmentCoverage;
+}
+
+export interface AssignmentCoverage {
+	readonly statements  : number ;
+	readonly grouped     : number ;
+	readonly single      : number ;
+	readonly unsupported : number ;
+}
+
+/** Optional additive metadata still needs exact, non-negative partition counts at storage boundaries. */
+export function isAssignmentCoverage(value: unknown): value is AssignmentCoverage {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+	const coverage = value as AssignmentCoverage                                 ;
+	const keys     = ["statements", "grouped", "single", "unsupported"] as const ;
+	return   Object.keys(value).length === keys.length
+		  && keys.every(key => Number.isSafeInteger(coverage[key]) && coverage[key] >= 0)
+		  && coverage.statements       === coverage.grouped + coverage.single + coverage.unsupported;
 }
 
 export interface ResultEnvelope {

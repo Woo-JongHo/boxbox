@@ -11,6 +11,12 @@ In command examples, replace `<SKILL>` with the path of the folder containing th
 
 ## Simplify structure first
 
+After Python Write/Refactor, run the configured launcher with `check --source --authoring --file <file> --json`.
+Read `authoringReadiness` and resolve or explicitly report remaining structural, advisory, unsupported or unverified
+ranges before claiming completion. This source-only gate never grants write approval; `checked` covers detected
+boundaries only. Keep structural edits within Write/Refactor and verify behavior independently. Ordinary Check and
+Align retain their existing contracts.
+
 - The top goal is not alignment but **uniformity: same role, same shape**.
 - A file the user has already accepted as canonical is a reference sample, not a target. Apply its `import`, `:`, `=>` and `case` axes to other files; never redesign the reference file without an explicit request.
 - Uniformity does not mean stretching every row to the longest one. It means removing unnecessary differences so same-role rows share the same minimal composition.

@@ -293,6 +293,10 @@ function alarmsOf(input: ReportInput, limits: ReportLimits): readonly ReportAlar
 	}
 
 	for (const group of result.groups) {
+		if (group.kind === "structure" && group.state === "SUGGEST") {
+			push("A6", group.startLine, group.endLine, group.semanticKind ?? "structure", group.reason ?? "review the structure in Refactor");
+			continue;
+		}
 		const rows    = rowLinesOf(group)                         ;
 		const widths  = rows.map(widthOf)                         ;
 		const widest  = Math.max(...widths)                       ;

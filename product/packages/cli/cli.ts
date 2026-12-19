@@ -75,7 +75,7 @@ export const CLI_VERSION = "0.2.13-rc.1";
 const HELP = `Usage: boxbox <command> [options]
 
 Commands:
-  check   (--file <path> | --directory <path>)... [--source] [--language typescript|python|json|yaml|css] [--expect-axis <axis>]... [--json]
+  check   (--file <path> | --directory <path>)... [--source [--authoring]] [--language typescript|python|json|yaml|css] [--expect-axis <axis>]... [--json]
   align   --file <path> [--language typescript|python|json|yaml|css] [--dry-run] [--json]
   format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css] [--dry-run] [--json]
   guide   --file <path> [--language typescript|python|json|yaml|css] [--authoring [--brief]] [--json]
@@ -109,7 +109,8 @@ align preserves line breaks and indentation and never runs the configured format
 guide --authoring provides scoped approved guidance before a file exists; it does not write or verify code.
 Add --brief for a compact guide with approved axes. For TypeScript the full guide also lists
 the registered column sets and what each axis means, as row-design vocabulary, not approval.
-check --expect-axis reports which requested axes the detected groups cover, miss, or do not recognize; it never changes the exit code.
+Ordinary check --expect-axis reports which requested axes the detected groups cover, miss, or do not recognize without changing the exit code.
+Python check --source --authoring exits 1 for unresolved source findings, missing axes or unverified coverage; it never grants write approval or verifies behavior.
 monitor always writes one local HTML page inside absolute CLAUDE_PLUGIN_DATA or PLUGIN_DATA, including with --json.
 Write and Refactor are agent skill workflows, not automatic CLI rewrites.`;
 export async function runCli(args: readonly string[], root = process.cwd()): Promise<number> {
@@ -262,35 +263,35 @@ function parseFileCommand(args: readonly string[], allowDryRun: boolean, root: s
 	const expectAxes : string[] = []              ;
 	for (let index = 0; index < args.length; index += 1) {
 		const argument = args[index]!;
-		if (argument === "--json"                             ) { json = true; continue; }
-		if (argument === "--dry-run" && allowDryRun           ) { dryRun = true; continue; }
-		if (argument === "--source" && allowExpect            ) {
+		if (argument === "--json"                                        ) { json = true; continue; }
+		if (argument === "--dry-run" && allowDryRun                      ) { dryRun = true; continue; }
+		if (argument === "--source" && allowExpect                       ) {
 			if (sourceOnly) throw new CommandError("DUPLICATE_OPTION", "--source may be provided only once");
 			sourceOnly = true;
 			continue;
 		}
-		if (argument === "--brief" && allowAuthoring          ) {
+		if (argument === "--brief" && allowAuthoring                     ) {
 			if (brief) throw new CommandError("DUPLICATE_OPTION", "--brief may be provided only once");
 			brief = true;
 			continue;
 		}
-		if (argument === "--authoring" && allowAuthoring      ) {
+		if (argument === "--authoring" && (allowAuthoring || allowExpect)) {
 			if (authoring) throw new CommandError("DUPLICATE_OPTION", "--authoring may be provided only once");
 			authoring = true;
 			continue;
 		}
-		if (argument === "--expect-axis" && allowExpect       ) {
+		if (argument === "--expect-axis" && allowExpect                  ) {
 			const value = args[index + 1];
 			if (!value || (!/^[a-z][a-z0-9{}-]*(=\d+)?$/u.test(value) && !Object.hasOwn(PYTHON_AXIS_NOTES, value))) throw new CommandError("MISSING_VALUE", "--expect-axis requires an axis name such as call-open-paren");
 			index += 1;
 			expectAxes.push(value);
 			continue;
 		}
-		if (argument === "--file" || argument === "--language") {
+		if (argument === "--file" || argument === "--language"           ) {
 			const value = args[index + 1];
 			if (!value || value.startsWith("--")) throw new CommandError("MISSING_VALUE", `${argument} requires a value`);
 			index += 1;
-			if (argument === "--file") {
+			if (argument === "--file"                                    ) {
 				if (file !== undefined) throw new CommandError("DUPLICATE_OPTION", "--file may be provided only once");
 				file = value;
 			} else {
@@ -310,8 +311,11 @@ function parseFileCommand(args: readonly string[], allowDryRun: boolean, root: s
 		throw new CommandError("UNKNOWN_OPTION", `unknown option: ${argument}`);
 	}
 	if (brief && !authoring) throw new CommandError("UNKNOWN_OPTION", "--brief requires --authoring");
+	if (authoring && allowExpect && !sourceOnly) throw new CommandError("INVALID_AUTHORING_CHECK", "check --authoring requires --source");
 	if (!file) throw new CommandError("MISSING_FILE", "one --file <path> is required");
-	return { ...resolveFileTarget(root, file, language, authoring), json, dryRun, authoring, brief, sourceOnly, expectAxes };
+	const target = resolveFileTarget(root, file, language, authoring && allowAuthoring);
+	if (authoring && allowExpect && target.language !== "python") throw new CommandError("INVALID_AUTHORING_CHECK", "authoring Check currently supports Python targets");
+	return { ...target, json, dryRun, authoring, brief, sourceOnly, expectAxes };
 }
 
 function parseProjectCommand(args: readonly string[], command: "check" | "format", root: string) {

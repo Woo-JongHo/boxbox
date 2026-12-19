@@ -108,6 +108,13 @@ they distinguish aligned detected groups, alignment needed, missing or denied ap
 no detected groups, safety refusal, invalid syntax and parser/tool failure. Unsupported coverage can still exit `0`
 when the supported part is clean. Existing exit codes and structured JSON remain the automation contract.
 
+Python results also include `assignmentCoverage`: discovered assignment `statements`, `grouped` statements
+(including advisory/refused groups), eligible ungrouped `single` statements, and `unsupported` statements. These
+counts describe outer-assignment coverage, not whole-file compliance or write approval. Mixed one-line RHS forms
+can expose a distinct `expression-value` axis whose exact rule still needs approval. Two-row groups remain advisory.
+Semicolon-separated statements and compact calls with at least two named keyword arguments and either three total
+arguments or a physical line longer than 120 characters produce read-only Refactor suggestions. Align never splits them.
+
 ```bash
 boxbox check --source --file src/example.ts --json
 boxbox guide --file src/example.ts --json
@@ -292,6 +299,19 @@ report unavailable footprints; malformed fingerprints remain unknown. Codex exac
 estimates and lower bounds stay labeled. Growth measurements do not establish semantic or alignment correctness.
 
 ## Understand verification
+
+After Python Write/Refactor, run `check --source --authoring --file <path> --json`. This explicit source-only gate
+does not invoke a formatter or write source. `authoringReadiness.status` is `blocked` for syntax/parser errors,
+`review-required` for unresolved findings or requested axes, `unverified` when no groups are detected, and `checked`
+only for the detected source boundaries. Errors exit 2; unresolved or unverified authoring exits 1. Ordinary Check
+keeps its existing exit-code contract. Resolve findings or explicitly report retained/unverified ranges before
+claiming completion; `checked` does not prove whole-file coverage, behavior, performance or write approval.
+
+Structural suggestions include compressed suites and dictionaries, long calls/chains, return tuples, arithmetic,
+conditions and role transitions without paragraphs. They never authorize automatic structural edits. Expanded
+multiline assignments can remain unsupported even after their internal rows are aligned; report that limit.
+Auto Write/Refactor Stop emits a deduplicated read-only reminder for changed Python ranges with structural or
+unsupported findings. Quiet and Align workflows stay silent at this gate, and the reminder never blocks the host.
 
 | Result | What it establishes | What it does not establish |
 |---|---|---|

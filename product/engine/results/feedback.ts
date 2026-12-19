@@ -1,11 +1,12 @@
-import      { createHash                                    } from "node:crypto"                     ;
-import      { closeSync, openSync                            } from "node:fs"                         ;
-import      { dirname, join                                 } from "node:path"                       ;
-import type { FileResult, ResultGroup                       } from "@/engine/results/file-result.ts" ;
-import type { SyntaxValidation                              } from "@/engine/inspection/syntax.ts"   ;
-import      { colorEnabled                                  } from "@/engine/operations/mode.ts"     ;
-import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"    ;
-import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"    ;
+import      { createHash                                    } from "node:crypto"                             ;
+import      { closeSync, openSync                           } from "node:fs"                                 ;
+import      { dirname, join                                 } from "node:path"                               ;
+import type { FileResult, ResultGroup                       } from "@/engine/results/file-result.ts"         ;
+import type { SyntaxValidation                              } from "@/engine/inspection/syntax.ts"           ;
+import      { colorEnabled                                  } from "@/engine/operations/mode.ts"             ;
+import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"            ;
+import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
+import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;
 
 export interface HookResponse {
 	readonly context?: string;
@@ -84,14 +85,37 @@ function sessionNotes(
 	const labels = notes.slice(0, 5).map(({ file, syntax, rows }) => {
 		const location = JSON.stringify(file);
 		if (syntax) return `${location} ${syntax}`;
-		const groups = rows.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} (${group.state}, ${group.kind})`);
+		const groups = rows.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} (${group.state}, ${group.kind === "structure" ? group.semanticKind ?? group.kind : group.kind})`);
 		if (rows.length > groups.length) groups.push(`+${rows.length - groups.length} ranges`);
 		return `${location} ${groups.join(", ")}`;
 	});
 	if (notes.length > labels.length) labels.push(`+${notes.length - labels.length} files`);
 	const hint = notes.some(note => note.syntax) ? "Review syntax diagnostics first."
 		: workflow === "author" ? "Review the row shape on the changed lines." : "Use align --dry-run to preview approved changes.";
-	return `[boxbox] ${labels.join(". ")}. ${hint}`;
+	const completion = notes.some(note => note.rows.some(group => group.kind === "structure"))
+		? " After Python Write/Refactor rerun check --source --authoring; resolve or explicitly report remaining findings before claiming completion."
+		: "";
+	return `[boxbox] ${labels.join(". ")}. ${hint}${completion}`;
+}
+
+/** A bounded read-only Stop reminder; it never blocks the host or applies a structural edit. */
+function authoringStopFeedback(context: FeedbackContext): HookResponse {
+	if (context.record.mode !== "auto" || context.currentWorkflow() !== "author") return {};
+	const pending = context.record.checked.flatMap(({ file, result }) => {
+		if (result.language !== "python")                                         return [];
+		const ranges      = context.changedRanges(file)                                                                                     ;
+		const groups      = result.groups.filter(group => group.kind === "structure" && findingsOnRows(group, ranges))                      ;
+		const unsupported = result.unsupported?.filter(row => ranges.some(range => row.line >= range.start && row.line <= range.end)) ?? [] ;
+		if (!groups.length && !unsupported.length)                                return [];
+		const scoped    = { ...result, groups, unsupported, summary: { ...result.summary, groups: groups.length, misaligned: 0, edits: 0, refused: 0, suggested: groups.length } } ;
+		const readiness = authoringReadiness(scoped, context.syntaxByFile.get(file)?.status ?? "valid")                                                                            ;
+		return [{ file, readiness, ranges: groups.map(group => [group.startLine, group.endLine]), source: context.after[file] }];
+	});
+	if (!pending.length)                                                          return {};
+	const fingerprint = createHash("sha256").update(JSON.stringify(pending)).digest("hex");
+	if (!claimMarker(join(context.directory, `authoring-stop-${fingerprint}`)))   return {};
+	const files = pending.slice(0, 5).map(item => JSON.stringify(item.file)).join(", ");
+	return { systemMessage: `[boxbox] Authoring review required for changed Python ranges: ${files}. Rerun check --source --authoring; resolve findings or explicitly report retained/unverified ranges. Do not claim complete authoring coverage from zero alignment edits. This reminder is read-only.` };
 }
 
 
@@ -131,12 +155,12 @@ interface FeedbackContext {
 
 function inspectionFeedback(context: FeedbackContext): string {
 	const { directory, record, after } = context;
-	if (!record.files.length) return "";
+	if (!record.files.length)                                                                         return "";
 	if (record.mode === "auto" && (context.currentWorkflow() === "quiet" || record.state !== "FAIL")) return "";
 
 	const files       = record.files.map(file => [file, after[file]])                                                 ;
 	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex") ;
-	if (!claimMarker(join(directory, `inspection-${fingerprint}`))) return "";
+	if (!claimMarker(join(directory, `inspection-${fingerprint}`)))                                   return "";
 
 	return `[boxbox] Inspection result: ${record.state}; ${record.checked.length} checked files, ${record.unsupported.length} unsupported, ${record.deleted.length} deleted. Use this evidence in the task's conversational summary when relevant.`;
 }
@@ -158,15 +182,16 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		return { systemMessage: summary, context: message };
 	}
 
-	if (mode !== "post")      return {};
+	if (mode === "stop")                                                    return authoringStopFeedback(context);
+	if (mode !== "post")                                                    return {};
 
-	if (setting !== "auto")   return inspectionNote ? { context: inspectionNote } : {};
+	if (setting !== "auto")                                                 return inspectionNote ? { context: inspectionNote } : {};
 
 	const workflow = context.currentWorkflow();
-	if (workflow === "quiet") return {};
+	if (workflow === "quiet")                                               return {};
 
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
-	if (!note)                return inspectionNote ? { context: inspectionNote } : {};
+	if (!note)                                                              return inspectionNote ? { context: inspectionNote } : {};
 
 	if (conversation && !checked.some(item => item.result.summary.refused)) return { context: note };
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));

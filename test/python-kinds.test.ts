@@ -152,15 +152,19 @@ test("a malformed AST slot response cannot become a source profile", () => {
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
 
-test("Python group names preserve the frozen legacy planner and JSON results", () => {
+test("Python group names preserve legacy layout with additive assignment coverage", () => {
 	const expected = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/python/kinds.legacy.json"), "utf8"))    ;
 	const result   = align(source)                                                                                   ;
 	const report   = JSON.parse(runAlignCli(PYTHON_ALIGNER, ["--file", fixture, "--json"]).report) as ResultEnvelope ;
 
-	expect(withoutDisplay(result, ["rowLines"])                                                  ).toEqual(expected.alignment) ;
-	expect(withoutDisplay(report, ["rowLines"])                                                  ).toEqual(expected.report   ) ;
-	expect(result.details.filter(group => group.rowLines).map(group => group.rowLines)           ).toEqual([[18, 20, 22]]    ) ;
-	expect(report.results[0]!.groups.filter(group => group.rowLines).map(group => group.rowLines)).toEqual([[18, 20, 22]]    ) ;
+	const legacyUnsupported = result.unsupported?.filter(row => !row.reason.startsWith("Python assignment"))                                                                               ;
+	const legacyReport      = { ...report, results: report.results.map(file => ({ ...file, unsupported: file.unsupported?.filter(row => !row.reason.startsWith("Python assignment")) })) } ;
+	expect(withoutDisplay({ ...result, unsupported: legacyUnsupported }, ["rowLines", "assignmentCoverage"]) ).toEqual(expected.alignment                                        ) ;
+	expect(withoutDisplay(legacyReport, ["rowLines", "assignmentCoverage"])                                  ).toEqual(expected.report                                           ) ;
+	expect(result.assignmentCoverage                                                                         ).toEqual({ statements: 25, grouped: 21, single: 0, unsupported: 4 }) ;
+	expect(result.unsupported?.filter(row => row.reason.startsWith("Python assignment")).map(row => row.line)).toEqual([39, 51, 60, 66]                                          ) ;
+	expect(result.details.filter(group => group.rowLines).map(group => group.rowLines)                       ).toEqual([[18, 20, 22]]                                            ) ;
+	expect(report.results[0]!.groups.filter(group => group.rowLines).map(group => group.rowLines)            ).toEqual([[18, 20, 22]]                                            ) ;
 });
 
 test("Python semantic names follow actual module, class, function and expression owners", () => {

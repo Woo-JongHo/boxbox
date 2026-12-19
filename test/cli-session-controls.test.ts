@@ -209,8 +209,11 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		expect(run(value, ["hooks", "workflow", key!, "quiet"]).status).toBe(0);
 		writeFileSync(source, SOURCE.replace("22", "23"));
 		expect(hook(value, "post")   ).toEqual      ({}                                                                          ) ;
+		const beforeStop = new Set(readdirSync(sessionFolder(value)));
 		expect(hook(value, "stop")   ).toEqual      ({}                                                                          ) ;
-		expect(receipts(value).at(-1)).toMatchObject({ event: "Stop", mode: "auto", state: "FAIL", automaticFixPerformed: false }) ;
+		const fresh = readdirSync(sessionFolder(value)).filter(name => name.endsWith(".json") && !beforeStop.has(name));
+		expect(fresh).toHaveLength(1);
+		expect(JSON.parse(readFileSync(join(sessionFolder(value), fresh[0]!), "utf8"))).toMatchObject({ event: "Stop", mode: "auto", state: "FAIL", automaticFixPerformed: false });
 	}, 60_000);
 
 	test("exported approved hook seam reports zero for no-op and preserves disabled or invalid source", () => {
