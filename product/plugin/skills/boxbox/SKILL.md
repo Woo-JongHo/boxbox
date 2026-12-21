@@ -145,6 +145,17 @@ files use their own working scope. Skip this authoring step for read-only tasks 
    consider naming it once. When a private helper consumes fields from one existing spec, consider passing the spec
    and deriving its offsets inside the helper. Introduce helpers only for an identifiable responsibility.
    Structural guidance is advisory; report unsupported patterns instead of inventing approval data.
+   For Python, inspect every owning call, mapping and list, including containers already spread over several lines.
+   Opening a bracket on a new line does not establish one field/argument/element per row. Review packed direct
+   siblings without combining nested owners; preserve comments, unpacking and the original final comma.
+   Review a long list of complex expressions even when it contains only a useful pair; short vectors and accepted
+   canonical grids need no expansion merely to fill columns. This does not create a general two-row write exception.
+   In long loop bodies, use role-transition hints as candidates, then judge observation, calculation, mutation and
+   recording phases from the actual code. AST roles do not establish domain phases. Use meaningful names for
+   comparable records and consider a shared name/index/limit row when a repeated lookup duplicates that relation.
+   Simplify redundant expressions only after checking their evaluation and side effects. Keep pre/post-mutation
+   reads and budget/partial-result handling explicit; changing a read's timing or inserting interruption changes
+   behavior and requires its own verification. Keep these semantic findings separate from layout findings.
    An explicit user request for a local layout change can guide this authoring pass; it does not create reusable preset
    approval or bypass the deterministic Align procedure.
    When authoring or normalizing internal imports, follow the target project's import conventions and package

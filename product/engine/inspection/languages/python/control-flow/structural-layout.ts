@@ -2,9 +2,11 @@
 export const PYTHON_STRUCTURE_KINDS = [
 	"one-line-suite"       ,
 	"compact-dictionary"   ,
+	"compact-list"         ,
 	"long-positional-call" ,
 	"long-call-chain"      ,
 	"long-return-tuple"    ,
+	"long-list"            ,
 	"long-expression"      ,
 	"long-condition"       ,
 	"statement-paragraph"  ,
@@ -15,13 +17,26 @@ export const PYTHON_STRUCTURE_CHECK = String.raw`structure_seen = set()
 structure_width = 120
 expression_width = 80
 
-def structure_note(n, count, kind, reason):
-	end = n.lineno if kind in ('one-line-suite', 'statement-paragraph') else n.end_lineno
-	key = (n.lineno, end, kind)
+def structure_note(n, count, kind, reason, row=None):
+	first = n.lineno if row is None else row
+	end = first if row is not None or kind in ('one-line-suite', 'statement-paragraph') else n.end_lineno
+	key = (first, end, kind)
 	if key in structure_seen: return
 
 	structure_seen.add(key)
-	layout_suggestions.append([n.lineno - 1, end - 1, max(2, count), kind, reason])
+	layout_suggestions.append([first - 1, end - 1, max(2, count), kind, reason])
+
+def structure_packed(fields, kind, reason):
+	by_line = {}
+	previous = None
+
+	for field in sorted(fields, key=lambda item: item[:2]):
+		if previous is not None and previous[2] == field[0]:
+			by_line.setdefault(field[0], [previous]).append(field)
+		previous = field
+
+	for line, packed in by_line.items():
+		structure_note(packed[0][3], len(packed), kind, reason, row=line)
 
 def structure_length(n):
 	if n.lineno != n.end_lineno: return 0
@@ -40,7 +55,27 @@ def structure_operands(n, op):
 	if not isinstance(n, ast.BinOp) or type(n.op) is not op: return 1
 	return structure_operands(n.left, op) + structure_operands(n.right, op)
 
+def structure_list(n):
+	if isinstance(n, ast.List):
+		value = n
+		if n.lineno != n.end_lineno and len(n.elts) >= 3:
+			fields = [(item.lineno, item.col_offset, item.end_lineno, item) for item in n.elts]
+			structure_packed(fields, 'compact-list', 'Put this list owner\'s packed elements on individual rows in Refactor; preserve nesting, evaluation order, unpacking, comments and final comma presence')
+		width = structure_length(n)
+	elif isinstance(n, (ast.Assign, ast.AnnAssign, ast.Return)):
+		value = n.value
+		if n.lineno != n.end_lineno: return
+		indent = re.match(r'^[ \t]*', lines[n.lineno - 1]).group()
+		width = len(indent.expandtabs(4)) + structure_length(n)
+	else: return
+	if not isinstance(value, ast.List) or value.lineno != value.end_lineno or len(value.elts) < 2: return
+	complex_cells = (ast.Call, ast.BinOp, ast.BoolOp, ast.Compare, ast.IfExp)
+	if len(value.elts) == 2 and not all(isinstance(item, complex_cells) for item in value.elts): return
+	if width > expression_width:
+		structure_note(value, len(value.elts), 'long-list', 'Review one list element per row in Refactor; preserve element order, evaluation, comments and final comma presence. A complex pair is advisory, not a two-row write exception', row=value.lineno)
+
 def structure_node(n):
+	structure_list(n)
 	if isinstance(n, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith, ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.Try, getattr(ast, 'TryStar', ast.Try))):
 		body = n.body
 		valued_return_guard = isinstance(n, ast.If) and not n.orelse and len(body) == 1 and isinstance(body[0], ast.Return) and body[0].value is not None
@@ -60,15 +95,12 @@ def structure_node(n):
 		before = [t for t in items if t[3] <= loc(first)[0]]
 		if before and before[0][:2] == (token.NAME, 'case') and before[-1][:2] == (token.OP, ':'):
 			structure_note(first, len(n.body) + 1, 'one-line-suite', 'Put the case header and its body on separate physical rows in Refactor; retain pattern captures, guards and case order')
-	if isinstance(n, ast.Dict):
-		by_line = {}
+	if isinstance(n, ast.Dict) and len(n.values) >= 3:
+		fields = []
 		for key, value in zip(n.keys, n.values):
 			first = key if key is not None else value
-			if first.lineno == value.end_lineno:
-				by_line.setdefault(first.lineno, []).append(first)
-		for entries in by_line.values():
-			if len(entries) >= 3:
-				structure_note(entries[0], len(entries), 'compact-dictionary', 'Put comparable dictionary entries on individual rows and inspect local key/colon columns in Refactor; preserve key order, unpacking and final comma presence')
+			fields.append((first.lineno, first.col_offset, value.end_lineno, first))
+		structure_packed(fields, 'compact-dictionary', 'Put comparable dictionary entries on individual rows and inspect local key/colon columns in Refactor; preserve key order, unpacking and final comma presence')
 	if not hasattr(n, 'lineno') or n.lineno != n.end_lineno: return
 	width = structure_length(n)
 	if isinstance(n, ast.Call):
@@ -117,11 +149,16 @@ def structure_paragraphs(owner, nodes):
 		roles.append(role)
 		definitions.append(names)
 		seen.update(names)
-	if len(set(roles)) < 3: return
+	if len(set(roles)) < 2: return
+	boundaries = []
 	for i in range(1, len(nodes)):
 		previous, current = nodes[i - 1], nodes[i]
 		if roles[i - 1] == roles[i] or current.lineno != previous.end_lineno + 1: continue
 		guard = current.test if isinstance(current, ast.Assert) else None
 		if isinstance(current, ast.If) and not current.orelse and all(isinstance(child, (ast.Return, ast.Raise, ast.Assert)) for child in current.body): guard = current.test
 		if guard is not None and definitions[i - 1] & {part.id for part in ast.walk(guard) if isinstance(part, ast.Name)}: continue
+		boundaries.append(i)
+	if len(set(roles)) == 2 and len(boundaries) < 2: return
+	for i in boundaries:
+		current = nodes[i]
 		structure_note(current, 2, 'statement-paragraph', 'Review a blank paragraph between ' + roles[i - 1] + ' and ' + roles[i] + ' in Refactor; this AST-role hint does not determine domain purpose or permit reordering')`;

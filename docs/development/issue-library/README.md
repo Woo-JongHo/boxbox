@@ -51,6 +51,10 @@ They are resolved for the bounded 2026-11-01 self-use scope after the v2 75-file
 assignment-statement coverage, structural suggestions and the explicit Python authoring gate for GitHub issue 108.
 Focused source and independent fix-verification results are separate from integration and installed-host acceptance.
 
+[Record 033](records/BBX-20261221-033-python-packed-regions.json) follows issue 109: packed fields/elements inside
+already multiline Python owners, long complex lists, two-role paragraph candidates and explicit agent-only review
+for semantic improvements. Its reproduction and bounded counterexamples extend record 032 without new write approval.
+
 ## Find an earlier case
 
 Run from the repository root. Search by the observed error, component, platform, command or

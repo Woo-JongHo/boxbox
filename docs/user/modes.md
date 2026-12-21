@@ -307,6 +307,11 @@ only for the detected source boundaries. Errors exit 2; unresolved or unverified
 keeps its existing exit-code contract. Resolve findings or explicitly report retained/unverified ranges before
 claiming completion; `checked` does not prove whole-file coverage, behavior, performance or write approval.
 
+Structural suggestions also cover packed direct fields/elements in already multiline calls, mappings and lists.
+Opening a bracket on a new line does not establish one item per row. Short vectors and already vertical owners
+remain counterexamples; nested owners are not flattened. Long complex lists and repeated two-role transitions
+receive bounded review hints. Names, phase meanings and read/interruption timing remain separate agent judgments.
+
 Structural suggestions include compressed suites and dictionaries, long calls/chains, return tuples, arithmetic,
 conditions and role transitions without paragraphs. They never authorize automatic structural edits. Expanded
 multiline assignments can remain unsupported even after their internal rows are aligned; report that limit.

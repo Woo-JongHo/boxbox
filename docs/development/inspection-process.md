@@ -194,10 +194,23 @@ the deterministic Align path continues to preserve physical lines, tokens, comme
 The same analysis also suggests compact suites (including try/except/else/finally), dictionary rows, long positional
 calls, fluent chains, return tuples, homogeneous arithmetic and boolean expressions. Positional calls use a
 120-character threshold with at least two arguments; chains of three calls, tuples of three elements, arithmetic
-of three operands and boolean alternatives use 80 characters. Dictionary hints require three same-line entries.
-One-line valued return guards remain exempt. Paragraph hints require at least six statements and three distinct
-AST roles in a non-module/non-class suite; immediately attached guards remain attached. Header/paragraph findings
-cover the header row only. These heuristics diagnose shapes, not domain purpose or safe refactoring behavior.
+of three operands and boolean alternatives use 80 characters. Dictionary hints require at least three entries in
+one owner and two direct fields sharing a physical row, including a multiline value ending where the next field
+starts. Already multiline calls with at least two named keywords and three total arguments use the same direct
+sibling collision check; already multiline lists require at least three elements. Nested owners contribute only
+their own direct fields/elements. Packed findings cover the collision row, retaining comments, unpacking and final
+comma presence without a rewrite.
+
+Long-list hints use 80 characters of the single-line literal itself, or its direct one-line assignment/return plus
+indentation. Three or more elements qualify; a pair qualifies only when both elements are calls or computation
+expressions. Short coordinate/literal pairs, unrelated preceding statements, caller prefixes and trailing comments
+do not trigger wrapping. This advisory complex-pair review creates no automatic two-row table/write exception.
+One-line valued return guards remain exempt. Paragraph hints require at least six statements in a non-module/non-class
+suite. Three or more AST roles retain their existing boundary review; two roles require at least two eligible adjacent
+physical-row transitions. Immediately attached guards remain attached. Header/paragraph findings cover the header
+row only. These heuristics diagnose syntax roles, not observation/calculation/mutation/recording phases or safe behavior.
+The agent authoring checklist separately reviews names, repeated name/index/limit relations, redundant expressions,
+read timing and budget/partial-result handling with appropriate behavior verification.
 
 Python Check always exposes recomputed `authoringReadiness`; explicit `check --source --authoring` makes pending
 findings, unsupported ranges, missing/unknown requested axes and no-group coverage exit 1. Syntax/parser errors

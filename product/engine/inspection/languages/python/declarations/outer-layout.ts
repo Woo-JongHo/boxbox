@@ -63,9 +63,14 @@ def layout_suite(nodes):
 		layout_suggestions.append([line - 1, line - 1, len(siblings), 'semicolon-statements', 'Split semicolon-separated statements into ordered physical rows in Refactor; Align preserves their tokens and lines'])
 
 def layout_call(n):
-	if not isinstance(n, ast.Call) or n.lineno != n.end_lineno: return
+	if not isinstance(n, ast.Call): return
 	keywords = sum(k.arg is not None for k in n.keywords)
 	count = len(n.args) + len(n.keywords)
+	if n.lineno != n.end_lineno:
+		if keywords >= 2 and count >= 3:
+			fields = [(item.lineno, item.col_offset, item.end_lineno, item) for item in [*n.args, *n.keywords]]
+			structure_packed(fields, 'compact-keyword-call', 'Put this call owner\'s packed arguments on individual rows in Refactor; preserve argument order, evaluation, unpacking, comments and final comma presence')
+		return
 	if keywords < 2 or not (count >= 3 or len(lines[n.lineno - 1].rstrip('\r\n')) > 120): return
 
 	layout_suggestions.append([n.lineno - 1, n.end_lineno - 1, count, 'compact-keyword-call', 'Consider one argument per row and local keyword columns in Refactor; preserve argument order, unpacking, comments and final comma presence'])`;
