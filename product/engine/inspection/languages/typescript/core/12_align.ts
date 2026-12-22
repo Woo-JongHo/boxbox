@@ -230,6 +230,8 @@ export function alignRows(source: SourceFile, rows: readonly DetectedRow[]): Ali
 				}))
 		);
 		if (entries.length < 2) {
+			// Compact dots have no shared target, but member calls must never inherit direct-call approval.
+			if (axis === "call-member-dot" && entries.length === 0) axes.push("compact-member-dot");
 			// A lone axis is not aligned, but it stays in the report so the approval key can tell the row apart; only a lone
 			// call close is part of an approved key's documented scope. Unknown axes therefore fail closed.
 			if (axis !== "call-envelope-close" && entries.length === 1) axes.push(`${axis}=${displayColumn(source, entries[0]!.boundary.at)}`);
@@ -312,8 +314,9 @@ function buildGroup(source: SourceFile, recordRowLines: boolean, groupName: stri
 
 	// The render carries the statement's own indentation, so the edit replaces the whole line's code, from its start.
 	const verticalEdits = marked.map(row => {
-		const start     = row.node.getStart                   (source                                             ) ;
-		const lineStart = source.getPositionOfLineAndCharacter(source.getLineAndCharacterOfPosition(start).line, 0) ;
+		const start     = row.node.getStart(source) ;
+		const { line } = source.getLineAndCharacterOfPosition(start);
+		const lineStart = source.getPositionOfLineAndCharacter(line, 0);
 
 		return { start: lineStart, end: row.node.getEnd(), text: verticalCallText(source, row, equalsTarget, newline) };
 	});

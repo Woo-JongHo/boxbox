@@ -138,10 +138,12 @@ function attributeRow(source: SourceFile, node: Node): RowBoundary[] | undefined
 	const start = node.getStart(source)                            ;
 	const line  = source.getLineAndCharacterOfPosition(start).line ;
 	if (!spacesOnly(source, source.getPositionOfLineAndCharacter(line, 0), start)) return;
-	const end    = node.name.getEnd         ()                 ;
-	const equals = tokenAfter               (source, end, "=") ;
-	const value  = node.initializer.getStart(source          ) ;
-	if (equals === undefined || !spacesOnly(source, equals + 1, value))            return;
+	const end = node.name.getEnd();
+
+	const equals = tokenAfter(source, end, "=");
+	if (equals === undefined)                                                      return;
+	const value = node.initializer.getStart(source);
+	if (!spacesOnly(source, equals + 1, value))                                    return;
 	return [
 		{ axis: "equals", from: end, at: equals },
 		{ axis: "jsx-value", from: equals + 1, at: value },
