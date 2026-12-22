@@ -90,12 +90,12 @@ test("read-only pipelines and quoted glob patterns complete without hook warning
 test("auto reports changed rows once without a guide and respects explicit quiet", () => {
 	const f = fixture();
 	try {
-		const root = f.repo("app");
-		const auto = { BOXBOX_MODE: "auto" };
-		const start = f.hook("session", root, {}, auto);
-		const key = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]!;
-		const file = join(root, "sample.py");
-		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } };
+		const root  = f.repo("app")                                                                 ;
+		const auto  = { BOXBOX_MODE: "auto" }                                                       ;
+		const start = f.hook("session", root, {}, auto)                                             ;
+		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
+		const file  = join(root, "sample.py")                                                       ;
+		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } } ;
 		const save = (source: string) => {
 			f.hook("pre", root, write, auto);
 			writeFileSync(file, source);
@@ -104,12 +104,12 @@ test("auto reports changed rows once without a guide and respects explicit quiet
 
 		const source = "a = 1\nlonger = 22\nmid = 333\n";
 
-		expect(save(source).hookSpecificOutput.additionalContext).toContain("L1-3");
-		expect(readFileSync(file, "utf8")).toBe(source);
-		expect(save(source)).toEqual({});
-		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")).toEqual({});
-		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe(0);
-		expect(save(source.replace("333", "444"))).toEqual({});
+		expect(save(source).hookSpecificOutput.additionalContext                  ).toContain("L1-3") ;
+		expect(readFileSync(file, "utf8")                                         ).toBe     (source) ;
+		expect(save(source)                                                       ).toEqual  ({}    ) ;
+		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")                    ).toEqual  ({}    ) ;
+		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe     (0     ) ;
+		expect(save(source.replace("333", "444"))                                 ).toEqual  ({}    ) ;
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 

@@ -85,8 +85,8 @@ export async function inspectSessionFiles(
 	}
 	async function refreshAlignedDependencies(aligned: LifecycleReceiptV2["aligned"]): Promise<boolean> {
 		// TypeScript can lowercase the Windows drive letter. Preserve case-sensitive path components.
-		const physical = (file: string) => realpathSync(file).replace(/^[a-z]:/u, drive => drive.toUpperCase());
-		const ownedAlignmentPaths = new Set(aligned.map(item => physical(resolve(root, item.file))));
+		const physical            = (file: string) => realpathSync(file).replace(/^[a-z]:/u, drive => drive.toUpperCase()) ;
+		const ownedAlignmentPaths = new Set(aligned.map(item => physical(resolve(root, item.file))))                       ;
 		const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
 			.filter(dependency => !inspectionDependenciesCurrent([dependency]));
 		if (invalidated.length > 0 && invalidated.every(dependency =>

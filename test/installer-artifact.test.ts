@@ -496,8 +496,8 @@ test("help, invalid flags, missing hosts and invalid Codex home refuse without i
 	expect(existsSync(env.XDG_DATA_HOME!)).toBe(false);
 	for (const flags of [["--unknown"], ["--engine-only", "--codex"]]) expectStatus(run(node, [entry, ...flags], { env }), 1);
 	// Discovery also searches beside process.execPath, which can contain a developer's real hosts.
-	const isolatedNode = join(workspace, "isolated-node");
-	const missingEnv = { ...env, PATH: join(workspace, "bin") };
+	const isolatedNode = join(workspace, "isolated-node")         ;
+	const missingEnv   = { ...env, PATH: join(workspace, "bin") } ;
 	cpSync(node, isolatedNode);
 	const missingHosts = run(isolatedNode, [entry], { env: missingEnv });
 	expectStatus(missingHosts, 1);

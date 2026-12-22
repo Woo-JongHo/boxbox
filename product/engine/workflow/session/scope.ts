@@ -30,8 +30,8 @@ export function projectScope(path: string): string | undefined {
 		const boxbox = lstatSync(join(current, ".boxbox"), { throwIfNoEntry: false}) ;
 		// A stray empty .git in the home directory must not enroll every project and temporary file.
 		if (current === homedir() && !boxbox?.isDirectory() && !git?.isFile() && !existsSync(join(current, ".git/HEAD"))) return undefined;
-		if (git?.isFile() || git?.isDirectory() || boxbox?.isDirectory()) return current;
-		if (dirname(current) === current) return undefined;
+		if (git?.isFile() || git?.isDirectory() || boxbox?.isDirectory()                                                ) return current;
+		if (dirname(current) === current                                                                                ) return undefined;
 	}
 }
 
@@ -68,7 +68,7 @@ function launcherCommand(command: unknown): unknown {
 
 /** Recognize simple literal shell words without expanding substitutions or redirects. */
 function literalWords(command: unknown, readOnly = false): string[] | undefined {
-	if (typeof command !== "string" || /[$`\n\r]/u.test(command))                                                      return undefined;
+	if (typeof command !== "string" || /[$`\n\r]/u.test(command))                                                        return undefined;
 	const words = command.trim().match(/"[^"\n]*"|'[^'\n]*'|[^\s"']+/gu) ?? [];
 	if (words.join(" ") !== command.trim().replace(/\s+/gu, " "))                                                        return undefined;
 	for (const word of words) {
@@ -90,7 +90,7 @@ function trustedLauncherArgs(words: readonly string[]): readonly string[] | unde
 				if (words[0] === launcher && statSync(launcher, { throwIfNoEntry: false })?.isFile()) return words.slice(1);
 			}
 			const runtime    = JSON.parse  (readFileSync(join(root, "runtime.json"), "utf8")) ;
-			const configured = literalWords(launcherCommand(runtime.skillCommand)) ;
+			const configured = literalWords(launcherCommand(runtime.skillCommand)           ) ;
 			// The cache's runtime configuration may deliberately refer to a versioned installed launcher elsewhere.
 			if (configured?.length !== 2 || configured[0] !== runtime.node || !configured.every(isAbsolute)) continue;
 			if (basename(configured[1]!) !== "boxbox.mjs" || basename(dirname(configured[1]!)) !== "scripts") continue;
@@ -187,9 +187,9 @@ function isReadOnlyShell(command: unknown): boolean {
 /** Identify an explicit authoring guide target from the trusted launcher without walking project contents. */
 export function authoringGuideScope(cwd: string, tool: string | undefined, toolInput: unknown): string | undefined {
 	if (tool !== "Bash") return undefined;
-	const input = toolObject       (toolInput    ) ;
-	const shim = claudeLauncherArgs(input.command);
-	const shell = shim ? { parts: [], separators: [] } : literalShellParts(input.command);
+	const input = toolObject       (toolInput    )                                        ;
+	const shim  = claudeLauncherArgs(input.command)                                       ;
+	const shell = shim ? { parts: [], separators: [] } : literalShellParts(input.command) ;
 	if (!shell || shell.parts.length > 2 || shell.separators.some(separator => separator !== "&&")) return undefined;
 	let directory = toolDirectory(cwd, input);
 	try {
@@ -199,8 +199,8 @@ export function authoringGuideScope(cwd: string, tool: string | undefined, toolI
 			directory = resolve(directory, cd[1]);
 			if (!statSync(directory, { throwIfNoEntry: false })?.isDirectory()) return undefined;
 		}
-		const words = literalWords(shell.parts.at(-1))    ;
-		const args  = shim ?? (words && trustedLauncherArgs(words));
+		const words = literalWords(shell.parts.at(-1))              ;
+		const args  = shim ?? (words && trustedLauncherArgs(words)) ;
 		if (args?.[0] !== "guide") return undefined;
 		let file: string | undefined;
 		const seen = new Set<string>();
@@ -223,10 +223,10 @@ export function authoringGuideScope(cwd: string, tool: string | undefined, toolI
 
 /** Shell scopes are hints only; infer writes from command operands, never arbitrary referenced paths. */
 function shellScopes(cwd: string, command: unknown): ToolScopes {
-	const roots      = new Set<string>()                                                    ;
-	const files      = new Set<string>()                                                    ;
-	const wholeRoots = new Set<string>()                                                    ;
-	let directory    = cwd                                                                  ;
+	const roots      = new Set<string>()                                                                                                                                  ;
+	const files      = new Set<string>()                                                                                                                                  ;
+	const wholeRoots = new Set<string>()                                                                                                                                  ;
+	let directory    = cwd                                                                                                                                                ;
 	const literal    = (path: string) => path.length > 0 && !/[$`*?\[\]{}\n]/u.test(path) && (!path.includes("\\") || (process.platform === "win32" && isAbsolute(path))) ;
 	const add = (path: string, write = false) => {
 		if (!literal(path)) return;

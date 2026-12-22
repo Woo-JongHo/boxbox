@@ -150,9 +150,9 @@ async function inspectSessionChanges(
 	const readChanges = async (retry: boolean) => {
 		const changes = sessionChanges(root, baseline, exclusions, current);
 		const { before, after, files } = changes;
-		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext);
-		const latest = current();
-		const drift = changed(after, latest);
+		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext) ;
+		const latest     = current()                                                                                                           ;
+		const drift      = changed(after, latest)                                                                                              ;
 		if (retry && drift.length && drift.every(file => after[file] && !latest[file])) return null;
 		if (drift.length) throw new Error("Source changed during check");
 
