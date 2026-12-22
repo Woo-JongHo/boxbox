@@ -51,7 +51,7 @@ describe("TypeScript layout policy data", () => {
 		expect(KIND_AXES["literal-array-rows"]).toEqual({ gap: ["comma"], insert: [] });
 		expect(KIND_AXES["logical-chains"]).toEqual({
 			gap    : ["comparison-operator{i}", "comparison-right{i}"],
-			insert : ["logical-operator", "logical-not", "logical-operand"],
+			insert : ["logical-operator", "logical-not", "logical-operand", "call-open-paren", "call-close-paren"],
 		});
 		expect(KIND_AXES["declaration-call-expressions"]!.gap   ).toEqual(expect.arrayContaining(["call-arg{i}", "list-arg{i}-comma{i}", "comparison-operator{i}", "conditional-false{i}"])) ;
 		expect(KIND_AXES["declaration-call-expressions"]!.insert).toEqual(expect.arrayContaining(["call-open-paren", "list-arg{i}-open", "subscript-close", "comment"])                    ) ;

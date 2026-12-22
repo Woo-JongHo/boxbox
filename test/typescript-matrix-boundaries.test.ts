@@ -52,17 +52,37 @@ function align(lines: readonly string[]): { text: string; groups: readonly Resul
 }
 
 describe("matrix syntax boundaries", () => {
-	test("shares the receiver-method dot as well as outer call parentheses", () => {
+	test("keeps member dots compact when final receivers have different roots", () => {
 		const result = align([
 			"const rows = Array.from(items);",
 			"const over = rows.filter(isVisible);",
 		]);
 
-		expect(result.text).toBe("const rows = Array.from  (items    ) ;\nconst over = rows .filter(isVisible) ;\n");
-		expect(result.groups[0]!.axes).toContain("call-member-dot=18");
+		expect(result.text).toBe("const rows = Array.from (items    ) ;\nconst over = rows.filter(isVisible) ;\n");
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-member-dot"))).toBe(false);
 	}, 60_000);
 
-	test("matches the final method separator while preserving nested receivers and argument dots", () => {
+	test("keeps different receiver depths compact while aligning the declaration envelope", () => {
+		const result = align([
+			"const draft = composer.read();",
+			"const text = draft.text.trim();",
+		]);
+
+		expect(result.text                                                                         ).toBe("const draft = composer.read()   ;\nconst text  = draft.text.trim() ;\n") ;
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-member-dot"))   ).toBe(false                                                                   ) ;
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-envelope-open"))).toBe(false                                                                   ) ;
+	}, 60_000);
+
+	test("repairs existing spaces before every dot of a mixed empty member-call run", () => {
+		const result = align([
+			"const draft = composer . read ();",
+			"const text = draft . text . trim ();",
+		]);
+
+		expect(result.text).toBe("const draft = composer.read()   ;\nconst text  = draft.text.trim() ;\n");
+	}, 60_000);
+
+	test("keeps nested receivers and argument dots compact without changing the argument cell", () => {
 		const result = align([
 			"const rows = registry.rows.from(items);",
 			"const over = rows.filter(value => value.amount > 1.5 && value.name === 'a.b');",
@@ -70,10 +90,32 @@ describe("matrix syntax boundaries", () => {
 		]);
 		const lines = result.text.split("\n");
 
-		expect(lines[0]!.indexOf(".from")).toBe     (lines[1]!.indexOf(".filter")                         ) ;
-		expect(lines[0]                  ).toContain("registry.rows"                                      ) ;
-		expect(lines[1]                  ).toContain("value => value.amount > 1.5 && value.name === 'a.b'") ;
-		expect(result.groups[0]!.kind    ).toBe     ("declaration-call-envelope"                          ) ;
+		expect(lines[0]                                                                         )               .toContain("registry.rows.from"                                      ) ;
+		expect(lines[1]                                                                         )               .toContain("value => value.amount > 1.5 && value.name === 'a.b'"     ) ;
+		expect(result.groups[0]!.kind                                                           )               .toBe     ("declaration-call-envelope"                               ) ;
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-member-dot")))               .toBe     (false                                                     ) ;
+	}, 60_000);
+
+	test("keeps bare empty-call envelope alignment unchanged", () => {
+		const result = align([
+			"const first = foo();",
+			"const second = longer();",
+		]);
+
+		expect(result.text).toBe("const first  = foo   () ;\nconst second = longer() ;\n");
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-envelope-open"))).toBe(true);
+	}, 60_000);
+
+	test("matches the final method separator for the same receiver root and depth", () => {
+		const result = align([
+			"const short = composer.read(items);",
+			"const longer = composer.write(items);",
+		]);
+		const lines = result.text.split("\n");
+
+		expect(lines[0]!.indexOf(".read")                                                       )       .toBe     (lines[1]!.indexOf(".write")                   ) ;
+		expect(result.groups[0]!.kind                                                           )       .toBe     ("declaration-call-envelope"                   ) ;
+		expect(result.groups[0]!.axes.some((axis: string) => axis.startsWith("call-member-dot")))       .toBe     (true                                          ) ;
 	}, 60_000);
 
 	test("keeps member-boundary comments outside the call-envelope contract", () => {

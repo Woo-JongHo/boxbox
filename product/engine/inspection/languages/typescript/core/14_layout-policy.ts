@@ -4,6 +4,12 @@ export const TYPESCRIPT_LAYOUT_SCHEMA_VERSION = 1;
 export const IMPLEMENTED_LAYOUT_KINDS          = [
 	"declaration"                  ,
 	"declaration-equals"           ,
+	"jsx-attributes"               ,
+	"jsx-spread-elements"          ,
+	"jsx-handler-elements"         ,
+	"state-tuple-declarations"     ,
+	"object-binding-declarations"  ,
+	"vertical-object-bindings"     ,
 	"declaration-values"           ,
 	"declaration-extended-equals"  ,
 	"declaration-call-expressions" ,
@@ -29,7 +35,7 @@ export const IMPLEMENTED_LAYOUT_KINDS          = [
 	"if-headers-braced"            ,
 	"if-headers-return"            ,
 	"vertical-call-arguments"      ,
-	"vertical-function-parameters",
+	"vertical-function-parameters" ,
 ] as const;
 
 export interface AxisPolicy {

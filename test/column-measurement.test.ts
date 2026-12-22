@@ -219,3 +219,14 @@ test("wide Python keys are refused without a target", () => {
  expect(points.every((point: any) => point.targetColumn === null)).toBe           (true             ) ;
  expect(after                                                    ).toBe           (source           ) ;
 });
+
+test("mixed member calls measure only shared columns and still report spacing edits", () => {
+	const source = "const draft = composer.read()   ;\nconst text  = draft.text.trim() ;\nconst value = session.get()     ;\n";
+	const { result, after } = invoke("typescript", source);
+	expect(result.groups[0].state                                         ).toBe   ("MATCH"                ) ;
+	expect(result.groups[0].axes.map(({ axis }: { axis: string }) => axis)).toEqual(["equals", "semicolon"]) ;
+	expect(after                                                          ).toBe   (source                 ) ;
+
+	const spaced = source.replace("composer.read", "composer  .read");
+	expect(invoke("typescript", spaced).result.groups[0].state).toBe("MISMATCH");
+});

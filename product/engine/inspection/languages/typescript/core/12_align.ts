@@ -9,8 +9,11 @@
  * inserts line breaks, so such a group passes the break-preserving variant of the token check.
  */
 import      {
-              isIfStatement               ,
-              isInterfaceDeclaration
+              isBinaryExpression           ,
+              isIfStatement                ,
+              isInterfaceDeclaration       ,
+              isObjectLiteralExpression    ,
+              isShorthandPropertyAssignment
                                             } from "typescript/unstable/ast"                                                 ;
 import type {
               Node                        ,
@@ -18,6 +21,9 @@ import type {
                                             } from "typescript/unstable/ast"                                                 ;
 import      { writeFileSync                 } from "node:fs"                                                                 ;
 import      { ROW_KINDS                     } from "@/engine/inspection/languages/typescript/core/check-order.ts"            ;
+import      { suggestBindingLayout            } from "@/engine/inspection/languages/typescript/declarations/object-bindings.ts" ;
+import      { suggestCompressedJsx          } from "@/engine/inspection/languages/typescript/expressions/jsx.ts"            ;
+import      { suggestNestedColumns          } from "@/engine/inspection/languages/typescript/expressions/nested-columns.ts" ;
 import      { ifDisjunctionOperands         } from "@/engine/inspection/languages/typescript/expressions/logical-chains.ts"  ;
 import      { unsupportedFunctionParameters } from "@/engine/inspection/languages/typescript/functions/parameters.ts"        ;
 
@@ -200,10 +206,21 @@ export function alignRows(source: SourceFile, rows: readonly DetectedRow[]): Ali
 	const skipped : string[]            = []        ;
 	const targets : Map<string, number> = new Map() ;
 
+	for (const row of rows) for (const boundary of row.boundaries) {
+		if (!boundary.compact) continue;
+		const text = source.text.slice(boundary.from, boundary.at);
+		if (!/^[ \t]*$/u.test(text)) return {
+			axes, skipped, targets, edits: [], conflict: `compact axis ${boundary.axis} contains non-whitespace`
+		};
+		if (text) edits.push({ start: boundary.from, end: boundary.at, text: "" });
+		const line = boundaryLine(source, boundary);
+		if (line !== undefined) shifts.set(line, (shifts.get(line) ?? 0) - displayColumn(source, boundary.at) + displayColumn(source, boundary.from));
+	}
+
 	for (const axis of axisOrder) {
 		const entries = rows.flatMap((row, index) =>
 			row.boundaries
-				.filter(candidate => candidate.axis === axis)
+				.filter(candidate => candidate.axis === axis && !candidate.compact)
 				.map(boundary => ({
 					row      ,
 					index    ,
@@ -295,8 +312,8 @@ function buildGroup(source: SourceFile, recordRowLines: boolean, groupName: stri
 
 	// The render carries the statement's own indentation, so the edit replaces the whole line's code, from its start.
 	const verticalEdits = marked.map(row => {
-		const start     = row.node.getStart                     (source                                             ) ;
-		const lineStart = source  .getPositionOfLineAndCharacter(source.getLineAndCharacterOfPosition(start).line, 0) ;
+		const start     = row.node.getStart                   (source                                             ) ;
+		const lineStart = source.getPositionOfLineAndCharacter(source.getLineAndCharacterOfPosition(start).line, 0) ;
 
 		return { start: lineStart, end: row.node.getEnd(), text: verticalCallText(source, row, equalsTarget, newline) };
 	});
@@ -362,20 +379,43 @@ interface CollectResult {
 }
 
 /** Finds same-role rows compressed onto one physical line for structural advice. */
-function collectCompressed(source: SourceFile, node: Node, result: CollectResult, inlineGuards?: ResultGroup[]): void {
+function collectCompressed(source: SourceFile, node: Node, result: CollectResult, suggestions?: ResultGroup[]): void {
 	if (isInterfaceDeclaration(node) && node.members.length >= 2) {
 		const startLine = source.getLineAndCharacterOfPosition(node.getStart(source)).line ;
 		const endLine   = source.getLineAndCharacterOfPosition(node.getEnd() - 1).line     ;
 		if (startLine === endLine) result.compressed.push({ line: startLine + 1, members: node.members.length });
 	}
-	if (inlineGuards && isIfStatement(node)) {
+	if (suggestions) {
+		suggestBindingLayout(source, node, suggestions);
+		suggestNestedColumns(source, node, suggestions);
+		suggestCompressedJsx(source, node, suggestions);
+	}
+	if (suggestions && isObjectLiteralExpression(node) && node.properties.length >= 3
+		&& node.properties.every(isShorthandPropertyAssignment)
+		&& !(isBinaryExpression(node.parent) && node.parent.left === node)) {
+		const startLine = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1 ;
+		const endLine   = source.getLineAndCharacterOfPosition(node.getEnd() - 1).line + 1     ;
+		if (startLine === endLine && displayColumn(source, node.getEnd()) > 120) suggestions.push({
+			kind      : "object-shorthand-compressed" ,
+			context   : "ObjectLiteralExpression"     ,
+			startLine : startLine                     ,
+			endLine   : endLine                       ,
+			rows      : node.properties.length        ,
+
+			axes   : []                                                                       ,
+			state  : "SUGGEST"                                                                ,
+			edits  : 0                                                                        ,
+			reason : "Place each shorthand property on its own row and group related fields." ,
+		});
+	}
+	if (suggestions && isIfStatement(node)) {
 		const condition = node.expression;
 
 		const startLine = source.getLineAndCharacterOfPosition(condition.getStart(source)).line + 1 ;
 		const endLine   = source.getLineAndCharacterOfPosition(condition.getEnd() - 1).line + 1     ;
 		if (startLine === endLine) {
 			const operands = ifDisjunctionOperands(source, condition);
-			if (operands && operands.length >= 4) inlineGuards.push({
+			if (operands && operands.length >= 4) suggestions.push({
 				kind      : "logical-chains" ,
 				context   : "IfStatement"    ,
 				startLine : startLine        ,
@@ -390,7 +430,7 @@ function collectCompressed(source: SourceFile, node: Node, result: CollectResult
 		}
 	}
 	node.forEachChild(child => {
-		collectCompressed(source, child, result, inlineGuards);
+		collectCompressed(source, child, result, suggestions);
 		return undefined;
 	});
 }
@@ -498,6 +538,7 @@ export function measureTypeScriptGroups(source: SourceFile, minRows = 3): readon
 	const groups: MeasurementGroup[] = observed.map(({ group, run, aligned }) => {
 		const axes = new Map<string, MeasurementPoint[]>();
 		for (const row of run) for (const boundary of row.boundaries) {
+			if (boundary.compact) continue;
 			const points = axes.get(boundary.axis) ?? []                                               ;
 			const line   = source.getLineAndCharacterOfPosition(boundary.at).line + 1                  ;
 			const target = row.vertical === undefined ? aligned.targets.get(boundary.axis) : undefined ;
@@ -537,6 +578,7 @@ export function measureTypeScriptGroups(source: SourceFile, minRows = 3): readon
 
 			const axes = new Map<string, MeasurementPoint[]>();
 			for (const row of run) for (const boundary of row.boundaries) {
+				if (boundary.compact) continue;
 				const points = axes.get(boundary.axis) ?? [];
 
 				points.push({
@@ -639,8 +681,8 @@ export function fileResult(file: string, checked: ReturnType<typeof collectFileG
 }
 
 export async function planTypeScriptAlignment(root: string, file: string) {
-	const { source } = await loadSourceFile(root, file);
-	const { result, inlineGuards, refusals } = collectFileGroups(source, 3);
+	const { source                         } = await loadSourceFile(root, file) ;
+	const { result, inlineGuards, refusals } = collectFileGroups(source, 3)     ;
 	return [
 		...result.groups.map(group => ({
 			group    : resultGroup(group, refusals.get(group)) ,
