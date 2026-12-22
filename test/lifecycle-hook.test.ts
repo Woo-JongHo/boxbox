@@ -162,7 +162,7 @@ test("a host project that moves below the session root keeps the session baselin
 
 	const output = hook(nested, "post", { session_id: session, tool_name: "Edit" }, data, nested);
 	expect(JSON.stringify(output)              ).not.toContain    ("hook error"                            ) ;
-	expect(latestReceipt(nested, session, data))    .toMatchObject({ files: [join("nested", "sample.py")] }) ;
+	expect(latestReceipt(nested, session, data))    .toMatchObject({ files: ["nested/sample.py"] }         ) ;
 	expect(readdirSync(join(data, "hooks"))    )    .toHaveLength (1                                       ) ;
 }, 60_000);
 

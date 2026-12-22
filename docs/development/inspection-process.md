@@ -173,6 +173,51 @@ claim or a substitute for checking the minimum-width behavior of the relevant sy
 the raw line-engine development wrappers are TypeScript and Python; documented unsupported syntax remains excluded
 or refused rather than treated as an aligned table.
 
+Python's AST/token pass additionally records an assignment-statement census. `assignmentCoverage.statements` equals
+`grouped + single + unsupported`: grouped statements belong to detected groups, including pairs and refusals;
+single statements have an eligible whole-line simple-name outer assignment but no comparison group; unsupported
+statements have no selected group or supported outer projection. This is not a census of every syntax boundary.
+Multiline assignments, unsupported targets and compressed statements retain source-line reasons in `unsupported`.
+
+The `expression-value` projection admits AST-confirmed one-line simple-name assignments containing comparisons,
+indexing, comprehensions and other opaque expressions. Its exact approval identity is separate from both `value`
+and the older bounded `assignment-value`. Existing detailed tables retain priority. A new outer run carries its own
+region through final grouping so comments, suite boundaries and paragraph breaks cannot be silently rejoined.
+No new preset proof or two-row write exception is implied.
+
+Python structural findings have `kind: structure`, `state: SUGGEST`, zero edits and a specific `reason`.
+Same-suite semicolon siblings and bounded compact keyword calls are diagnosed without changing source or the
+ordinary Check exit-code contract. The keyword-call heuristic requires two named keywords and either three total arguments
+or a physical line longer than 120 characters. Splitting statements/calls is an agent Refactor responsibility;
+the deterministic Align path continues to preserve physical lines, tokens, comments and order.
+
+The same analysis also suggests compact suites (including try/except/else/finally), dictionary rows, long positional
+calls, fluent chains, return tuples, homogeneous arithmetic and boolean expressions. Positional calls use a
+120-character threshold with at least two arguments; chains of three calls, tuples of three elements, arithmetic
+of three operands and boolean alternatives use 80 characters. Dictionary hints require at least three entries in
+one owner and two direct fields sharing a physical row, including a multiline value ending where the next field
+starts. Already multiline calls with at least two named keywords and three total arguments use the same direct
+sibling collision check; already multiline lists require at least three elements. Nested owners contribute only
+their own direct fields/elements. Packed findings cover the collision row, retaining comments, unpacking and final
+comma presence without a rewrite.
+
+Long-list hints use 80 characters of the single-line literal itself, or its direct one-line assignment/return plus
+indentation. Three or more elements qualify; a pair qualifies only when both elements are calls or computation
+expressions. Short coordinate/literal pairs, unrelated preceding statements, caller prefixes and trailing comments
+do not trigger wrapping. This advisory complex-pair review creates no automatic two-row table/write exception.
+One-line valued return guards remain exempt. Paragraph hints require at least six statements in a non-module/non-class
+suite. Three or more AST roles retain their existing boundary review; two roles require at least two eligible adjacent
+physical-row transitions. Immediately attached guards remain attached. Header/paragraph findings cover the header
+row only. These heuristics diagnose syntax roles, not observation/calculation/mutation/recording phases or safe behavior.
+The agent authoring checklist separately reviews names, repeated name/index/limit relations, redundant expressions,
+read timing and budget/partial-result handling with appropriate behavior verification.
+
+Python Check always exposes recomputed `authoringReadiness`; explicit `check --source --authoring` makes pending
+findings, unsupported ranges, missing/unknown requested axes and no-group coverage exit 1. Syntax/parser errors
+exit 2. `checked` applies only to detected source boundaries and never grants approval. Unsupported multiline
+outer assignments remain explicit even when their interior table is healthy. Auto authoring Stop reminds once
+per source/range fingerprint about touched structural/unsupported findings; it never writes or blocks the host.
+
 There are three different meanings of grammar validation:
 
 - **Source syntax:** language parser checks, with the limitations above.

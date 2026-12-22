@@ -108,6 +108,13 @@ they distinguish aligned detected groups, alignment needed, missing or denied ap
 no detected groups, safety refusal, invalid syntax and parser/tool failure. Unsupported coverage can still exit `0`
 when the supported part is clean. Existing exit codes and structured JSON remain the automation contract.
 
+Python results also include `assignmentCoverage`: discovered assignment `statements`, `grouped` statements
+(including advisory/refused groups), eligible ungrouped `single` statements, and `unsupported` statements. These
+counts describe outer-assignment coverage, not whole-file compliance or write approval. Mixed one-line RHS forms
+can expose a distinct `expression-value` axis whose exact rule still needs approval. Two-row groups remain advisory.
+Semicolon-separated statements and compact calls with at least two named keyword arguments and either three total
+arguments or a physical line longer than 120 characters produce read-only Refactor suggestions. Align never splits them.
+
 ```bash
 boxbox check --source --file src/example.ts --json
 boxbox guide --file src/example.ts --json
@@ -225,7 +232,7 @@ The session mode controls how hooks respond to the workflow you request.
 
 | Mode | Hook behavior |
 |---|---|
-| `auto` | Infer Write for new code, Align for explicit layout requests and Quiet for other work. Quiet records results silently. |
+| `auto` | Dynamic sessions flag new or changed rows after edits even if the agent skipped the guide. Explicit Quiet records findings silently. Align requests provide advice. |
 | `off` | Skip inspection |
 | `check` | Record inspections without changing source |
 | `align` | After a matched tool call, attempt approved horizontal-only alignment and inspect again; Stop remains read-only |
@@ -245,8 +252,7 @@ Project mode overrides the global default. A valid `BOXBOX_MODE` overrides both 
 advisory notes. In automatic Write and Align, edit notes cover groups that intersect new or changed rows from the
 session. Auto stores a private baseline copy of tracked supported files in the hook data folder to compare rows.
 In a project without Git, row notes cover new files. Routine inspection receipts stay in local hook data.
-During dynamic host sessions, the agent announces meaningful authoring and explicit verification stages in normal
-conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
+During dynamic host sessions, the agent reports changes and outstanding findings in normal conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
 checks of the same source and routine reads remain quiet. Explicit-root integrations retain the compact alignment
 summary with affected folders, files and changed lines. Replacing a line contributes one addition and one removal
 to the displayed diff counts. Supported terminals color these counts; set `NO_COLOR` or `BOXBOX_COLOR=0` for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and
@@ -293,6 +299,24 @@ report unavailable footprints; malformed fingerprints remain unknown. Codex exac
 estimates and lower bounds stay labeled. Growth measurements do not establish semantic or alignment correctness.
 
 ## Understand verification
+
+After Python Write/Refactor, run `check --source --authoring --file <path> --json`. This explicit source-only gate
+does not invoke a formatter or write source. `authoringReadiness.status` is `blocked` for syntax/parser errors,
+`review-required` for unresolved findings or requested axes, `unverified` when no groups are detected, and `checked`
+only for the detected source boundaries. Errors exit 2; unresolved or unverified authoring exits 1. Ordinary Check
+keeps its existing exit-code contract. Resolve findings or explicitly report retained/unverified ranges before
+claiming completion; `checked` does not prove whole-file coverage, behavior, performance or write approval.
+
+Structural suggestions also cover packed direct fields/elements in already multiline calls, mappings and lists.
+Opening a bracket on a new line does not establish one item per row. Short vectors and already vertical owners
+remain counterexamples; nested owners are not flattened. Long complex lists and repeated two-role transitions
+receive bounded review hints. Names, phase meanings and read/interruption timing remain separate agent judgments.
+
+Structural suggestions include compressed suites and dictionaries, long calls/chains, return tuples, arithmetic,
+conditions and role transitions without paragraphs. They never authorize automatic structural edits. Expanded
+multiline assignments can remain unsupported even after their internal rows are aligned; report that limit.
+Auto Write/Refactor Stop emits a deduplicated read-only reminder for changed Python ranges with structural or
+unsupported findings. Quiet and Align workflows stay silent at this gate, and the reminder never blocks the host.
 
 | Result | What it establishes | What it does not establish |
 |---|---|---|

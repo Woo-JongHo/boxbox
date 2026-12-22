@@ -7,6 +7,11 @@ import      { PYTHON_ALIGNER         } from "@/engine/inspection/languages/pytho
 import      { PYTHON_ANALYSIS_SCRIPT } from "@/engine/inspection/languages/python/core/06_analysis-script.ts" ;
 import      { defineLanguageSuite    } from "./lang-harness.ts"                                               ;
 
+/** These legacy cases isolate import/comma visibility; assignment census has its own regressions. */
+function syntaxUnsupported(result: { readonly unsupported?: readonly { readonly line: number; readonly reason: string }[] }) {
+	return (result.unsupported ?? []).filter(row => !row.reason.startsWith("Python assignment"));
+}
+
 test("nested comma rows, sibling imports and untyped parameters remain visibly unsupported", () => {
 	const file     = fileURLToPath(new URL("./fixtures/python/review-visibility.py", import.meta.url)) ;
 	const source   = readFileSync(file, "utf8")                                                        ;
@@ -14,8 +19,8 @@ test("nested comma rows, sibling imports and untyped parameters remain visibly u
 	for (const ending of ["\n", "\r\n"]) {
 		const input  = source.replaceAll("\n", ending                                      ) ;
 		const result = alignSource      (input, PYTHON_ALIGNER, { minRows: 3, apply: true }) ;
-		expect(result.unsupported?.map(row => row.line)).toEqual(expected);
-		expect(result.unsupported?.map(row => row.reason)).toEqual(expected.map(line => line === 13 || line === 14
+		expect(syntaxUnsupported(result).map(row => row.line)).toEqual(expected);
+		expect(syntaxUnsupported(result).map(row => row.reason)).toEqual(expected.map(line => line === 13 || line === 14
 			? "Python import layout is not supported" : "Python comma-row layout is not supported"));
 		expect(result.details                                                         ).toEqual([]    ) ;
 		expect(result.output                                                          ).toBe   (input ) ;
@@ -24,10 +29,11 @@ test("nested comma rows, sibling imports and untyped parameters remain visibly u
 	const run = Bun.spawnSync([process.execPath, fileURLToPath(new URL("../product/packages/cli/entry.ts", import.meta.url)), "check", "--source", "--file", file, "--json"], { stdout: "pipe", stderr: "pipe" });
 	expect(run.exitCode, run.stderr.toString()).toBe(0);
 	const report = JSON.parse(run.stdout.toString());
-	expect(report.syntax.status                                                  ).toBe   ("valid"                                                         ) ;
-	expect(report.results[0].unsupported.map((row: { line: number }) => row.line)).toEqual(expected                                                        ) ;
-	expect(report.results[0].summary                                             ).toEqual({ groups: 0, misaligned: 0, edits: 0, refused: 0, suggested: 0 }) ;
-	expect(readFileSync(file, "utf8")                                            ).toBe   (source                                                          ) ;
+	expect(report.syntax.status                                                           ).toBe   ("valid"                                                         ) ;
+	expect(syntaxUnsupported(report.results[0]).map(row => row.line)                      ).toEqual(expected                                                        ) ;
+	expect(report.results[0].summary                                                      ).toEqual({ groups: 2, misaligned: 0, edits: 0, refused: 0, suggested: 2 }) ;
+	expect(report.results[0].groups.map((group: { startLine: number }) => group.startLine)).toEqual([13, 14]                                                        ) ;
+	expect(readFileSync(file, "utf8")                                                     ).toBe   (source                                                          ) ;
 });
 
 test.each([
@@ -40,9 +46,9 @@ test.each([
 	"def f(\n    alpha,\n    # split\n    beta,\n    gamma,\n):\n    pass\n",
 ])("unsupported visibility does not merge short, separate or non-code rows: %s", source => {
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
-	expect(result.unsupported ?? []).toEqual([]    ) ;
-	expect(result.details          ).toEqual([]    ) ;
-	expect(result.output           ).toBe   (source) ;
+	expect(syntaxUnsupported(result)).toEqual([]    ) ;
+	expect(result.details           ).toEqual([]    ) ;
+	expect(result.output            ).toBe   (source) ;
 });
 
 test("bounded from-import rows and unsupported plain imports/comma rows remain visible through checks", () => {
@@ -57,7 +63,7 @@ test("bounded from-import rows and unsupported plain imports/comma rows remain v
 		const result = JSON.parse(run.stdout.toString()).results[0];
 		expect(result.summary.groups                                                       ).toBe         (1                                       ) ;
 		expect(result.groups[0]                                                            ).toMatchObject({ semanticKind: "import-from", rows: 3 }) ;
-		expect(result.unsupported.map((row: { line: number }) => row.line)                 ).toEqual      ([1, 7, 8, 9, 13, 14, 15, 16]            ) ;
+		expect(syntaxUnsupported(result).map(row => row.line)                              ).toEqual      ([1, 7, 8, 9, 13, 14, 15, 16]            ) ;
 		expect(result.unsupported.every((row: { reason: string }) => row.reason.length > 0)).toBe         (true                                    ) ;
 		expect(readFileSync(file)                                                          ).toEqual      (before                                  ) ;
 		const text = Bun.spawnSync([process.execPath, fileURLToPath(new URL(entry, import.meta.url)), ...args.slice(0, -1)], { stdout: "pipe", stderr: "pipe" });
@@ -69,9 +75,9 @@ test("bounded from-import rows and unsupported plain imports/comma rows remain v
 test("multiline imports and CRLF comma rows expose bounded unsupported lines without edits", () => {
 	const source = 'from package import (\r\n    alpha,\r\n    beta,\r\n    gamma,\r\n)\r\n\r\nitems = [\r\n    first,\r\n    second,\r\n    third,\r\n    fourth\r\n]\r\n' ;
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                                         ;
-	expect(result.unsupported?.map(row => row.line)).toEqual([1, 8, 9, 10]) ;
-	expect(result.output                           ).toBe   (source       ) ;
-	expect(result.details                          ).toEqual([]           ) ;
+	expect(syntaxUnsupported(result).map(row => row.line)).toEqual([1, 8, 9, 10]) ;
+	expect(result.output                                 ).toBe   (source       ) ;
+	expect(result.details                                ).toEqual([]           ) ;
 });
 
 test("dictionary unpacking inside a list remains invalid syntax rather than an unsupported valid table", () => {
@@ -82,14 +88,14 @@ test("dictionary unpacking inside a list remains invalid syntax rather than an u
 test("unsupported reporting excludes strings, comments, short runs and recognized rows", () => {
 	const source = '# from package import name\ntext = "import os"\n\nitems = [\n    first,\n    second,\n]\n\nrows = [\n    ["a", 1],\n    ["longer", 2],\n    ["mid", 3],\n]\n\nh(\n    a=1,\n    longer=2,\n    mid=3,\n)\n' ;
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                                                                                             ;
-	expect(result.unsupported ?? []).toEqual([]);
+	expect(syntaxUnsupported(result)).toEqual([]);
 	expect(result.tables).toBe(2);
 });
 
 test("unsupported candidates stay in their original AST owner and physical paragraph", () => {
 	const source = 'h(\n    first,\n    second,\n)\ng(\n    third,\n    fourth,\n)\n\nitems = [\n    alpha,\n    # section\n    beta,\n    gamma,\n]\n' ;
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                     ;
-	expect(result.unsupported ?? []).toEqual([]);
+	expect(syntaxUnsupported(result)).toEqual([]);
 	expect(result.output).toBe(source);
 });
 
@@ -152,13 +158,13 @@ describe("python profile specific properties", () => {
 		expect(align(result.output).output).toBe(result.output);
 	});
 
-	test("the engine's own eight-field Python response is inspected as one dictionary", () => {
+	test("the engine's own ten-field Python response is inspected as one dictionary", () => {
 		const lines   = PYTHON_ANALYSIS_SCRIPT.split("\n")                                                  ;
 		const first   = lines.findIndex(line => line.includes("'sourceLength'")) - 1                        ;
 		const last    = lines.findIndex(line => line.includes("'formatted'") && !line.includes("'owners'")) ;
 		const result  = align(PYTHON_ANALYSIS_SCRIPT)                                                       ;
 		const payload = result.details.find(table => table.startLine <= first && table.endLine >= last + 1) ;
-		expect(payload?.rows).toBe(8);
+		expect(payload?.rows).toBe(10);
 		expect(payload?.axes).toEqual(["key", "colon", "value", "comma"]);
 	});
 
@@ -568,7 +574,7 @@ describe("python profile specific properties", () => {
 		expect(lines[2]).toBe(`GONE   = frozenset({"no"  , "off"    , "away"   })`) ;
 	});
 
-	test("heterogeneous positional calculations share only outer assignment columns; keyword arguments stay unsupported", () => {
+	test("heterogeneous calls share outer columns while keyword RHS uses its own AST identity", () => {
 		for (const source of [
 			[
 				"first  = other(toolchain, before)",
@@ -593,8 +599,9 @@ describe("python profile specific properties", () => {
 		]) {
 			const result = align(source);
 			if (source.includes("tool=1")) {
-				expect(result.tables).toBe(0);
-				expect(result.output).toBe(source);
+				expect(result.tables          ).toBe   (1                                    ) ;
+				expect(result.details[0]!.axes).toEqual(["name", "equal", "expression-value"]) ;
+				expect(result.output          ).toBe   (source                               ) ;
 			} else {
 				expect(result.tables                                                           ).toBe   (1                                                                ) ;
 				expect(result.details[0]!.axes                                                 ).toEqual(["name", "equal", "assignment-value"]                            ) ;

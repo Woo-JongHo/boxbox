@@ -214,7 +214,11 @@ def main(argv=None):
 		parser.add_argument("--snapshot", required=True)
 		parser.add_argument("paths", nargs="*")
 
-		options = parser.parse_args(argv)
+		# Preserve literal filenames after -- across Python argparse versions.
+		arguments = list(sys.argv[1:] if argv is None else argv)
+		boundary  = arguments.index("--") if "--" in arguments else len(arguments)
+		options   = parser.parse_args(arguments[:boundary])
+		options.paths.extend(arguments[boundary + 1:])
 		if options.operation == "verify" and options.paths:
 			raise ValueError("verify uses only the paths stored in the snapshot")
 

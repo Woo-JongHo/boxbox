@@ -13,7 +13,7 @@ import      {
 import      { isAbsolute, resolve    } from "node:path"                       ;
 
 import type { FileResult             } from "@/engine/results/file-result.ts" ;
-import      { summarize              } from "@/engine/results/file-result.ts" ;
+import      { summarize, isAssignmentCoverage } from "@/engine/results/file-result.ts" ;
 
 /** Actual parser filesystem observations; contents are hashed and never stored in the cache. */
 export interface InspectionDependency {
@@ -149,6 +149,7 @@ function cachePath(directory: string, file: string): string {
 function validResult(value: unknown, file: string): value is FileResult {
 	if (typeof value !== "object" || value === null)                                                                                                         return false;
 	const result = value as FileResult;
+	if (result.assignmentCoverage !== undefined && !isAssignmentCoverage(result.assignmentCoverage))                                                         return false;
 	if (result.file !== file || result.mode !== "check" || typeof result.language !== "string" || !Array.isArray(result.groups))                             return false;
 	for (const group of result.groups) {
 		if (typeof group !== "object" || group === null || typeof group.kind !== "string" || !["PASS", "FIXABLE", "SUGGEST", "REFUSE"].includes(group.state)                                     ) return false;

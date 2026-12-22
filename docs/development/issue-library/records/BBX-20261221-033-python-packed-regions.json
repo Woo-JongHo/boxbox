@@ -1,0 +1,137 @@
+{
+  "$schema"      : "../issue.schema.json",
+  "schemaVersion": 1,
+  "id"           : "BBX-20261221-033",
+  "title"        : "Packed multiline Python owners escape structural guidance",
+  "category"     : "structural-layout",
+  "tags": [
+    "python",
+    "packed-fields",
+    "call",
+    "mapping",
+    "list",
+    "paragraph",
+    "authoring",
+    "issue-109"
+  ],
+  "status": "resolved",
+  "symptom": "Already multiline calls can contain several direct arguments on one row without a compact-keyword diagnostic. Two-field dictionary rows, long complex lists and two-role loops also fall short of the recommended authoring review.",
+  "rootCause": {
+    "confidence": "confirmed",
+    "summary": "The keyword checker returned before inspecting multiline calls, dictionary detection required three fields on one physical row, list layout had no advisory and paragraphs required three distinct AST roles. Semantic recommendations were not explicitly separated in the agent checklist."
+  },
+  "requestedOutcome": "Report bounded physical-row and long-list/paragraph findings, guide agent-only semantic review, and preserve ordinary Check, source bytes, ownership and exact write-approval boundaries.",
+  "decisions": [
+    "The user authorized issue creation and development after comparing actual inspection with the recommended refactor.",
+    "Only original direct sibling spans form a packed owner; nested containers and short/vertical forms remain independent.",
+    "Complex-pair list hints and two-role paragraph candidates are advisory; no general two-row write approval or automatic semantic refactor is introduced."
+  ],
+  "actions": [
+    {
+      "description": "Reproduce the gaps on the prior commit and file issue 109 with bounded acceptance.",
+      "status": "done"
+    },
+    {
+      "description": "Implement owner-aware packed rows, bounded long-list/paragraph hints and agent review guidance.",
+      "status": "done"
+    },
+    {
+      "description": "Close independent review and execute frozen source, stable lint and isolated CLI verification.",
+      "status": "done"
+    },
+    {
+      "description": "Prepare the verified source and evidence for the authorized feature-branch delivery.",
+      "status": "done"
+    }
+  ],
+  "verification": [
+    {
+      "name"  : "Focused packed-region regressions",
+      "status": "passed",
+      "scope" : "33 cases with preservation, exact ranges, nesting, CRLF/Unicode, unpacking, continuations and excluded short/vertical/literal forms.",
+      "evidence": [
+        "test/python-packed-regions.test.ts",
+        "docs/development/reviews/2026-12-21-python-packed-regions.md"
+      ],
+      "result": "Independent focused review passed 33 tests and 129 assertions; no mandatory finding in the bounded scope."
+    },
+    {
+      "name"  : "Frozen integration and installed CLI",
+      "status": "passed",
+      "scope" : "Native Linux source checks, stable changed-file lint and isolated Windows public CLI.",
+      "evidence": [
+        "docs/development/reviews/2026-12-21-python-packed-regions.md"
+      ],
+      "result": "Frozen aggregate check passed 1566 tests, zero failures and 8775 assertions in 114 files; type/shell checks passed in the same invocation. Stable lint, official plugin validation and isolated Windows CLI checks passed. No active-host or publication claim."
+    }
+  ],
+  "related": [
+    {
+      "kind": "code",
+      "path": "product/engine/inspection/languages/python/control-flow/structural-layout.ts",
+      "note": "Original-coordinate packed owners, lists and paragraph candidates."
+    },
+    {
+      "kind": "code",
+      "path": "product/engine/inspection/languages/python/declarations/outer-layout.ts",
+      "note": "Keyword-call diagnostics and unchanged exact outer-approval identity."
+    },
+    {
+      "kind": "contract",
+      "path": "product/rules/references/readability-contract.md",
+      "note": "Owning bracket regions, grid-first composition and short-flow limits."
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1,
+      "date"    : "2026-12-21",
+      "event"   : "reported",
+      "summary" : "The user requested changes after an actual source-inspection comparison exposed missing packed-field and authoring-review guidance. Issue 109 records the authorized scope.",
+      "evidence": [
+        "test/python-packed-regions.test.ts"
+      ]
+    },
+    {
+      "sequence": 2,
+      "date"    : "2026-12-21",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "The first 27-case baseline on ea6e518 had 15 passes and 12 failures, reproducing the missing representations.",
+      "evidence": [
+        "docs/development/reviews/2026-12-21-python-packed-regions.md"
+      ]
+    },
+    {
+      "sequence": 3,
+      "date"    : "2026-12-21",
+      "event"   : "implemented",
+      "summary" : "Added direct sibling collision diagnostics, bounded list/paragraph review and an explicit semantic authoring checklist. Independent focused review passed 33 cases/129 assertions.",
+      "evidence": [
+        "test/python-packed-regions.test.ts",
+        "docs/development/reviews/2026-12-21-python-packed-regions.md"
+      ]
+    },
+    {
+      "sequence": 4,
+      "date"    : "2026-12-21",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "A broad Windows Python run passed 187 tests and failed two POSIX executable-mock launch cases (189 total). Native Linux verification remains separate.",
+      "evidence": [
+        "docs/development/reviews/2026-12-21-python-packed-regions.md"
+      ]
+    },
+    {
+      "sequence": 5,
+      "date"    : "2026-12-21",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Frozen source passed 1566 tests and 8775 assertions with zero failures. Independent review, source snapshots, stable lint and isolated CLI checks closed the bounded gap. The original input now has 66 groups/63 structural hints without execution or source changes; semantic review and active installation remain separate.",
+      "evidence": [
+        "docs/development/reviews/2026-12-21-python-packed-regions.md",
+        "test/python-packed-regions.test.ts"
+      ]
+    }
+  ]
+}

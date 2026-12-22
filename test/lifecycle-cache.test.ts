@@ -188,7 +188,7 @@ test("filesystem observation preserves the ordinary TSX regex and JSX inspection
 }, 60_000);
 
 function customHook(root: string, mode: "session" | "post" | "stop", context: string, race = "") {
-	const script = `import {appendFileSync,readFileSync,writeFileSync} from "node:fs";
+	const script = `import {appendFileSync,readFileSync,unlinkSync,writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {lifecycleHook} from ${JSON.stringify(hookModule)};
 import {inspectionFileSystem} from ${JSON.stringify(cacheModule)};
@@ -197,6 +197,7 @@ const inspect=async (_root,file)=>{
  appendFileSync(join(root,".boxbox/count"),"1");
  inspectionFileSystem(root)?.readFile(file);
  inspectionFileSystem(root)?.readFile(".boxbox/proof");
+ if(process.env.RACE==="delete") unlinkSync(join(root,file));
  if(process.env.RACE==="source") writeFileSync(join(root,file),"changed");
  if(process.env.RACE==="context") writeFileSync(join(root,".boxbox/identity"),"changed");
  const report={...${JSON.stringify(result())},file};
@@ -272,6 +273,18 @@ test("context identity is read twice per hook rather than twice per changed file
 	expect(latestStats(root)).toMatchObject({ cacheHits: 2, cacheMisses: 0, inspections: 0 });
 	expect(readFileSync(join(root, ".boxbox/context-count"), "utf8")).toBe("1111");
 }, 60_000);
+
+test("a temporary source removed during inspection leaves no stale finding at Stop", () => {
+	const root = workspace();
+	mkdirSync(join(root, ".boxbox"));
+	customHook(root, "session", "disabled");
+	writeFileSync(join(root, "temporary.ts"), "const a = 1;\n");
+
+	const output = customHook(root, "stop", "disabled", "delete");
+
+	expect(JSON.stringify(output)).not.toContain("hook error");
+	expect(latestStats(root)).toMatchObject({ event: "Stop", inspections: 0 });
+});
 
 for (const race of ["source", "context"] as const) test(`a ${race} race cannot yield a cached pass or normal receipt`, () => {
 	const root = workspace();

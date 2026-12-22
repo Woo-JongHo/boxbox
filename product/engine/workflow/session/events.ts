@@ -7,6 +7,7 @@ import      { resolveMode                          } from "@/engine/operations/m
 import type { Mode                                 } from "@/engine/operations/mode.ts"                     ;
 import type { Workflow, SessionInput               } from "@/engine/workflow/session/state.ts"              ;
 import      {
+              missingPath                        ,
               sessionRoot                        ,
               stateDirectory                     ,
               sessionKey                         ,
@@ -143,13 +144,30 @@ async function inspectSessionChanges(
 
 	if (!existsSync(baseline)) throw new Error("Missing SessionStart baseline. Start a new host session after enabling hooks.");
 
-	if (setting === "auto") progress.workflow = readWorkflow(directory);
+	if (setting === "auto") progress.workflow = readWorkflow(directory, options.conversationFeedback ? "author" : "quiet");
 	const current = () => options.scopedSnapshot ? options.scopedSnapshot(root, directory, exclusions) : snapshot(root, "", {}, [], exclusions);
-	const { before, after, files } = sessionChanges(root, baseline, exclusions, current);
-	const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext);
+	// Retry only the read phase, once. Never replay an alignment or publish stale findings.
+	const readChanges = async (retry: boolean) => {
+		const changes = sessionChanges(root, baseline, exclusions, current);
+		const { before, after, files } = changes;
+		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext) ;
+		const latest     = current()                                                                                                           ;
+		const drift      = changed(after, latest)                                                                                              ;
+		if (retry && drift.length && drift.every(file => after[file] && !latest[file])) return null;
+		if (drift.length) throw new Error("Source changed during check");
+
+		return { ...changes, inspection };
+	};
+	const first = await readChanges(true).catch(error => {
+		if (missingPath(error)) return null;
+		throw error;
+	});
+	const stable = first ?? await readChanges(false);
+	if (!stable) throw new Error("Source changed during check");
+
+	const { before, after, files, inspection } = stable;
 	const { checked, unsupported, deleted, syntaxByFile, inspectCurrent } = inspection;
 
-	if (changed(after, current()).length) throw new Error("Source changed during check");
 	if (setting === "align" && mode === "post" && options.align) {
 		await applyApprovedAlignments(root, checked, after, aligned, options.align, inspectCurrent);
 		if (changed(after, current()).length) throw new Error("Source changed during alignment");
@@ -169,7 +187,7 @@ async function inspectSessionChanges(
 			return ranges.length && currentFileHash(root, file) !== after[file] ? [] : ranges;
 		},
 		currentWorkflow() {
-			progress.workflow = readWorkflow(directory);
+			progress.workflow = readWorkflow(directory, options.conversationFeedback ? "author" : "quiet");
 			return progress.workflow;
 		}
 	});

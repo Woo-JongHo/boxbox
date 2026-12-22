@@ -248,6 +248,7 @@ function toFileResult(aligner: LineProfiler, file: string, write: boolean, resul
 		...result.details.map(table => toTableGroup(table, table.edits.length > 0 ? "FIXABLE" : "PASS")),
 		...result.pairs  .map(pair  => toPairGroup (pair)                                               ),
 		...result.refused.map(table => toTableGroup(table, "REFUSE")                                    ),
+		...(result.suggestions ?? []),
 	].sort((left, right) => left.startLine - right.startLine);
 	return {
 		file     : file                      ,
@@ -257,6 +258,7 @@ function toFileResult(aligner: LineProfiler, file: string, write: boolean, resul
 		groups   : groups                    ,
 		parse    : parse                     ,
 		...(result.unsupported?.length ? { unsupported: result.unsupported } : {}),
+		...(result.assignmentCoverage === undefined ? {} : { assignmentCoverage: result.assignmentCoverage }),
 	};
 }
 
@@ -287,8 +289,11 @@ function formatFileReport(aligner: LineProfiler, label: string, source: string, 
 	const refusedLines     = result.refused.map(table => `${rowHead(table)} refused — ${refusalText(table)}`                                                                     ) ;
 	const unsupportedLines = (result.unsupported ?? []).map(row => `  unsupported line=${row.line}: ${row.reason}`)                                                                ;
 
-	const sourceLines = source.split("\n").length;
-	return [head, ...detailLines, ...pairLines, ...refusedLines, ...unsupportedLines, `  lines=${sourceLines} language=${aligner.language}`].join("\n");
+	const sourceLines = source.split("\n").length                                                                                                                          ;
+	const suggestions = (result.suggestions ?? []).map(group => `  ${padRange(group.startLine, group.endLine)} SUGGEST ${group.semanticKind}: ${group.reason}`)            ;
+	const coverage    = result.assignmentCoverage                                                                                                                          ;
+	const census      = coverage ? [`  assignments=${coverage.statements} grouped=${coverage.grouped} single=${coverage.single} unsupported=${coverage.unsupported}`] : [] ;
+	return [head, ...detailLines, ...pairLines, ...refusedLines, ...unsupportedLines, ...suggestions, ...census, `  lines=${sourceLines} language=${aligner.language}`].join("\n");
 }
 
 function formatLineExplanation(aligner: LineProfiler, result: AlignResult, line: number): string {

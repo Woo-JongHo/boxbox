@@ -53,9 +53,10 @@ export async function inspectSessionFiles(
 	const inspectResult = async (file: string): Promise<FileResult> => {
 		inspected++;
 		const reported = await inspect(root, file);
-		if (!("result" in reported)) return reported;
-		syntaxByFile.set(file, reported.syntax);
-		return reported.result;
+		if ("result" in reported) syntaxByFile.set(file, reported.syntax);
+		const result = "result" in reported ? reported.result : reported;
+		if (process.platform === "win32" && result.file.replaceAll("\\", "/") === file) return { ...result, file };
+		return result;
 	};
 	const inspectCurrent = async (file: string, allowCache: boolean): Promise<FileResult> => {
 		const context = cacheable(file) ? initialContext : null                                                  ;
@@ -83,11 +84,13 @@ export async function inspectSessionFiles(
 		checked.push({ file, result: await inspectCurrent(file, mode === "post") });
 	}
 	async function refreshAlignedDependencies(aligned: LifecycleReceiptV2["aligned"]): Promise<boolean> {
-		const ownedAlignmentPaths = new Set(aligned.map(item => realpathSync(resolve(root, item.file))));
+		// TypeScript can lowercase the Windows drive letter. Preserve case-sensitive path components.
+		const physical            = (file: string) => realpathSync(file).replace(/^[a-z]:/u, drive => drive.toUpperCase()) ;
+		const ownedAlignmentPaths = new Set(aligned.map(item => physical(resolve(root, item.file))))                       ;
 		const invalidated = [...observations.values()].flatMap(item => item.observed.dependencies)
 			.filter(dependency => !inspectionDependenciesCurrent([dependency]));
 		if (invalidated.length > 0 && invalidated.every(dependency =>
-			dependency.operation === "readFile" && ownedAlignmentPaths.has(realpathSync(dependency.path)))) {
+			dependency.operation === "readFile" && ownedAlignmentPaths.has(physical(dependency.path)))) {
 			for (const item of checked) item.result = await inspectCurrent(item.file, false);
 			return true;
 		}

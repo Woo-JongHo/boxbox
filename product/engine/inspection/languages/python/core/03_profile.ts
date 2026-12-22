@@ -63,6 +63,8 @@ import      {
                                               } from "@/engine/inspection/languages/python/imports/declarations.ts"        ;
 import      { UNSUPPORTED_RETURN_GUARD        } from "@/engine/inspection/languages/python/control-flow/returns.ts"        ;
 
+import { assignmentCoverage, layoutProjections } from "@/engine/inspection/languages/python/declarations/outer-layout.ts";
+
 export const PYTHON_SYNTAX: CodeSyntax = {
 	protectedRanges : pythonStringRanges ,
 	lineComments    : ["#"]              ,
@@ -469,6 +471,7 @@ function preparePython(source: string) {
 	}
 	const owner                  = (index: number, kind: PythonRowKind): string | null => owners.get(`${index}:${kind}`) ?? null ;
 	const initializationProfiles = collectInitializationProfiles(source, analysis.rows, lines, codeStarts, indents)              ;
+	const outerProfiles          = layoutProjections(source, analysis.layout)                                                    ;
 	const imports                = new Set<number>()                                                                             ;
 	const specialRows            = new Map<number, string>()                                                                     ;
 	const commaRows              = new Map<number, string>()                                                                     ;
@@ -537,7 +540,9 @@ function preparePython(source: string) {
 		) markers.set(index, `parameter:${before.owner}`);
 	}
 	return {
-		protectedRanges: analysis.formatted,
+		protectedRanges    : analysis.formatted                                                             ,
+		suggestions        : analysis.layout.suggestions                                                    ,
+		assignmentCoverage : (covered: ReadonlySet<number>) => assignmentCoverage(analysis.layout, covered) ,
 		row(index: number, code: string, masked: string) {
 			const special = (rowsByLine.get(index) ?? []).filter(row => row.kind === "import-from" || row.kind === "return-guard");
 			for (const row of special) specialRows.set(index, row.kind === "import-from"
@@ -576,8 +581,11 @@ function preparePython(source: string) {
 			return region === null ? null : { profile, region };
 		},
 		project(index: number, code: string) {
-			const profile = initializationProfiles.get(index) ?? assignment(code) ;
-			const region  = owner     (index, "statement")                        ;
+			const initialization = initializationProfiles.get(index) ;
+			const outer          = outerProfiles         .get(index) ;
+			if (outer && !initialization) return outer;
+			const profile = initialization ?? assignment(code) ;
+			const region  = owner(index, "statement")          ;
 			return profile && region !== null ? { profile, region } : null;
 		},
 		transparent(index: number) { return markers.get(index) ?? null; },
@@ -591,6 +599,8 @@ function preparePython(source: string) {
 		describeGroup: (rowIndexes: readonly number[], axes: readonly string[]) => describePythonGroup(rowIndexes.flatMap(index => rowsByLine.get(index) ?? []), rowIndexes, axes),
 		unsupported(covered: ReadonlySet<number>) {
 			const unsupported = [
+				...analysis.layout.assignments.filter(row => row.slots === null && !covered.has(row.line))
+					.map(row => ({ line: row.line + 1, reason: row.reason })),
 				...[...imports].filter(index => !covered.has(index)).map(index => ({ line: index + 1, reason: UNSUPPORTED_IMPORT })),
 				...[...specialRows].filter(([index]) => !covered.has(index)).map(([index, reason]) => ({ line: index + 1, reason })),
 			];

@@ -1,6 +1,9 @@
-import      { spawnSync               } from "node:child_process"                                              ;
-import      { PYTHON_ANALYSIS_SCRIPT  } from "@/engine/inspection/languages/python/core/06_analysis-script.ts" ;
-import      { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/07_string-ranges.ts"   ;
+import      { spawnSync               } from "node:child_process"                                                ;
+import      { PYTHON_ANALYSIS_SCRIPT  } from "@/engine/inspection/languages/python/core/06_analysis-script.ts"   ;
+import      { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/07_string-ranges.ts"     ;
+
+import      { parsePythonLayout       } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
+import type { PythonLayout            } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
 
 /** Existing row categories recognized from actual Python containers. */
 export type PythonRowKind = "statement" | "parameter" | "keyword" | "dictionary" | "bundle" | "positional" | "import-from" | "return-guard";
@@ -39,6 +42,7 @@ export interface PythonToken {
 }
 /** Document-local AST, token and preservation evidence. */
 export interface PythonAnalysis {
+	readonly layout: PythonLayout;
 	/** Source-confirmed candidate row owners. */
 	readonly rows: PythonRow[];
 	/** Token ranges sliced from the unmodified source. */
@@ -258,10 +262,11 @@ export function analyzePython(source: string, timeoutMs = 60_000): PythonAnalysi
 	}
 	while (formatIndex < formatted.length) segments.push({ ...formatted[formatIndex++]!, type: -1 });
 	return {
-		rows      ,
-		tokens    ,
-		formatted ,
-		unsafeEditLines: edits => edits
+		rows                                                       ,
+		tokens                                                     ,
+		formatted                                                  ,
+		layout          : parsePythonLayout(source, value, owners) ,
+		unsafeEditLines : edits => edits
 			.filter(e => !safeEdit(source, lines, offsets, segments, e.index, e.after))
 			.map(e => e.index)
 	};

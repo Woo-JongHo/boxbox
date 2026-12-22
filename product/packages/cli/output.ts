@@ -49,6 +49,12 @@ export function printCheck(report: CheckReport): void {
 		: result.groups.some(group => group.state === "PASS" || group.state === "FIXABLE") ? "unavailable" : "not-applicable";
 
 	console.log(`check file=${result.file} status=${outcome} coverage=${report.coverage} approval=${approval} groups=${result.summary.groups} misaligned=${result.summary.misaligned} refused=${result.summary.refused} suggested=${result.summary.suggested} unsupported=${result.unsupported?.length ?? 0}`);
+
+	if (report.authoringReadiness) {
+		console.log(`authoring status=${report.authoringReadiness.status} scope=${report.authoringReadiness.scope}`);
+		console.log(report.authoringReadiness.next);
+	}
+
 	for (const unsupported of result.unsupported ?? []) console.log(`unsupported line=${unsupported.line}: ${unsupported.reason}`);
 	for (const group of result.groups) if (group.semanticKind) console.log(`group ${group.semanticKind} kind=${group.kind} lines=${group.startLine}-${group.endLine} rows=${group.rows} state=${group.state}`);
 	for (const group of result.groups) if (group.separators?.length) console.log(`group ${group.kind} separators=${group.separators.map(separator => `L${separator.line}:C${separator.column}`).join(",")}`);

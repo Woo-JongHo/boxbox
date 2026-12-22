@@ -30,6 +30,7 @@ import      {
                                         } from "@/engine/results/recovery.ts"                                     ;
 import type { RecoveryReport            } from "@/engine/results/recovery.ts"                                     ;
 import type { FileWorkflowRequest       } from "@/engine/workflow/file-request.ts"                                ;
+import      { authoringReadiness        } from "@/engine/results/authoring-readiness.ts"                          ;
 import      { CommandError, messageOf   } from "@/engine/workflow/file-request.ts"                                ;
 import      {
               approvalContext         ,
@@ -120,6 +121,9 @@ function formatReadiness(parsed: FileWorkflowRequest, root: string, result: File
 }
 
 async function inspectCheck(parsed: FileWorkflowRequest, root: string) {
+	if (parsed.authoring && (!parsed.sourceOnly || parsed.language !== "python")) {
+		throw new CommandError("INVALID_AUTHORING_CHECK", "authoring Check requires --source and a Python target");
+	}
 	const config = resolveConfig(root).effective;
 	if (!config.languages.includes(parsed.language)) throw new CommandError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const { syntax, result: inspected } = await inspectFile(parsed, root);
@@ -129,14 +133,15 @@ async function inspectCheck(parsed: FileWorkflowRequest, root: string) {
 	const coverage = syntax.status !== "valid" ? "not-inspected"
 		: result.unsupported?.length ? "limited"
 		: result.groups.length ? "groups-detected" : "no-groups-detected";
-	const readiness                 = formatReadiness(parsed, root, result, syntax)                                                                                                                                     ;
-	const vocabulary                = parsed.language === "typescript" ? { ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES } : parsed.language === "python" ? PYTHON_AXIS_NOTES : undefined                                   ;
-	const known                     = vocabulary ? new Set(Object.keys(vocabulary).map(baseAxis)) : undefined                                                                                                           ;
-	const expectedGroups            = parsed.language === "python" ? result.groups.map(group => ({ ...group, axes: group.axes.map(normalizeAxis) })) : result.groups                                                    ;
-	const requestedAxes             = parsed.language === "python" ? parsed.expectAxes.map(normalizeAxis) : parsed.expectAxes                                                                                           ;
-	const expectation               = parsed.expectAxes.length ? axisExpectation(expectedGroups, requestedAxes, known) : undefined                                                                                      ;
-	const report                    = { schemaVersion: 1 as const, tool: "boxbox" as const, results: [result], syntax, coverage, formatReadiness: readiness, ...(expectation ? { axisExpectation: expectation } : {}) } ;
-	const exitCode: ProjectExitCode = syntax.status !== "valid" || result.summary.refused > 0 ? 2 : result.summary.misaligned > 0 ? 1 : 0                                                                               ;
+	const readiness                 = formatReadiness(parsed, root, result, syntax)                                                                                                                                                                                              ;
+	const vocabulary                = parsed.language === "typescript" ? { ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES } : parsed.language === "python" ? PYTHON_AXIS_NOTES : undefined                                                                                            ;
+	const known                     = vocabulary ? new Set(Object.keys(vocabulary).map(baseAxis)) : undefined                                                                                                                                                                    ;
+	const expectedGroups            = parsed.language === "python" ? result.groups.map(group => ({ ...group, axes: group.axes.map(normalizeAxis) })) : result.groups                                                                                                             ;
+	const requestedAxes             = parsed.language === "python" ? parsed.expectAxes.map(normalizeAxis) : parsed.expectAxes                                                                                                                                                    ;
+	const expectation               = parsed.expectAxes.length ? axisExpectation(expectedGroups, requestedAxes, known) : undefined                                                                                                                                               ;
+	const authoring                 = parsed.language === "python" ? authoringReadiness(result, syntax.status, expectation) : undefined                                                                                                                                          ;
+	const report                    = { schemaVersion: 1 as const, tool: "boxbox" as const, results: [result], syntax, coverage, formatReadiness: readiness, ...(expectation ? { axisExpectation: expectation } : {}), ...(authoring ? { authoringReadiness: authoring } : {}) } ;
+	const exitCode: ProjectExitCode = syntax.status !== "valid" || result.summary.refused > 0 ? 2 : result.summary.misaligned > 0 || parsed.authoring && authoring?.status !== "checked" ? 1 : 0                                                                                 ;
 	return { report, exitCode };
 }
 

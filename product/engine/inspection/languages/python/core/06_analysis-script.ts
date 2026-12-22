@@ -1,6 +1,9 @@
-import      { PYTHON_INITIALIZATION_CHECK } from "@/engine/inspection/languages/python/declarations/assignments.ts" ;
-import      { PYTHON_IMPORT_CHECK         } from "@/engine/inspection/languages/python/imports/declarations.ts"     ;
-import      { PYTHON_RETURN_CHECK         } from "@/engine/inspection/languages/python/control-flow/returns.ts"     ;
+import      { PYTHON_INITIALIZATION_CHECK } from "@/engine/inspection/languages/python/declarations/assignments.ts"       ;
+import      { PYTHON_IMPORT_CHECK         } from "@/engine/inspection/languages/python/imports/declarations.ts"           ;
+import      { PYTHON_RETURN_CHECK         } from "@/engine/inspection/languages/python/control-flow/returns.ts"           ;
+
+import      { PYTHON_LAYOUT_CHECK         } from "@/engine/inspection/languages/python/declarations/outer-layout.ts"      ;
+import      { PYTHON_STRUCTURE_CHECK      } from "@/engine/inspection/languages/python/control-flow/structural-layout.ts" ;
 
 /** Embedded CPython analyzer. Original source slices, not tokenize's normalized string, are authoritative. */
 export const PYTHON_ANALYSIS_SCRIPT = String.raw`import ast, io, json, re, sys, token, tokenize, warnings
@@ -105,6 +108,10 @@ ${PYTHON_IMPORT_CHECK}
 
 ${PYTHON_RETURN_CHECK}
 
+${PYTHON_LAYOUT_CHECK}
+
+${PYTHON_STRUCTURE_CHECK}
+
 def special_slots(n, kind):
 	if n.lineno != n.end_lineno: return None
 
@@ -127,6 +134,8 @@ def add_special(n, owner, kind):
 
 def visit(n):
 	global nextid
+	layout_call(n)
+	structure_node(n)
 
 	for field, value in ast.iter_fields(n):
 		if isinstance(value, list):
@@ -139,9 +148,12 @@ def visit(n):
 			owner = newowner(n, field, kind) if kind else None
 			positional = newowner(n, field, 'positional') if kind == 'bundle' else owner
 			special = {}
+			if kind == 'statement': layout_suite(value)
+			if kind == 'statement': structure_paragraphs(n, value)
 
 			for child in value:
 				if kind == 'statement':
+					layout_statement(child, owner)
 					candidate = None
 					if is_from_import(child): candidate = 'import-from'
 					elif is_return_guard(child): candidate = 'return-guard'
@@ -197,6 +209,8 @@ print(json.dumps({
 	'pythonVersion' : list(sys.version_info[:3])     ,
 	'owners'        : owners                         ,
 	'rows'          : rows                           ,
+	'assignments'   : layout_assignments             ,
+	'suggestions'   : layout_suggestions             ,
 	'tokens'        : tokens                         ,
 	'formatted'     : formatted
 }, separators=(',', ':')))`;

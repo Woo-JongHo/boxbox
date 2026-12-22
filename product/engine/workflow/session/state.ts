@@ -22,7 +22,7 @@ import      {
 import      { projectScope           } from "@/engine/workflow/session/scope.ts";
 import      { resolveMode            } from "@/engine/operations/mode.ts" ;
 
-export const authoringInstruction = "The startup mode applies to the launch scope. For ordinary code-writing requests, determine the actual target project before composing each change. From that project use the configured BoxBox launcher (see the BoxBox skill) with mode --json. In auto or refactor mode, run guide --file <target> --authoring --brief --json before composing code, including new files, and apply the returned approved rules. Query again when the target or its approved rules change. Respect off and explicitly selected Check or Align workflows. For read-only tasks, skip authoring guidance. A missing guide result is not verified guidance. For enabled code-writing work, briefly describe meaningful BoxBox stages in normal conversational progress before obtaining applicable guidance or explicitly checking or aligning code. Use the user’s language, announce each stage once, and summarize only actual outcomes supported by guide or inspection results. Routine reads and repeated internal inspections stay quiet. Never claim alignment or successful verification without evidence.";
+export const authoringInstruction = "For code changes, use the BoxBox skill launcher in the target project: mode --json. In auto or refactor, run guide --file <target> --authoring --brief --json before composing code, including new files. Reuse approved rules until the file or approvals change. Respect off, Check and Align. Skip guidance for read-only tasks. In normal conversational progress, report verified changes, outstanding issues or required decisions once in the user's language. Keep routine checks quiet.";
 
 export type Workflow = "author" | "align" | "quiet";
 
@@ -204,10 +204,11 @@ export function registerSessionScope(root: string, id: string, data = pluginData
 	return directory;
 }
 
-export function readWorkflow(directory: string): Workflow {
+export function readWorkflow(directory: string, fallback: Workflow = "quiet"): Workflow {
 	const path   = join     (directory, "workflow"          ) ;
 	const status = lstatSync(path, { throwIfNoEntry: false }) ;
-	if (!status?.isFile() || status.isSymbolicLink() || status.size > 6) return "quiet";
+	if (!status) return fallback;
+	if (!status.isFile() || status.isSymbolicLink() || status.size > 6) return "quiet";
 	const value = readFileSync(path, "utf8");
 	return value === "author" || value === "align" ? value : "quiet";
 }

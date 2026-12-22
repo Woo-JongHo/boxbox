@@ -1,0 +1,224 @@
+{
+  "$schema"      : "../issue.schema.json",
+  "schemaVersion": 1,
+  "id"           : "BBX-20261218-032",
+  "title"        : "Python outer-assignment and structural authoring coverage gaps",
+  "category"     : "syntax-boundary",
+  "tags": [
+    "python",
+    "assignment",
+    "coverage",
+    "semicolon",
+    "keyword-call",
+    "issue-108",
+    "authoring",
+    "structural",
+    "stop"
+  ],
+  "status": "resolved",
+  "symptom": "Source Check omitted the four-row inference-loop assignment block mixing calls, indexing, a comparison and a comprehension. Compact semicolon statements and keyword calls had no structural layout suggestion. Compact suites, dictionary fields and long expressions could remain after zero horizontal fixes, without an explicit authoring-completion gate.",
+  "rootCause": {
+    "confidence": "confirmed",
+    "summary": "Existing detailed signatures and the bounded expression projection did not expose a common outer assignment shape. The unsupported pass had no assignment census, and structural suggestions were absent for these compact forms. A caller also excluded a calibration directory containing executable source; that separate selection error is not repaired by detector coverage."
+  },
+  "requestedOutcome": "Report supported outer comparison columns, unsupported assignment candidates and bounded structural suggestions while preserving approval, physical lines and evaluation order. Expose a source-only Python authoring gate and bounded read-only reminders without changing ordinary Check or granting write approval.",
+  "decisions": [
+    "The user approved filing issue 108 and developing the demonstrated layout coverage.",
+    "A new expression-value axis remains separate from existing approved value and assignment-value axes. No preset proof or two-row automatic-write exception is introduced.",
+    "Semicolon and compact keyword-call findings remain advisory Refactor suggestions; Align never performs their structural transformation.",
+    "The user authorized completing Python authoring safeguards and committing/pushing the feature branch on 2026-12-19; active installation and publication remain separate."
+  ],
+  "actions": [
+    {
+      "description": "Add AST/token-backed outer ranges, run-specific regions, assignment coverage and structural suggestions.",
+      "status": "done"
+    },
+    {
+      "description": "Resolve independent review findings with Unicode, comment-boundary and delimiter regressions.",
+      "status": "done"
+    },
+    {
+      "description": "Allow and validate assignment census at strict receipt and inspection-cache boundaries, with round-trip and malformed-partition regressions.",
+      "status": "done"
+    },
+    {
+      "description": "Run frozen source, stable changed-file lint and isolated CLI package checks with independent review, retaining all observed failures.",
+      "status": "done"
+    },
+    {
+      "description": "Observe new Stop receipt files by identity and retain the unknown original failure cause, with a deterministic rollback regression.",
+      "status": "done"
+    },
+    {
+      "description": "Add read-only structural diagnostics and an explicit source-only authoring gate with scoped Auto Stop reminders.",
+      "status": "done"
+    },
+    {
+      "description": "Freeze and verify the authoring safeguards, record evidence and prepare authorized feature-branch delivery.",
+      "status": "done"
+    }
+  ],
+  "verification": [
+    {
+      "name"  : "Python regressions and independent review closure",
+      "status": "passed",
+      "scope" : "Outer-assignment and structural/authoring cases, including counterexamples, no execution/write boundaries, clause ranges and text-output compatibility.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md",
+        "test/python-layout-coverage.test.ts"
+      ],
+      "result": "The full gate includes all 36 new structural/authoring cases. Final authoring focus passed 4 cases/40 assertions; the existing first-status case passed 1/6. Independent scoped reviews closed all mandatory findings."
+    },
+    {
+      "name"  : "Frozen test and remaining gate components",
+      "status": "passed",
+      "scope" : "Frozen v6 source in an isolated native Linux checkout with Bun 1.4.0 and Node 24.12.0; identical selected source hashes and post-run snapshots.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ],
+      "result": "1533 tests passed, zero failed, 8646 assertions across 113 files. Prerequisites and all tests passed before the aggregate exited 127 for a missing private bunx launcher. The remaining type/shell gates passed on unchanged source after repairing that launcher. The aggregate failure remains explicit in history and the review."
+    },
+    {
+      "name"  : "Stable source lint and installed CLI",
+      "status": "passed",
+      "scope" : "Unchanged immutable checker pin/exclusions, active Source Check, official plugin manifest validation and isolated offline Windows CLI installation.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md",
+        "test/lifecycle-receipt.test.ts"
+      ],
+      "result": "Stable lint and active Check pass with advisory/unsupported limits explicit. Doctor, strict/ordinary and plain output, mixed assignments, no-write approval refusal, approved apply/recheck and fixed point passed. No native-host UI or publication claim."
+    }
+  ],
+  "related": [
+    {
+      "kind": "code",
+      "path": "product/engine/inspection/languages/python/declarations/outer-layout.ts",
+      "note": "Source evidence, projection and census owner."
+    },
+    {
+      "kind": "test",
+      "path": "test/python-layout-coverage.test.ts",
+      "note": "Minimal user-visible regressions and counterexamples."
+    },
+    {
+      "kind": "contract",
+      "path": "product/rules/references/readability-contract.md",
+      "note": "Same-role comparison and independent column regions."
+    }
+  ],
+  "history": [
+    {
+      "sequence": 1,
+      "date"    : "2026-12-18",
+      "event"   : "reported",
+      "summary" : "The user found unaligned inference and scan code after a bounded project alignment. Issue 108 records the distinction between scope omission and missing detector coverage.",
+      "evidence": [
+        "test/python-layout-coverage.test.ts"
+      ]
+    },
+    {
+      "sequence": 2,
+      "date"    : "2026-12-18",
+      "event"   : "diagnosed",
+      "summary" : "Five initial regression cases failed on the old implementation. Separate outer analysis and explicit structural diagnostics close the missing representations without granting write approval.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 3,
+      "date"    : "2026-12-18",
+      "event"   : "verified",
+      "summary" : "Accepted and fixed three independent review findings. Focused source and review-closure tests passed; full integration and delivery remain separate gates.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 4,
+      "date"    : "2026-12-18",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "The first isolated full run had 1451 passes and 44 failures. Strict lifecycle records rejected assignmentCoverage; offline npm cache and the system Node 18 were separate environment prerequisites.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 5,
+      "date"    : "2026-12-18",
+      "event"   : "implemented",
+      "summary" : "Validated the additive metadata at receipt and cache boundaries. Both receipt versions have round-trip and corrupt-partition tests; independent fix review found no mandatory issue. Prepared supported Node and npm cache for the final integration run.",
+      "evidence": [
+        "test/lifecycle-receipt.test.ts",
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 6,
+      "date"    : "2026-12-18",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Final focused integration passed 49 tests. Stable lint, type/shell checks and isolated CLI package checks passed. Final snapshots matched the reviewed source and authoring preserved tokens and physical lines.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 7,
+      "date"    : "2026-12-18",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "Full integration completed with 1495 passes and one missing Quiet Stop receipt assertion. The case and its 13-test file passed independently, leaving the cause unresolved. The three-check cause budget was reached; no release-ready or fix claim is made for this failure.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 8,
+      "date"    : "2026-12-19",
+      "event"   : "implemented",
+      "summary" : "Added structural diagnostics and explicit authoring readiness. Accepted and fixed the try/else/finally and HELP review findings. Corrected the Stop observer using new-file identity with a rollback regression; the original full failure cause remains unconfirmed. Linux focused coverage passed 180 tests.",
+      "evidence": [
+        "test/authoring-readiness.test.ts",
+        "test/python-structural-authoring.test.ts",
+        "test/lifecycle-receipt.test.ts",
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 9,
+      "date"    : "2026-12-19",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "The complete v5 check had 1532 passes and one introduced plain-text CLI first-status failure (8643 assertions/113 files). Authoring details incorrectly preceded the primary tool-error status. V6 restores the status-first contract and adds strict-mode plaintext coverage.",
+      "evidence": [
+        "test/cli.test.ts",
+        "test/authoring-readiness.test.ts",
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 10,
+      "date"    : "2026-12-19",
+      "event"   : "verification-failed",
+      "status"  : "failed",
+      "summary" : "The v6 aggregate passed all 1533 tests but exited 127 before type/shell checks because the private Linux toolchain lacked bunx. The standard private bunx-to-bun link was restored; source bytes were unchanged. This aggregate invocation is not relabeled green.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md"
+      ]
+    },
+    {
+      "sequence": 11,
+      "date"    : "2026-12-19",
+      "event"   : "verified",
+      "status"  : "passed",
+      "summary" : "Frozen v6 passed 1533 tests, zero failures and 8646 assertions. Remaining type/shell gates, scoped reviews, lint, official plugin validation and isolated Windows CLI checks passed on unchanged source; aggregate exit 127 is retained. Resolved within bounded source/CLI scope; active installation and publication remain separate.",
+      "evidence": [
+        "docs/development/reviews/2026-12-18-python-layout-coverage.md",
+        "test/authoring-readiness.test.ts",
+        "test/python-structural-authoring.test.ts"
+      ]
+    }
+  ]
+}

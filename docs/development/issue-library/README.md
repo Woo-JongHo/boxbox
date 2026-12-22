@@ -45,6 +45,16 @@ Earlier snapshots and failures remain in history; no new public preset approval 
 Records 022–025 preserve four distinct self-use mechanisms found during the 2026-11-01 engine inspection.
 They are resolved for the bounded 2026-11-01 self-use scope after the v2 75-file full check, 50-file mechanical audit, installed artifact smoke and fixed-model Opus fix-only PASS. The first Opus FINDINGS and earlier failures remain in each record's history. This does not assert semantic completeness, host-matrix coverage, or new preset approval. See the [self-use review](../reviews/2026-11-01-engine-self-use.md) for counts, evidence limits, unsupported `.mjs` public-check status and the global STALE source-status distinction.
 
+## Python outer-layout coverage
+
+[Record 032](records/BBX-20261218-032-python-outer-layout.json) tracks mixed outer-assignment detection,
+assignment-statement coverage, structural suggestions and the explicit Python authoring gate for GitHub issue 108.
+Focused source and independent fix-verification results are separate from integration and installed-host acceptance.
+
+[Record 033](records/BBX-20261221-033-python-packed-regions.json) follows issue 109: packed fields/elements inside
+already multiline Python owners, long complex lists, two-role paragraph candidates and explicit agent-only review
+for semantic improvements. Its reproduction and bounded counterexamples extend record 032 without new write approval.
+
 ## Find an earlier case
 
 Run from the repository root. Search by the observed error, component, platform, command or

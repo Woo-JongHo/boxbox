@@ -21,6 +21,7 @@ import      {
                                   } from "@/engine/inspection/tables/display-width.ts" ;
 import      { maskSource          } from "@/engine/inspection/tables/code-text.ts"     ;
 import type { CodeSyntax          } from "@/engine/inspection/tables/code-text.ts"     ;
+import type { AssignmentCoverage, ResultGroup } from "@/engine/results/file-result.ts";
 
 /** Re-exported so profilers can import CodeSyntax directly from table-engine. */
 export type { CodeSyntax };
@@ -56,6 +57,10 @@ export interface GroupDescription {
 
 /** One invocation's source analysis and edit safety checks. */
 export interface PreparedSource {
+	/** Read-only structural findings, excluded from alignment edit plans. */
+	readonly suggestions?: readonly ResultGroup[];
+	/** Account for assignment statements after actual group selection. */
+	assignmentCoverage?(coveredLines: ReadonlySet<number>): AssignmentCoverage;
 	/** Opaque original-source spans consumed by the shared mask. */
 	readonly protectedRanges: readonly { readonly start: number; readonly end: number }[];
 	/** Decompose a physical row only when the source owner admits it. */
@@ -135,7 +140,9 @@ export interface PairGroup extends GroupDescription {
 }
 
 export interface AlignResult {
-	readonly output     : string                  ;
+	readonly suggestions?        : readonly ResultGroup[] ;
+	readonly assignmentCoverage? : AssignmentCoverage     ;
+	readonly output              : string                 ;
 	/** Number of contiguous same-signature runs of 2+ rows. */
 	readonly groups     : number                  ;
 	/** Number of tables actually aligned (minRows or more). */
@@ -572,8 +579,10 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 	const output = options.apply
 		? lines.map((line, index) => editsByLine.get(index)?.after ?? line).join("\n")
 		: source;
-	const misaligned  = new Set(details.flatMap(table => table.edits.map(edit => edit.index))).size            ;
-	const unsupported = prepared?.unsupported?.(new Set(runs.flatMap(run => run.map(row => row.index)))) ?? [] ;
+	const misaligned  = new Set(details.flatMap(table => table.edits.map(edit => edit.index))).size ;
+	const covered     = new Set(runs.flatMap(run => run.map(row => row.index)))                     ;
+	const unsupported = prepared?.unsupported?.(covered) ?? []                                      ;
+	const coverage    = prepared?.assignmentCoverage?.(covered)                                     ;
 	return {
 		output     : output                                                                               ,
 		groups     : runs.length                                                                          ,
@@ -584,6 +593,8 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 		pairs      : pairs                                                                                ,
 		refused    : [...refused, ...wideRefused].sort((left, right) => left.startLine - right.startLine) ,
 		...(unsupported.length ? { unsupported } : {}),
+		...(prepared?.suggestions?.length ? { suggestions: prepared.suggestions } : {}),
+		...(coverage === undefined ? {} : { assignmentCoverage: coverage }),
 	};
 }
 
