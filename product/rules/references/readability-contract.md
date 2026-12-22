@@ -32,6 +32,8 @@ Therefore the longest code is not always the alignment basis. First decide wheth
 - **Sub-table**: an inner grid re-decomposed into name, separator and type when a repeated structure such as `:` appears again inside a cell.
 - **Alignment policy**: align contiguous repeated blocks of three or more comparable rows at minimum width. User-confirmed exceptions: `=` declaration tables and imports align from two rows. Other two-row groups are reported as pairs and never fixed automatically. Methods of a public Port split by JSDoc or different lifecycle responsibilities are not merged into one table. Per-field JSDoc does not by itself split same-role data fields: a required data record keeps its fields in one table. This authoring principle also applies beyond the implemented detector; record unsupported regions separately. Preserve the `import`, `:`, `=>` and `case` axes of a reference file accepted by the user. The inner width of `( )` in a repeated function table is set by the actual longest argument, not by existing spaces; only short values are centered within that minimum width.
 
+Adjacent single-line `const [state, setter] = useState(...)` and `React.useState(...)` declarations share binding columns from two rows. Left-align both identifiers, keep one space before and after the shared comma and around `=`, and allow zero padding inside the brackets. Preserve each initializer and its terminator without sharing a semicolon column. Comments, blank lines and non-simple bindings break the table.
+
 The public B-layout Align path changes horizontal layout only. It preserves non-whitespace tokens, comments, identifiers, their
 order, leading indentation, physical line count and the structural TypeScript AST. It may align an existing function
 call, but it never introduces a function or performs a C-level structural refactor. Authoring may choose line breaks or
@@ -65,8 +67,9 @@ then compute minimum widths from the cells in that region. A different expressio
   table align on the outer `name | = | assignment-value` projection; callee and argument columns are never shared
   across callees. Calls that the outer projection does not accept (for example keyword arguments) end the block.
 - **Member-call boundary:** split a supported property callee into `receiver | . | method`, then its call parentheses.
-  `call-member-dot` aligns the final receiver/method separator when at least two rows have that role. For example,
-  `Array.from` and `rows.filter` share the dot column as well as the parentheses. In `registry.rows.filter`, the receiver
+  `call-member-dot` aligns the final receiver/method separator only when every row has the same identifier root and access
+  depth. `composer.read` and `composer.write` share the dot column. `Array.from`, `rows.filter`, and `draft.text.trim`
+  keep their dots attached to their receivers while sharing the declaration envelope. In `registry.rows.filter`, the receiver
   is `registry.rows`; its inner dot remains inside that cell. A bare function has no member-dot cell. Decimal points,
   string contents, optional chains and dots inside arguments are different syntax and are not matched to this axis.
 - **Property rows:** a property header keeps its `name | :` comparison when its value continues on later lines.
