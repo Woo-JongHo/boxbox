@@ -43,6 +43,8 @@ export interface RowBoundary {
 	readonly alignColumn?: number;
 	/** Contributes a virtual anchor to the target column without owning an editable whitespace interval. */
 	readonly measureOnly?: boolean;
+	/** Removes whitespace at this boundary without adding an alignment column to the group. */
+	readonly compact?: boolean;
 	/** Per-boundary minimum display-width gap; defaults to zero for insert axes and one for ordinary gap axes. */
 	readonly minimumGap?: number;
 	/** The nested cell this boundary belongs to: `"call"`, or a named literal list (`list:value`, `list:arg2`, `list:matcher-arg1`). A layer is kept only when every row of the run has it in the same shape. */
@@ -416,6 +418,28 @@ export const AXIS_NOTES: Readonly<Record<string, string>> = {
 		"start column of a registration-object expression",
 	"property"               :
 		"start column of the property name at each position in an object row",
+	"jsx-expression-close"   :
+		"closing brace of a single-line JSX attribute expression",
+	"jsx-value"              :
+		"initializer after the equals sign of a vertical JSX attribute",
+	"jsx-attribute"          :
+		"start of a spread or handler attribute in a sibling JSX element",
+	"jsx-close"              :
+		"self-closing JSX delimiter",
+	"jsx-arrow"              :
+		"arrow of a direct JSX callback",
+	"jsx-handler"            :
+		"call in a JSX callback",
+	"tuple-open"             :
+		"opening bracket of a state tuple",
+	"tuple-setter"           :
+		"setter identifier after the state tuple comma",
+	"tuple-close"            :
+		"closing bracket of a state tuple",
+	"tuple-call"             :
+		"start of the unchanged state initializer",
+	"binding-start"          :
+		"first binding name or rest token in an object binding row",
 	"open-brace"             :
 		"opening `{` of an object row",
 	"close-brace"            :
@@ -562,12 +586,12 @@ export function runsOf(source: SourceFile, siblings: readonly Node[], kind: RowK
 		.map(run => refineRun(source, kind, run));
 }
 
-/** Identifier/property callees only: optional chains, computed access and call-produced receivers stay opaque. */
-function simpleCallee(node: Node): boolean {
+/** Identifier/property references only: optional chains, computed access and call-produced receivers stay opaque. */
+export function simpleReference(node: Node): boolean {
 	if (isIdentifier(node)) return true;
 	if (!isPropertyAccessExpression(node) || node.questionDotToken !== undefined) return false;
 
-	return simpleCallee(node.expression);
+	return simpleReference(node.expression);
 }
 
 /** A direct call may carry one trailing non-null assertion; await/new/type arguments are separate contracts. */
@@ -585,7 +609,7 @@ function envelopeCall(node: Node): Node | undefined {
 	)
 		return undefined;
 
-	return simpleCallee(call.expression) ? call : undefined;
+	return simpleReference(call.expression) ? call : undefined;
 }
 
 /** The outer call is one cell; commas and nested expressions inside that cell are deliberately not edited. */
@@ -614,6 +638,40 @@ function envelopeBoundaries(source: SourceFile, call: Node): readonly RowBoundar
 	return boundaries;
 }
 
+/** A member-dot column is comparable only when the final receiver has the same identifier root and access depth. */
+function memberReceiverShape(source: SourceFile, call: Node): string | undefined {
+	const callee = (call as unknown as { readonly expression: Node }).expression ;
+	if (!isPropertyAccessExpression(callee)) return undefined;
+
+	let receiver : Node = callee.expression ;
+	let depth           = 1                 ;
+	while (isPropertyAccessExpression(receiver)) {
+		depth += 1;
+		receiver = receiver.expression;
+	}
+	return isIdentifier(receiver) ? `${receiver.getText(source)}/${depth}` : undefined;
+}
+
+/** Inner receiver dots are never alignment columns, but a compact mixed envelope repairs their existing whitespace. */
+function compactInnerMemberDots(source: SourceFile, call: Node): readonly RowBoundary[] | undefined {
+	const callee = (call as unknown as { readonly expression: Node }).expression ;
+	if (!isPropertyAccessExpression(callee)) return [];
+
+	const boundaries : RowBoundary[] = []     ;
+	let member       : Node          = callee ;
+	let depth                        = 1      ;
+	while (isPropertyAccessExpression(member)) {
+		const receiverEnd = member.expression.getEnd()                         ;
+		const dot         = tokenAfter              (source, receiverEnd, ".") ;
+		if (dot === undefined || !spacesOnly(source, dot + 1, member.name.getStart(source))) return undefined;
+		if (member !== callee) boundaries.push({ axis: `compact-member-dot-${depth}`, from: receiverEnd, at: dot, insert: true, compact: true, layer: "call-envelope" });
+		boundaries.push({ axis: `compact-member-dot-gap-${depth}`, from: dot + 1, at: member.name.getStart(source), insert: true, compact: true, layer: "call-envelope" });
+		member = member.expression;
+		depth += 1;
+	}
+	return boundaries;
+}
+
 /** Existing direct same-call argument layers keep their key; empty calls and non-null wrappers use the new envelope contract. */
 function withCallEnvelope(source: SourceFile, run: readonly DetectedRow[]): readonly DetectedRow[] {
 	if (run.length < 2)                                                         return run;
@@ -629,11 +687,25 @@ function withCallEnvelope(source: SourceFile, run: readonly DetectedRow[]): read
 	if (run.some((row, index) => hasUnreportedComment(source, row, calls[index]!))) return run;
 
 	const envelopes = calls.map(call => envelopeBoundaries(source, call!));
-	if (envelopes.some(boundaries => boundaries === undefined))                 return run;
+	if (envelopes.some(boundaries => boundaries === undefined))                     return run;
+	const receiverShapes = new Set(calls.map(call => memberReceiverShape(source, call!)))                                                           ;
+	const keepMemberDot  = receiverShapes.size === 1 && !receiverShapes.has(undefined)                                                              ;
+	const bareCalls      = receiverShapes.size === 1 && receiverShapes.has(undefined)                                                               ;
+	const keepOpenParen  = bareCalls || keepMemberDot || !calls.every(call => callArguments(call!).length === 0)                                    ;
+	const innerDots      = keepMemberDot ? calls.map(() => [] as readonly RowBoundary[]) : calls.map(call => compactInnerMemberDots(source, call!)) ;
+	if (innerDots.some(boundaries => boundaries === undefined))                     return run;
 
 	return run.map((row, index) => ({
 		node: row.node,
-		boundaries: [...row.boundaries.filter(boundary => boundary.layer === undefined), ...envelopes[index]!],
+		boundaries: [
+			...row.boundaries.filter(boundary => boundary.layer === undefined),
+			...envelopes[index]!.map(boundary => ({
+				...boundary,
+				compact: (!keepMemberDot && boundary.axis === "call-member-dot")
+					|| (!keepOpenParen && boundary.axis === "call-envelope-open"),
+			})),
+			...innerDots[index]!,
+		],
 	}));
 }
 

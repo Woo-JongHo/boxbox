@@ -78,6 +78,40 @@ function axisNames(value: ResultGroup): readonly string[] {
 }
 
 describe("TypeScript B-layout regions", () => {
+	test("suggests only wide single-line shorthand objects without writing their members", () => {
+		const names = Array.from({ length: 20 }, (_, index) => `observed${index}`);
+
+		const packed = names.join(", ");
+		const source = [
+			`const result = { ${packed} };`,
+			"consume({ a, b, c });",
+			`consume({ ${packed}, other: true });`,
+			`consume({ ${names.slice(0, 2).join(", ")},`,
+			`  ${names.slice(2).join(", ")} });`,
+			`({ ${packed} } = input);`,
+			`consume({ a, ${"b".repeat(120)} });`,
+			"",
+		].join("\n");
+
+		const result = run(source);
+
+		const hints = result.groups.filter(candidate => candidate.kind === "object-shorthand-compressed");
+
+		expect(hints).toHaveLength(1);
+		expect(hints[0]).toMatchObject({ state: "SUGGEST", startLine: 1, endLine: 1, rows: 20, edits: 0 });
+
+		expect(result.text).toBe(source);
+	}, 60_000);
+
+	test("measures the closing brace at 120 and 121 display columns", () => {
+		const name = "가".repeat(51); // cjk-test-data
+		const source = `consume({ a, b, ${name} });\nconsume({ a, b, ${name}x });\n`;
+
+		const result = run(source);
+		expect(result.groups.filter(candidate => candidate.kind === "object-shorthand-compressed").map(group => group.startLine)).toEqual([2]);
+		expect(result.text).toBe(source);
+	}, 60_000);
+
 	test.each([
 		["LF", "\n"],
 		["CRLF", "\r\n"],
@@ -220,7 +254,7 @@ describe("TypeScript B-layout regions", () => {
 		].join("\n");
 		const result     = run(source)                                                                     ;
 		const documented = result.groups.filter(candidate => candidate.kind === "documented-data-members") ;
-		const ordinary   = result.groups.filter(candidate => candidate.kind === "interface-members")       ;
+		const ordinary   = result.groups.filter(candidate => candidate.kind === "interface-members"      ) ;
 		const fields     = result.text.split("\n").filter(line => line.startsWith("\treadonly"))           ;
 
 		expect(documented.map(candidate => candidate.rows)).toEqual     ([3]                   ) ;
@@ -953,4 +987,131 @@ describe("physical-line alignment conflicts", () => {
 		expect(overlap.edits               ).toEqual  ([]              ) ;
 		expect(readFileSync(target, "utf8")).toBe     ("a   b\nc   d\n") ;
 	}, 60_000);
+});
+
+describe("object binding declarations", () => {
+	test("shares braces, equals and semicolon without padding an adjacent calculation", () => {
+		const result = run([
+			"const { projection, currentKey, visibleTurnId, agentOverview } = rows;",
+			"const {blocks, terminalTurns} = projection;",
+			"const anchors = useMemo(compute, deps);",
+		].join("\n"));
+		const [first, second, third] = result.text.split("\n");
+		for (const mark of ["{", "}", "=", ";"]) expect(first!.indexOf(mark)).toBe(second!.indexOf(mark));
+		expect(second                                           ).toContain("{ blocks, terminalTurns "               ) ;
+		expect(third                                            ).toBe     ("const anchors = useMemo(compute, deps);") ;
+		expect(group(result, "object-binding-declarations").rows).toBe     (2                                        ) ;
+	});
+
+	test("keeps the rest token at the left edge and aligns only existing commas", () => {
+		const result = run("const {\r\n\tactive,\r\n\tsendEventStart,\r\n\t...rows\r\n} = props;\r\n");
+		expect(result.text).toBe("const {\r\n\tactive         ,\r\n\tsendEventStart ,\r\n\t...rows\r\n} = props;\r\n");
+		expect(group(result, "vertical-object-bindings").rows).toBe(3);
+	});
+
+	test("suggests splitting a long pattern without padding its shorter neighbors", () => {
+		const source = [
+			"const { activeBlocks, rowMemory, active, pendingPrompt, switching, sendEventStart, ...rows } = props;",
+			"const { name } = rows;",
+		].join("\n");
+		const result = run(source);
+		expect(result.text).toBe(source);
+		expect(group(result, "object-binding-compressed")).toMatchObject({ state: "SUGGEST", edits: 0, startLine: 1 });
+	});
+
+	test("keeps blank lines, comments, arrays and nested patterns outside simple binding rows", () => {
+		const source = [
+			"const { a } = x;",
+			"",
+			"const { longer } = y;",
+			"const { /* keep */ value } = z;",
+			"const { a: { b } } = child;",
+			"const [p, q] = pair;",
+			"const result = read();",
+		].join("\n");
+		expect(run(source).text).toBe(source);
+	});
+
+	test("suggests a shared left edge without rewriting indentation", () => {
+		const source = "const {\n  first,\n    longerName,\n  ...rest\n} = props;" ;
+		const result = run(source)                                                 ;
+		expect(result.text).toBe(source);
+		expect(group(result, "object-binding-indentation")).toMatchObject({ state: "SUGGEST", edits: 0 });
+	});
+
+	test("leaves a vertical pair unchanged", () => {
+		const source = "const {\n  first,\n  longerName,\n} = props;";
+		expect(run(source).text).toBe(source);
+	});
+});
+
+describe("logical predicate columns", () => {
+	test("shares both parentheses across negated field checks", () => {
+		const result = run([
+			"if (",
+			"     !isText(value.traceId)",
+			"  || !isFiniteNumber(value.elapsedMs)",
+			"  || !isSource(value.source)",
+			") reject();",
+		].join("\n"));
+		expect(result.text                          ).toContain("!isText        (value.traceId  )") ;
+		expect(result.text                          ).toContain("!isSource      (value.source   )") ;
+		expect(group(result, "logical-chains").state).toBe     ("PASS"                            ) ;
+	});
+
+	test("keeps mixed call shapes and commented arguments outside predicate columns", () => {
+		for (const argument of ["value.a, 1", "/* keep */ value.a", "value.a,", "other()"]) {
+			const source = [
+				"if (",
+				"     !ok(" + argument + ")",
+				"  || !isFiniteNumber(value.elapsedMs)",
+				"  || !isSource(value.source)",
+				") reject();",
+			].join("\n");
+			expect(run(source).text).toBe(source);
+		}
+	});
+});
+
+describe("state tuple declarations", () => {
+	test("aligns a direct and qualified state pair while leaving the initializer and terminator alone", () => {
+		const result = run([
+			"const [ readingEarlier, setReadingEarlier ]=useState(false);",
+			"const [newContent,setNewContentVisible] = React.useState<boolean>(() => initial( 1, 2 ));",
+		].join("\r\n"));
+		expect(result.text).toBe([
+			"const [readingEarlier , setReadingEarlier   ] = useState(false);",
+			"const [newContent     , setNewContentVisible] = React.useState<boolean>(() => initial( 1, 2 ));",
+		].join("\r\n"));
+		expect(group(result, "state-tuple-declarations").rows).toBe(2);
+	});
+
+	test("excludes comments, unsupported bindings and calls, and never crosses blank lines", () => {
+		const barriers = [
+			"",
+			"const [third, /* keep */ setThird] = useState(3);",
+			"const [fourth, setFourth] = useState(4); // keep",
+			"const [, setFifth] = useState(5);",
+			"const [sixth, ...rest] = useState(6);",
+			"const [seventh = 7, setSeventh] = useState(7);",
+			"const [[eighth], setEighth] = useState([8]);",
+			"const [ninth, setNinth]: Pair = useState(9);",
+			"const [ten, setTen] = useState(10), extra = 1;",
+			"const [a, setA,] = useState(11);",
+			"const [b, setB] = useOther(12);",
+			"const [c, setC] = Other.useState(13);",
+			"let [d, setD] = useState(14);",
+			"const [e, setE] = React?.useState(15);",
+			"const [f, setF] = useState(/* keep */ 16);",
+		];
+		const rows = barriers.flatMap((barrier, index) => [
+			`const [before${index}, setBefore${index}] = useState(1);`,
+			barrier,
+			`const [after${index}, setAfter${index}] = useState(2);`,
+			"",
+		]).join("\n");
+		const result = run(rows);
+		expect(result.text).toBe(rows);
+		expect(result.groups.some(item => item.kind === "state-tuple-declarations")).toBe(false);
+	});
 });

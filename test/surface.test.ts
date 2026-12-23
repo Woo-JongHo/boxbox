@@ -61,6 +61,12 @@ describe("surface forms — TypeScript", () => {
 
 	test("the B-layout kinds map to their selected grammar patterns", () => {
 		const mappings = [
+			["state-tuple-declarations", "DEFINE"],
+			["object-binding-declarations", "DEFINE"],
+			["vertical-object-bindings", "LIST"],
+			["jsx-attributes", "MAP"],
+			["jsx-spread-elements", "LIST"],
+			["jsx-handler-elements", "LIST"],
 			["object-properties", "MAP"],
 			["logical-chains", "WHEN"],
 			["if-headers-braced", "WHEN"],

@@ -61,6 +61,7 @@ describe("shapes outside the approval stay byte-identical", () => {
 		["values in a function"     , "function f() {\n  const a = 1;\n  const bbb = 2;\n}\n" ],
 		["member calls"             , "const a = obj.f(1);\nconst bb = obj.g(2);\n"           ],
 		["empty member calls"       , "const a = obj.f();\nconst bb = obj.g();\n"             ],
+		["different receivers"      , "const a = x.f(1);\nconst bb = y.g(2);\n"               ],
 		["one member call"          , "const a = f(1);\nconst bb = obj.g(2);\n"               ],
 		["one empty member call"    , "const a = f();\nconst bb = obj.g();\n"                 ],
 		["new expressions"          , "const a = new A();\nconst bb = new B(1);\n"            ],

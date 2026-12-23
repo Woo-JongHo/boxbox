@@ -1,12 +1,17 @@
 import      {
               SyntaxKind                 ,
               isBinaryExpression         ,
+              isCallExpression,
+              isIdentifier,
+              isPrefixUnaryExpression,
+              isPropertyAccessExpression,
               isIfStatement
                                            } from "typescript/unstable/ast"                                         ;
 import type { Node, SourceFile             } from "typescript/unstable/ast"                                         ;
 import      {
               onePhysicalLine            ,
               physicalLine               ,
+              tokenAfter,
               syntaxKindName
                                            } from "@/engine/inspection/languages/typescript/core/11_grid-tokens.ts" ;
 import      {
@@ -157,6 +162,24 @@ function detectLogicalRow(source: SourceFile, node: Node): readonly RowBoundary[
 	return boundaries;
 }
 
+/** A negated predicate over one field can share its parentheses with like predicates. */
+function predicateColumns(source: SourceFile, node: Node): RowBoundary[] | undefined {
+	if (!isPrefixUnaryExpression(node) || node.operator !== SyntaxKind.ExclamationToken)                 return;
+	const call = node.operand;
+	if (!isCallExpression(call) || !isIdentifier(call.expression) || call.arguments.length !== 1)        return;
+	const field = call.arguments[0]!;
+	if (!isPropertyAccessExpression(field) || !isIdentifier(field.expression) || field.questionDotToken) return;
+	const end   = call.expression.getEnd()                            ;
+	const open  = tokenAfter            (source, end, "("           ) ;
+	const close = tokenAfter            (source, field.getEnd(), ")") ;
+	if (open === undefined || close !== call.getEnd() - 1)                                               return;
+	if (field.getStart(source) !== open + 1 || /\/[*/]/u.test(node.getText(source)))                     return;
+	return [
+		{ axis: "call-open-paren", from: end, at: open, insert: true },
+		{ axis: "call-close-paren", from: field.getEnd(), at: close, insert: true },
+	];
+}
+
 /** Logical chains form one complete table, with the same operator across all rows. */
 function logicalRuns(source: SourceFile, siblings: readonly Node[]): readonly (readonly DetectedRow[])[] {
 	const rows: DetectedRow[] = [];
@@ -165,7 +188,9 @@ function logicalRuns(source: SourceFile, siblings: readonly Node[]): readonly (r
 		if (boundaries === undefined) return [];
 		rows.push({ node, boundaries });
 	}
-	return [rows];
+	const predicates = rows.map(row => predicateColumns(source, row.node));
+	if (predicates.some(columns => columns === undefined)) return [rows];
+	return [rows.map((row, index) => ({ ...row, boundaries: [...row.boundaries, ...predicates[index]!] }))];
 }
 
 export const logicalChainCheck: RowKind = {
