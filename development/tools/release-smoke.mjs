@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,28 +33,40 @@ function run(executable, args, options, statuses = [0]) {
 	return child.stdout.trim();
 }
 
+export function hookEvent(launcher, mode, input, options) {
+	const output = run(process.execPath, [launcher, "hook", mode, "--dynamic"], { ...options, input: JSON.stringify(input) });
+	const response = JSON.parse(output);
+
+	assert.ok(!JSON.stringify(response).includes("Missing SessionStart baseline"), `${input.hook_event_name} reported a missing SessionStart baseline`);
+	assert.ok(!JSON.stringify(response).includes("hook error:"), `${input.hook_event_name} reported a hook error`);
+
+	return response;
+}
+
 /** Exercise the permanent Node launcher without a host CLI or the author's checkout dependencies. */
 export function smokeCandidate(directory, expectedSha256) {
 	const { archive, metadata } = verifyCandidate(directory, expectedSha256);
 	const workspace = mkdtempSync(join(tmpdir(), "boxbox-release-smoke-"));
-	const report = { schemaVersion: 1, ok: false, sha256: expectedSha256, version: metadata.version, platform: process.platform, arch: process.arch, node: process.versions.node, checks: [], limitations: ["Host checks and plugin registration were skipped (--engine-only).", "Native host hook-event delivery was not exercised."] };
+	const report = { schemaVersion: 1, ok: false, sha256: expectedSha256, version: metadata.version, source: metadata.source, platform: process.platform, arch: process.arch, node: process.versions.node, checks: [], limitations: ["Host checks and plugin registration were skipped (--engine-only).", "The installed hook launcher was invoked with native processes; Codex host delivery, trust and restart acceptance were not exercised."] };
 	const reportFile = join(directory, `smoke-${process.env.RUNNER_OS ?? process.platform}.json`);
 
 	try {
 		const unpacked = join(workspace, "unpacked");
 		const profile = join(workspace, "isolated profile");
 		const project = join(workspace, "project");
+		const lifecycle = join(workspace, "parent workspace");
 		const environment = {
 			...process.env,
 			XDG_DATA_HOME: join(profile, "data"),
 			XDG_CONFIG_HOME: join(profile, "config"),
 			LOCALAPPDATA: join(profile, "local"),
 			CODEX_HOME: join(profile, "codex"),
+			PLUGIN_DATA: join(profile, "plugin-data"),
 			npm_config_cache: join(profile, "npm-cache"),
 		};
 		const options = { cwd: project, env: environment };
 
-		for (const path of [unpacked, project, environment.CODEX_HOME]) mkdirSync(path, { recursive: true });
+		for (const path of [unpacked, project, lifecycle, environment.CODEX_HOME, environment.PLUGIN_DATA]) mkdirSync(path, { recursive: true });
 		run("tar", ["-xzf", archive, "-C", unpacked], options);
 		const manifest = JSON.parse(readFileSync(join(unpacked, "package/package.json"), "utf8"));
 
@@ -66,6 +78,7 @@ export function smokeCandidate(directory, expectedSha256) {
 			: join(environment.XDG_DATA_HOME, "boxbox", "codex", metadata.version);
 		const launcher = join(installation, "plugin/scripts/boxbox.mjs");
 		const engine = join(installation, "runtime/node_modules/boxbox");
+		report.launcherSha256 = createHash("sha256").update(readFileSync(launcher)).digest("hex");
 		const notice = readFileSync(join(engine, "THIRD_PARTY_NOTICES"), "utf8");
 		assert.match(notice, /^yaml 2\.9\.1 \(ISC\)\n\nCopyright Eemeli Aro/u, "Bundled yaml license notice is missing");
 		for (const identity of ["postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
@@ -83,6 +96,25 @@ export function smokeCandidate(directory, expectedSha256) {
 		assert.equal(doctor.formatConfigured, true, "Shipped preset is not ready for standalone formatting");
 		assert.equal(doctor.releaseReady, false, "Doctor must not claim public release readiness");
 		report.checks.push({ command: "doctor", ok: true, python });
+
+		const session = "release-smoke-session";
+		const event = (hook_event_name, extra = {}) => ({ session_id: session, cwd: lifecycle, hook_event_name, ...extra });
+		const hookOptions = { ...options, cwd: lifecycle };
+		const started = hookEvent(launcher, "session", event("SessionStart"), hookOptions);
+
+		assert.ok(started.hookSpecificOutput?.additionalContext?.includes("BoxBox"), "SessionStart omitted BoxBox guidance");
+		assert.equal(existsSync(join(lifecycle, ".git")), false, "The startup fixture unexpectedly became a Git repository");
+		assert.equal(existsSync(join(lifecycle, ".boxbox")), false, "SessionStart wrote project-local evidence");
+		const read = { tool_name: "Bash", tool_use_id: "release-smoke-read", tool_input: { command: "rg --files | head -100" } };
+		const before = hookEvent(launcher, "pre", event("PreToolUse", read), hookOptions);
+		const after = hookEvent(launcher, "post", event("PostToolUse", read), hookOptions);
+		const stopped = hookEvent(launcher, "stop", event("Stop"), hookOptions);
+
+		assert.deepEqual(before, {}, "A read-only pre-tool event unexpectedly reported a finding");
+		assert.deepEqual(after, {}, "A read-only post-tool event unexpectedly reported a finding");
+		assert.equal(stopped.systemMessage, undefined, "Stop reported a session warning after read-only work");
+		assert.equal(existsSync(join(lifecycle, ".boxbox")), false, "The read-only lifecycle wrote project-local evidence");
+		report.checks.push({ command: "installed-hook-lifecycle", cwd: "non-git-parent-workspace", events: ["SessionStart", "PreToolUse", "PostToolUse", "Stop"], projectEvidenceWritten: false, missingBaseline: false, hookError: false });
 
 		const examples = [
 			{ file: "calls.ts", before: "const short = make(1);\nconst muchLonger = make(22);\nconst middle = make(333);\n", after: "const short      = make(1  ) ;\nconst muchLonger = make(22 ) ;\nconst middle     = make(333) ;\n" },

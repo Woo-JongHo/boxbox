@@ -99,3 +99,18 @@ test("smoke requires a separate build digest and refuses an escaping archive fil
 
 	expect(() => smoke.verifyCandidate(directory, metadata.sha256)).toThrow("Unsafe archive filename");
 });
+
+test("installed lifecycle replay sends a dynamic host event and rejects hook failures", async () => {
+	const { root } = fixture();
+	const smoke    = await import(join(import.meta.dir, "../development/tools/release-smoke.mjs")) ;
+	const launcher = join(root, "hook.mjs")                                                        ;
+	const input    = { session_id: "candidate", cwd: root, hook_event_name: "SessionStart" }       ;
+
+	writeFileSync(launcher, 'import fs from "node:fs";\nif (process.argv.slice(2).join(" ") !== "hook session --dynamic") throw new Error("wrong arguments");\nconsole.log(JSON.stringify({ input: JSON.parse(fs.readFileSync(0, "utf8")) }));\n');
+
+	expect(smoke.hookEvent(launcher, "session", input, { cwd: root }).input).toEqual(input);
+
+	writeFileSync(launcher, 'console.log(JSON.stringify({ hookSpecificOutput: { additionalContext: "[boxbox] hook error: failed" } }));\n');
+
+	expect(() => smoke.hookEvent(launcher, "session", input, { cwd: root })).toThrow("reported a hook error");
+});
