@@ -108,9 +108,34 @@ walkthrough uses one TypeScript sample from inspection through preview and verif
 
 For automatic checks, review the current hook definitions in your host. In Codex, use `/hooks` to review and explicitly
 trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
-Start a fresh session after enabling hooks. If Codex reports changed plugin contents, review the current
-BoxBox entries in `/hooks` again. A successful CLI check does not establish hook delivery. If the warning
-returns without an update, record the host and plugin versions and the affected hook names before reinstalling.
+Start a fresh session after enabling hooks. A successful CLI check does not establish hook delivery.
+
+### Codex hook approval recovery
+
+Codex binds every plugin hook approval to a fingerprint of the whole installed plugin. A BoxBox update or a Codex
+plugin-cache refresh can therefore require another review even when the hook command is unchanged. BoxBox declares
+`SessionStart`, `PreToolUse`, `PostToolUse`, `UserPromptSubmit` and `Stop`, so one stale plugin approval can produce the
+same warning at each event. Codex currently may repeat the warning and may keep a running session's old approval state
+after the cache changes. These host behaviors are tracked in
+[stablyai/orca#54688](https://github.com/stablyai/orca/issues/54688),
+[openai/codex#66711](https://github.com/openai/codex/issues/66711) and
+[openai/codex#67571](https://github.com/openai/codex/issues/67571).
+
+Use this recovery sequence without weakening hook approval checks:
+
+1. Fully close Codex, then start Codex in the same project and open `/hooks`.
+2. Review the BoxBox command and current plugin contents, then explicitly trust the BoxBox entries.
+3. Start another fresh session. Do not reinstall or refresh the plugin while that session is open.
+4. Confirm that `SessionStart` produces a new receipt under the host-provided plugin data directory, then exercise the
+   needed tool event. If the host warns before a new receipt appears, Codex rejected the hook before BoxBox ran.
+
+`plugin contents changed; hook approval required` is a Codex pre-dispatch rejection. BoxBox cannot create a receipt for
+that rejected event. `[boxbox] hook error: Missing SessionStart baseline` comes from BoxBox after dispatch and means a
+later hook ran without a matching successful `SessionStart`. Recover both by completing the approval sequence above.
+If the approval warning returns with unchanged installed contents after the fresh session, keep the plugin and data
+directories intact and record the Codex version, BoxBox version, affected event names and `/hooks` trust state for the
+upstream report. Reinstallation changes the plugin fingerprint again, so it is a later repair step rather than the
+first response.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
 including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters default to
