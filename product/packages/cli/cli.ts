@@ -141,7 +141,7 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 		if (command === "run") return await guardedRun(tail, doctorReport, inspectGuardedFile, CLI_VERSION);
 		if (command === "approval-mcp") {
 			assertSimpleFlags(tail, []);
-			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice);
+			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice, CLI_VERSION);
 		}
 		if (command === "hook"  ) return await lifecycleHook(tail, inspectSessionFile, {
 			approvalReply     : conversationApprovalChoice ,

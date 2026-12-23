@@ -21,11 +21,52 @@ const COLORS: Record<Mode, string> = {
 };
 const RESET = "\x1b[0m";
 
+const STATUSLINE_URI = "ui://boxbox/footer";
+
+export const CODEX_STATUSLINE = {
+	name        : "boxbox_statusline"                                                                                            ,
+	title       : "BoxBox"                                                                                                       ,
+	description : "Display the effective BoxBox mode for the current project and a cached update indicator in the Codex footer." ,
+	inputSchema : { type: "object", properties: {}, additionalProperties: false }                                                ,
+	annotations : { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }                     ,
+	_meta       : { "openai/ui": { entrypoints: [{ type: "statusline", resourceUri: STATUSLINE_URI }] } }                        ,
+} as const;
+
+export const CODEX_STATUSLINE_RESOURCE = {
+	uri         : STATUSLINE_URI                           ,
+	name        : "boxbox-statusline"                      ,
+	title       : "BoxBox"                                 ,
+	description : "The local BoxBox project mode segment." ,
+	mimeType    : "application/json"                       ,
+} as const;
+
 export function segment(mode: Mode, current: string, latest: string | undefined, color: boolean): string {
 	const arrow = latest !== undefined && compareVersions(latest, current) > 0 ? " ↑" : "" ;
 	const text  = `▣ BB·${mode.toUpperCase()}${arrow}`                                     ;
 
 	return color ? `${COLORS[mode]}${text}${RESET}` : text;
+}
+
+const statuslineText = (text: string, color: "status-mode" | "yellow") => ({
+	type     : "text"                    ,
+	props    : { color, weight: "bold" } ,
+	children : [text]                    ,
+});
+
+const record = (value: unknown): Record<string, unknown> | undefined => value && typeof value === "object" && !Array.isArray(value)
+	? value as Record<string, unknown>
+	: undefined;
+
+/** Render the native Codex status-line resource from the displayed thread snapshot, using local state only. */
+export function codexStatuslineResource(metadata: unknown, current: string): object {
+	const state     = record(metadata)?.["com.openai/codex-statusline-state"] ;
+	const thread    = record(state)?.thread                                   ;
+	const workspace = record(thread)?.workspace                               ;
+	const cwd       = record(workspace)?.cwd                                  ;
+
+	if (typeof cwd !== "string" || !isAbsolute(cwd)) return statuslineText("▣ BB·UNAVAILABLE", "yellow");
+
+	return statuslineText(segment(resolveMode(cwd), current, readUpdateCache().latest, false), "status-mode");
 }
 
 /** Keeps only the first line and strips a trailing line break so the host never gets a second row. */

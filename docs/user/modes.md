@@ -247,6 +247,14 @@ boxbox update --source /absolute/path/to/boxbox --host codex
 boxbox statusline --install-shim
 ```
 
+Codex CLI users can opt into the native BoxBox footer. Start a new conversation after installing or updating the
+plugin, open `/statusline`, choose **Choose a status line provider**, and select **BoxBox**. The segment reads the
+displayed thread's project path and the local BoxBox mode state on every refresh. It
+shows `▣ BB·AUTO`, `OFF`, `CHECK`, `ALIGN` or `REFACTOR`; `↑` means the existing cached update check found a newer
+version. It does not make a network request while rendering. **Default status line** restores the host's built-in
+footer. Codex surfaces without the custom-provider picker cannot embed this segment; use `boxbox statusline --no-color`
+in a shell, tmux or another external status bar there.
+
 Project mode overrides the global default. A valid `BOXBOX_MODE` overrides both for that process. An explicit
 `mode align` setting opts into approved alignment after an edit. Align inferred from the conversation only provides
 advisory notes. In automatic Write and Align, edit notes cover groups that intersect new or changed rows from the
@@ -272,7 +280,9 @@ an absolute BoxBox checkout with its build prerequisites. Public releases use `n
 development-only override, and a standalone source update must select its host explicitly. The updater verifies the selected host's installed engine
 version before reporting success, then requests a host restart. `statusline` is an optional one-row Claude segment;
 `--install-shim` prints a version-independent command for the host setting. `NO_COLOR` or `BOXBOX_COLOR=0` disables
-update/status-line color. These commands do not establish native acceptance on every host or operating system.
+update/status-line color. These commands do not establish native acceptance on every host or operating system. The
+Claude command shim and the Codex native provider are independent opt-in integrations and preserve each host's
+existing HUD until selected.
 
 ## Inspect session usage
 

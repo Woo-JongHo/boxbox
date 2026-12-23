@@ -28,14 +28,14 @@ async function connection(capabilities: object, deadlineMs = 10_000) {
 	}, async (...args) => {
 		decisions.push(args);
 		return "recorded";
-	}, { input, output, deadlineMs });
+	}, "99.0.0", { input, output, deadlineMs });
 	const next  = async () => JSON.parse((await replies.next()).value!)                                                                                        ;
 	const send  = (message: object) => input.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")                                                      ;
 	const args  = { file: "nested/pilot.ts", key: "key" }                                                                                                      ;
 	const call  = (id = 2, extra = {}) => send({ id, method: "tools/call", params: { name: "request_alignment_approval", arguments: { ...args, ...extra } } }) ;
 	const close = async () => { input.end(); await server; output.end(); }                                                                                     ;
 	send({ id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities, clientInfo: { name: "test", version: "1" } } });
-	expect((await next()).result.capabilities).toEqual({ tools: {} });
+	expect((await next()).result.capabilities).toEqual({ tools: {}, resources: {} });
 	send({ method: "notifications/initialized" });
 
 	const root = async (uri = "file:///work") => {
@@ -45,6 +45,38 @@ async function connection(capabilities: object, deadlineMs = 10_000) {
 	};
 	return { next, send, call, close, decisions, prepared, root };
 }
+
+test("Codex discovers and refreshes the BoxBox status-line resource from local project state", async () => {
+	const originalMode = process.env.BOXBOX_MODE ;
+	const host         = await connection({})    ;
+
+	try {
+		host.send({ id: 2, method: "tools/list" });
+		const statusline = (await host.next()).result.tools.find((candidate: { name: string }) => candidate.name === "boxbox_statusline");
+		expect(statusline.annotations.readOnlyHint).toBe(true);
+		expect(statusline._meta["openai/ui"].entrypoints).toEqual([{ type: "statusline", resourceUri: "ui://boxbox/footer" }]);
+
+		const read = async (id: number, cwd: unknown) => {
+			const state = { thread: { workspace: { cwd } } };
+
+			const params = { uri: "ui://boxbox/footer", _meta: { "com.openai/codex-statusline-state": state } };
+
+			host.send({ id, method: "resources/read", params });
+
+			return JSON.parse((await host.next()).result.contents[0].text);
+		};
+
+		process.env.BOXBOX_MODE = "align";
+		expect(await read(3, "/work/one")).toMatchObject({ type: "text", children: ["▣ BB·ALIGN"] });
+		process.env.BOXBOX_MODE = "off";
+		expect(await read(4, "/work/two")).toMatchObject({ type: "text", children: ["▣ BB·OFF"] });
+		expect(await read(5, "relative")).toMatchObject({ type: "text", props: { color: "yellow" }, children: ["▣ BB·UNAVAILABLE"] });
+	} finally {
+		if (originalMode === undefined) delete process.env.BOXBOX_MODE;
+		else process.env.BOXBOX_MODE = originalMode;
+		await host.close();
+	}
+});
 
 test.each([
 	[{ action: "accept", content: { choice: "Approve"      } }, "approve"     ],
