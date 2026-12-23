@@ -241,12 +241,29 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 		return [];
 	}
 
-	const rendered    = renderSection(ordinary.map(row => row.layout), newline) ;
-	const uninspected = ordinary
-		.map((row, index) => ({ ...row, rendered: rendered[index]! }))
-		.filter(({ statement, rendered: output }) => multiline(statement) && statement.text !== output);
-	const reason      = "This multiline import was not compared because establishing its columns requires a structural layout change.";
-	const suggestions = uninspected.map(({ statement }): ResultGroup => ({
+	const multilineReason = "This multiline import was not compared because establishing its columns requires a structural layout change." ;
+	const verticalReason  = "This import was not compared because its named list must be opened across lines before alignment."            ;
+
+	const uninspected: Array<{ readonly row: InspectedImport; readonly reason: string }> = [];
+
+	let comparableRows = ordinary;
+	for (;;) {
+		const rendered   = renderSection(comparableRows.map(row => row.layout), newline);
+		const structural = comparableRows
+			.map((row, index) => ({ row, output: rendered[index]! }))
+			.filter(({ row, output }) => multiline(row.statement) ? row.statement.text !== output : output.includes(newline));
+		if (structural.length === 0) break;
+
+		uninspected.push(...structural.map(({ row }) => ({
+			row    ,
+			reason : multiline(row.statement) ? multilineReason : verticalReason ,
+		})));
+		const statements = new Set(structural.map(({ row }) => row.statement));
+		comparableRows = comparableRows.filter(row => !statements.has(row.statement));
+		if (comparableRows.length === 0) break;
+	}
+
+	const suggestions = uninspected.map(({ row: { statement }, reason }): ResultGroup => ({
 		kind      : "import-declarations" ,
 		context   : "SourceFile"          ,
 		depth     : 0                     ,
@@ -258,8 +275,6 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 		edits     : 0                     ,
 		reason                            ,
 	}));
-	const uninspectedStatements = new Set(uninspected.map(row => row.statement))                    ;
-	const comparableRows        = ordinary.filter(row => !uninspectedStatements.has(row.statement)) ;
 	if (comparableRows.length === 0) {
 		return suggestions;
 	}
@@ -268,13 +283,12 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 	const comparable         = comparableRows.map(({ statement }, index) => ({ statement, rendered: comparableRendered[index]! })) ;
 	const first              = comparable[0]!                                                                                      ;
 
-	const vertical = comparable.some(({ statement, rendered }) => !multiline(statement) && rendered.includes(newline));
-	if (!vertical && comparable.length < 2) {
+	if (comparable.length < 2) {
 		return suggestions;
 	}
 
 	const edits = comparable.filter(row => row.statement.text !== row.rendered).length;
-	if (!vertical && edits && comparable.some(({ statement, rendered }) => !preservesTokens(statement.text, rendered))) {
+	if (edits && comparable.some(({ statement, rendered }) => !preservesTokens(statement.text, rendered))) {
 		return suggestions;
 	}
 
@@ -289,9 +303,8 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 		rows      : comparable.length ,
 		...(endLine - startLine + 1 !== comparable.length ? { rowLines: comparable.map(row => row.statement.startLine) } : {}),
 		axes  : Object.keys(TYPE_SCRIPT_IMPORT_AXES).filter(axis => axis !== "semicolon" || comparableRows[0]!.layout.terminator !== "") ,
-		state : vertical ? "SUGGEST" : edits ? "FIXABLE" : "PASS"                                                                        ,
-		edits : vertical ? 0 : edits                                                                                                     ,
-		...(vertical ? { reason: "Open the named import list across lines before aligning this group." } : {}),
+		state : edits ? "FIXABLE" : "PASS"                                                                                               ,
+		edits                                                                                                                            ,
 	}];
 }
 

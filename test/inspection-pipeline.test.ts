@@ -182,6 +182,29 @@ test("public Check distinguishes an inline-type suggestion from verified aligned
 	]));
 }, 60_000);
 
+test("public Check isolates inline-type and oversized rows before checking ordinary imports", () => {
+	const source = [
+		'import { A } from "./a";',
+		'import { project, type Block } from "./projection";',
+		`import { ${"oversizedName".repeat(12)}, another } from "./oversized";`,
+		'import { LongerBinding } from "./b";',
+		"",
+	].join("\n");
+	const checked = inspect(workspace(), "mixed-structural-imports.ts", source);
+
+	const structural = checked.file.groups.filter(group => group.state === "SUGGEST");
+
+	expect(checked.status).toBe(1);
+	expect(structural).toHaveLength(2);
+	expect(structural).toEqual(expect.arrayContaining([
+		expect.objectContaining({ startLine: 2, endLine: 2, rows: 1, reason: expect.stringContaining("inline type") }),
+		expect.objectContaining({ startLine: 3, endLine: 3, rows: 1, reason: expect.stringContaining("opened across lines") }),
+	]));
+	expect(checked.file.groups).toContainEqual(expect.objectContaining({
+		kind: "import-declarations", startLine: 1, endLine: 4, rowLines: [1, 4], rows: 2, state: "FIXABLE",
+	}));
+}, 60_000);
+
 test("ordinary import layout remains idempotent when an inline-type row is excluded", () => {
 	const rows = [
 		tableImport('import { A } from "./a";', "imports.ts"),
