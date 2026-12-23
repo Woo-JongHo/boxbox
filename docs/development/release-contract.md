@@ -58,6 +58,17 @@ npm publish ./dist/installer/boxbox-plugin-0.2.9.tgz --dry-run
 
 The release-candidate workflow packages and tests one archive across macOS, Linux and Windows. A tag on main runs
 the GitHub draft workflow. Registry publication and publishing the GitHub draft are separate maintainer actions.
+Each platform smoke report binds the source commit, installer archive SHA-256 and installed launcher SHA-256. It also
+replays SessionStart, read-only PreToolUse/PostToolUse and Stop through the installed launcher from an isolated
+non-Git parent workspace. The replay must leave that workspace unchanged and report neither a missing baseline nor
+a hook error.
+
+The replay exercises the native process and installed launcher on Windows, but it does not establish that Codex
+delivered or trusted the hooks. Destination acceptance therefore requires installing the same recorded archive,
+fully restarting Codex, opening a new conversation from the intended parent workspace and observing the first
+SessionStart plus one read-only tool cycle without a BoxBox hook error. Retain that host evidence separately and
+compare both the source commit and archive SHA-256 with the smoke report. A matching public version alone is
+insufficient because development candidates can retain the same version.
 
 ## Write surface inventory
 
