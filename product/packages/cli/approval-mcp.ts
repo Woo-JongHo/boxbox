@@ -2,6 +2,11 @@ import      { randomUUID         } from "node:crypto"                           
 import      { isAbsolute         } from "node:path"                                  ;
 import      { fileURLToPath      } from "node:url"                                   ;
 import      { createInterface    } from "node:readline"                              ;
+import      {
+              CODEX_STATUSLINE          ,
+              CODEX_STATUSLINE_RESOURCE ,
+              codexStatuslineResource
+                                    } from "@/engine/operations/statusline.ts"       ;
 
 import type { Readable, Writable } from "node:stream"                                ;
 import type { ApprovalRequest    } from "@/engine/workflow/conversation/approval.ts" ;
@@ -89,7 +94,7 @@ function formChoice(value: unknown): Choice | undefined {
 }
 
 /** The local host owns stdio. Decisions arrive on its outstanding form request, never in tool arguments. */
-export async function runApprovalMcp(prepare: Prepare, decide: Decide, transport: Transport = {
+export async function runApprovalMcp(prepare: Prepare, decide: Decide, current = "0.0.0", transport: Transport = {
 	input: process.stdin, output: process.stdout, deadlineMs: 30_000,
 }): Promise<number> {
 	const lines = createInterface({ input: transport.input, crlfDelay: Infinity })                                   ;
@@ -172,12 +177,23 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, transport
 			roots = object(params.capabilities.roots);
 			const offered = params.capabilities.elicitation;
 			form = object(offered) && (Object.keys(offered).length === 0 || object(offered.form));
-			send({ id, result: { protocolVersion: version, capabilities: { tools: {} }, serverInfo: { name: "boxbox-approval", version: "1" } } });
+			send({ id, result: { protocolVersion: version, capabilities: { tools: {}, resources: {} }, serverInfo: { name: "boxbox", version: "1" } } });
 			continue;
 		}
 		if (!ready                 ) { error(id, -32600, "Initialize the connection first")                                              ; continue; }
-		if (method === "tools/list") { send({ id, result: { tools: [tool] } })                                                           ; continue; }
+		if (method === "tools/list") { send({ id, result: { tools: [tool, CODEX_STATUSLINE] } })                                         ; continue; }
+		if (method === "resources/list") { send({ id, result: { resources: [CODEX_STATUSLINE_RESOURCE] } })                              ; continue; }
+		if (method === "resources/read") {
+			if (!object(params) || params.uri !== CODEX_STATUSLINE_RESOURCE.uri) { error(id, -32002, "Resource not found"); continue; }
+			const tree = codexStatuslineResource(params._meta, current);
+			send({ id, result: { contents: [{ uri: CODEX_STATUSLINE_RESOURCE.uri, mimeType: CODEX_STATUSLINE_RESOURCE.mimeType, text: JSON.stringify(tree) }] } });
+			continue;
+		}
 		if (method !== "tools/call") { error(id, -32601, "Method not found")                                                             ; continue; }
+		if (object(params) && params.name === CODEX_STATUSLINE.name) {
+			send({ id, result: textResult("Select BoxBox from Codex /statusline to display the local project mode.") });
+			continue;
+		}
 		if (active                 ) { send({ id, result: textResult("An approval request is already active on this connection", true) }); continue; }
 
 		const abort = new AbortController()                                                 ;

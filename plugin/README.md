@@ -40,6 +40,13 @@ The report emits no transcript text, commands or source content, makes no model 
 Legacy baselines can lack footprints, malformed fingerprints stay unknown, and exact Codex step attribution is
 unavailable. Estimates and lower bounds remain labeled. The report is separate from the optional one-row status line.
 
+## Optional status line
+
+After installing or updating the plugin, Codex CLI users can start a new conversation, open `/statusline`, choose
+**Choose a status line provider**, and select **BoxBox**. The footer displays the effective local project mode and a
+cached update indicator. Selecting **Default status line** restores the built-in footer. Claude Code continues to use
+the optional `boxbox statusline --install-shim` command described in the skill.
+
 ## Install for Codex and Claude Code
 
 The public entry point is `npx boxbox-plugin`. Published `boxbox-plugin@0.2.8` installs this plugin and its included

@@ -156,6 +156,12 @@ Success requires the selected host's installed engine to report the intended ver
 Session notices never install updates themselves. `boxbox statusline --install-shim` prints an optional
 version-independent Claude status-line command; `NO_COLOR` or `BOXBOX_COLOR=0` disables color.
 
+For Codex CLI builds with custom status-line providers, start a new conversation after installation, open
+`/statusline`, choose **Choose a status line provider**, and select **BoxBox**. This is optional and does not replace the
+host's existing footer until selected. The segment reads local mode and cached update state without a display-time
+network request. Select **Default status line** to restore the built-in footer. Codex surfaces without that picker can
+run `boxbox statusline --no-color` in an external shell or status bar instead.
+
 Run `monitor --project --host auto --json` through the host's installed launcher/environment for an on-demand report.
 The command requires absolute `CLAUDE_PLUGIN_DATA` or `PLUGIN_DATA` and always writes a host HTML page there, including in JSON
 mode. `--html <absolute-path>` replaces the default destination inside that folder; project or outside-folder destinations are refused.
