@@ -27,17 +27,17 @@ export const CODEX_STATUSLINE = {
 	name        : "boxbox_statusline"                                                                                            ,
 	title       : "BoxBox"                                                                                                       ,
 	description : "Display the effective BoxBox mode for the current project and a cached update indicator in the Codex footer." ,
-	inputSchema : { type: "object", properties: {}, additionalProperties: false }                                                 ,
-	annotations : { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }                        ,
+	inputSchema : { type: "object", properties: {}, additionalProperties: false }                                                ,
+	annotations : { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }                     ,
 	_meta       : { "openai/ui": { entrypoints: [{ type: "statusline", resourceUri: STATUSLINE_URI }] } }                        ,
 } as const;
 
 export const CODEX_STATUSLINE_RESOURCE = {
 	uri         : STATUSLINE_URI                           ,
-	name        : "boxbox-statusline"                     ,
-	title       : "BoxBox"                                ,
+	name        : "boxbox-statusline"                      ,
+	title       : "BoxBox"                                 ,
 	description : "The local BoxBox project mode segment." ,
-	mimeType    : "application/json"                      ,
+	mimeType    : "application/json"                       ,
 } as const;
 
 export function segment(mode: Mode, current: string, latest: string | undefined, color: boolean): string {
@@ -48,9 +48,9 @@ export function segment(mode: Mode, current: string, latest: string | undefined,
 }
 
 const statuslineText = (text: string, color: "status-mode" | "yellow") => ({
-	type     : "text"                     ,
-	props    : { color, weight: "bold" }  ,
-	children : [text]                      ,
+	type     : "text"                    ,
+	props    : { color, weight: "bold" } ,
+	children : [text]                    ,
 });
 
 const record = (value: unknown): Record<string, unknown> | undefined => value && typeof value === "object" && !Array.isArray(value)

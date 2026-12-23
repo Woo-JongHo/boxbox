@@ -47,7 +47,9 @@ async function connection(capabilities: object, deadlineMs = 10_000) {
 }
 
 test("Codex discovers and refreshes the BoxBox status-line resource from local project state", async () => {
-	const host = await connection({});
+	const originalMode = process.env.BOXBOX_MODE ;
+	const host         = await connection({})    ;
+
 	try {
 		host.send({ id: 2, method: "tools/list" });
 		const statusline = (await host.next()).result.tools.find((candidate: { name: string }) => candidate.name === "boxbox_statusline");
@@ -55,14 +57,11 @@ test("Codex discovers and refreshes the BoxBox status-line resource from local p
 		expect(statusline._meta["openai/ui"].entrypoints).toEqual([{ type: "statusline", resourceUri: "ui://boxbox/footer" }]);
 
 		const read = async (id: number, cwd: unknown) => {
-			host.send({
-				id     ,
-				method : "resources/read",
-				params : {
-					uri: "ui://boxbox/footer",
-					_meta: { "com.openai/codex-statusline-state": { thread: { workspace: { cwd } } } },
-				},
-			});
+			const state = { thread: { workspace: { cwd } } };
+
+			const params = { uri: "ui://boxbox/footer", _meta: { "com.openai/codex-statusline-state": state } };
+
+			host.send({ id, method: "resources/read", params });
 
 			return JSON.parse((await host.next()).result.contents[0].text);
 		};
@@ -73,7 +72,8 @@ test("Codex discovers and refreshes the BoxBox status-line resource from local p
 		expect(await read(4, "/work/two")).toMatchObject({ type: "text", children: ["▣ BB·OFF"] });
 		expect(await read(5, "relative")).toMatchObject({ type: "text", props: { color: "yellow" }, children: ["▣ BB·UNAVAILABLE"] });
 	} finally {
-		delete process.env.BOXBOX_MODE;
+		if (originalMode === undefined) delete process.env.BOXBOX_MODE;
+		else process.env.BOXBOX_MODE = originalMode;
 		await host.close();
 	}
 });
