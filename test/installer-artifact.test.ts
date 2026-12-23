@@ -10,6 +10,7 @@ import      {
               chmodSync     ,
               cpSync        ,
               existsSync    ,
+              lstatSync     ,
               mkdirSync     ,
               mkdtempSync   ,
               readFileSync  ,
@@ -109,6 +110,18 @@ writeFileSync(statePath,JSON.stringify(state));
 
 function permanent(env: NodeJS.ProcessEnv, host: string): string {
 	return join(env.XDG_DATA_HOME!, "boxbox", host, VERSION);
+}
+
+function pluginSnapshot(root: string, current = ""): Record<string, string> {
+	const snapshot: Record<string, string> = {};
+	for (const name of readdirSync(join(root, current)).sort()) {
+		const relative = join(current, name) ;
+
+		const path     = join(root, relative) ;
+		if (lstatSync(path).isDirectory()) Object.assign(snapshot, pluginSnapshot(root, relative));
+		else snapshot[relative.replaceAll("\\", "/")] = createHash("sha256").update(readFileSync(path)).digest("hex");
+	}
+	return snapshot;
 }
 
 beforeAll(() => {
@@ -294,6 +307,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		const plugin        = join      (root, "plugin"                                    ) ;
 		const launcher      = join      (plugin, "scripts/boxbox.mjs"                      ) ;
 		const configuration = JSON.parse(readFileSync(join(plugin, "runtime.json"), "utf8")) ;
+
+		const pluginBefore  = pluginSnapshot(plugin)                                           ;
 		expect(String(run(node, [launcher, "--version"], { env }).stdout).trim()).toBe       (VERSION) ;
 		expect(configuration.node                                               ).toBe       (node   ) ;
 		expect(configuration.cli                                                ).toStartWith(root   ) ;
@@ -346,6 +361,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(readFileSync(target, "utf8")             ).toBe     (content      ) ;
 		expect(readdirSync(targetProject)               ).toEqual  (["sample.ts"]) ;
 		expect(existsSync(join(data, "hooks"))          ).toBe     (true         ) ;
+		expectStatus(hook("UserPromptSubmit"), 0);
+		expect(pluginSnapshot(plugin)                    ).toEqual  (pluginBefore  ) ;
 		const noData = run(node, [launcher, "hook", "session"], { cwd: targetProject, env, input: JSON.stringify({ session_id: "no-data", cwd: targetProject }) });
 		expectStatus(noData, 1);
 		expect(String(noData.stderr)).toContain("PLUGIN_DATA");
