@@ -7,7 +7,12 @@ import      {
                                       } from "node:fs"                         ;
 import      { tmpdir                  } from "node:os"                         ;
 import      { join, resolve           } from "node:path"                       ;
+import      {
+              renderSection          ,
+              tableImport
+                                      } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
 import type { FileResult              } from "@/engine/results/file-result.ts" ;
+import type { TableImport             } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
 
 const cli             = resolve(import.meta.dir, "../product/packages/cli/entry.ts") ;
 const roots: string[] = []                                                           ;
@@ -122,7 +127,7 @@ test("public Check keeps imports on either side of comments and side-effect stat
 	expect(checked.file.groups    ).toEqual([]                  ) ;
 });
 
-test("public Check preserves a multiline named import between compact imports", () => {
+test("public Check marks a multiline named import uninspected and still checks surrounding compact imports", () => {
 	const source = [
 		'import { a } from "./a";',
 		"import {",
@@ -134,9 +139,82 @@ test("public Check preserves a multiline named import between compact imports", 
 	].join("\n");
 	const checked = inspect(workspace(), "multiline.ts", source);
 
+	expect(checked.status).toBe(1);
+	expect(checked.file.groups).toEqual(expect.arrayContaining([
+		expect.objectContaining({
+			kind: "import-declarations", startLine: 2, endLine: 5, rows: 1,
+			state: "SUGGEST", edits: 0, reason: expect.stringContaining("multiline"),
+		}),
+		expect.objectContaining({
+			kind: "import-declarations", startLine: 1, endLine: 6, rowLines: [1, 6], rows: 2,
+			state: "FIXABLE",
+		}),
+	]));
+}, 60_000);
+
+test.each([
+	["beginning", 'import { type Block, project } from "./projection";\nimport { A } from "./a";\nimport { LongerBinding } from "./b";\n', 2, 3],
+	["middle", 'import { A } from "./a";\nimport { project, type Block } from "./projection";\nimport { LongerBinding } from "./b";\n', 1, 3],
+	["end", 'import { A } from "./a";\nimport { LongerBinding } from "./b";\nimport { project, type Block } from "./projection";\n', 1, 2],
+] as const)("public Check reports ordinary import misalignment around an inline type at the %s", (_case, source, startLine, endLine) => {
+	const checked = inspect(workspace(), "mixed-inline-type.ts", source);
+
+	expect(checked.status).toBe(1);
+	expect(checked.file.groups).toEqual(expect.arrayContaining([
+		expect.objectContaining({ kind: "import-declarations", state: "SUGGEST", rows: 1, edits: 0 }),
+		expect.objectContaining({ kind: "import-declarations", startLine, endLine, rows: 2, state: "FIXABLE" }),
+	]));
+}, 60_000);
+
+test("public Check distinguishes an inline-type suggestion from verified aligned ordinary imports", () => {
+	const source = [
+		'import      { A             } from "./a" ;',
+		'import { project, type Block } from "./projection";',
+		'import      { LongerBinding } from "./b" ;',
+		"",
+	].join("\n");
+	const checked = inspect(workspace(), "aligned-around-inline-type.ts", source);
+
 	expect(checked.status).toBe(0);
-	expect(checked.file.groups).toEqual([]);
+	expect(checked.file.groups).toEqual(expect.arrayContaining([
+		expect.objectContaining({ kind: "import-declarations", startLine: 2, endLine: 2, rows: 1, state: "SUGGEST", edits: 0 }),
+		expect.objectContaining({ kind: "import-declarations", startLine: 1, endLine: 3, rowLines: [1, 3], rows: 2, state: "PASS", edits: 0 }),
+	]));
+}, 60_000);
+
+test("ordinary import layout remains idempotent when an inline-type row is excluded", () => {
+	const rows = [
+		tableImport('import { A } from "./a";', "imports.ts"),
+		tableImport('import { LongerBinding } from "./b";', "imports.ts"),
+	] as readonly TableImport[];
+	const once  = renderSection(rows, "\n");
+
+	const twice = renderSection(once.map(row => tableImport(row, "imports.ts") as TableImport), "\n") ;
+
+	expect(twice).toEqual(once);
 });
+
+test("public Check rechecks ordinary imports after inline type separation", () => {
+	const root = workspace();
+	const mixed = [
+		'import { A } from "./a";',
+		'import { project, type Block } from "./projection";',
+		'import { LongerBinding } from "./b";',
+		"",
+	].join("\n");
+	const separated = [
+		'import { A } from "./a";',
+		'import type { Block } from "./projection";',
+		'import { project } from "./projection";',
+		'import { LongerBinding } from "./b";',
+		"",
+	].join("\n");
+
+	expect(inspect(root, "rechecked.ts", mixed).file.groups).toContainEqual(expect.objectContaining({ state: "SUGGEST" }));
+	expect(inspect(root, "rechecked.ts", separated).file.groups).toEqual([
+		expect.objectContaining({ kind: "import-declarations", startLine: 1, endLine: 4, rows: 4, state: "FIXABLE" }),
+	]);
+}, 60_000);
 
 test.each([
 	["inline type modifier", 'import { type Info, read } from "./a";\nimport { longer } from "./b";\n'],
