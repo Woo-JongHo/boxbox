@@ -1,9 +1,11 @@
-import      { spawnSync               } from "node:child_process"                                                ;
-import      { PYTHON_ANALYSIS_SCRIPT  } from "@/engine/inspection/languages/python/core/06_analysis-script.ts"   ;
-import      { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/07_string-ranges.ts"     ;
+import      { spawnSync              } from "node:child_process"                                                ;
+import      { PYTHON_ANALYSIS_SCRIPT } from "@/engine/inspection/languages/python/core/06_analysis-script.ts"   ;
 
-import      { parsePythonLayout       } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
-import type { PythonLayout            } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
+import      { parsePythonLayout      } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
+import type { PythonLayout           } from "@/engine/inspection/languages/python/declarations/outer-layout.ts" ;
+
+/** Source syntax could not be parsed; no string boundary was guessed. */
+export class PythonSourceSyntaxError extends SyntaxError {}
 
 /** Existing row categories recognized from actual Python containers. */
 export type PythonRowKind = "statement" | "parameter" | "keyword" | "dictionary" | "bundle" | "positional" | "import-from" | "return-guard";

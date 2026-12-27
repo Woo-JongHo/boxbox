@@ -2,8 +2,7 @@
 import      { analyzePython  } from "@/engine/inspection/languages/python/core/05_analysis.ts" ;
 import type { ProtectedRange } from "@/engine/inspection/tables/code-text.ts"                  ;
 
-/** Source syntax could not be parsed; no string boundary was guessed. */
-export class PythonSourceSyntaxError extends SyntaxError {}
+export { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/05_analysis.ts";
 
 /** Ordinary files retain the low-level masking fast path. */
 export function pythonStringRanges(source: string, timeoutMs = 60_000): readonly ProtectedRange[] {

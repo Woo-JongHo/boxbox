@@ -1,10 +1,10 @@
-import      { spawnSync                                         } from "node:child_process"                ;
-import      { existsSync, readFileSync                          } from "node:fs"                           ;
-import      { homedir                                           } from "node:os"                           ;
-import      { basename, dirname, isAbsolute, join, resolve      } from "node:path"                         ;
-import      { pathToFileURL                                     } from "node:url"                          ;
-import      { colorEnabled, stateDirectory, writeJsonAtomically } from "@/engine/operations/mode.ts"       ;
-import      { installShim                                       } from "@/engine/operations/statusline.ts" ;
+import      { spawnSync                                         } from "node:child_process"                     ;
+import      { existsSync, readFileSync                          } from "node:fs"                                ;
+import      { homedir                                           } from "node:os"                                ;
+import      { basename, dirname, isAbsolute, join, resolve      } from "node:path"                              ;
+import      { pathToFileURL                                     } from "node:url"                               ;
+import      { colorEnabled, stateDirectory, writeJsonAtomically } from "@/engine/operations/mode.ts"            ;
+import      { installShim                                       } from "@/engine/operations/statusline-shim.ts" ;
 
 /**
  * Update check in the style of oh-my-zsh's check_for_upgrade: at most one network probe per period, a cached answer
