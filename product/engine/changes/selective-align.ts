@@ -335,5 +335,5 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	}
 
 	if (selected.some(plan => plan.edits.length > 0)) throw new PipelineSafetyError("alignment did not reach a byte fixed point");
-	return { approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalTypeScriptSource };
+	return { groups: original.map(plan => plan.group), approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalTypeScriptSource };
 }

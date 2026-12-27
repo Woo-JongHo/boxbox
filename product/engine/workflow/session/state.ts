@@ -1,4 +1,4 @@
-import      { createHash, randomUUID } from "node:crypto"                 ;
+import      { createHash, randomUUID } from "node:crypto"                        ;
 import      {
               existsSync           ,
               lstatSync            ,
@@ -10,7 +10,7 @@ import      {
               statSync             ,
               unlinkSync           ,
               writeFileSync
-                                     } from "node:fs"                     ;
+                                     } from "node:fs"                            ;
 import      {
               dirname              ,
               isAbsolute           ,
@@ -18,11 +18,11 @@ import      {
               relative             ,
               resolve              ,
               sep
-                                     } from "node:path"                   ;
-import      { projectScope           } from "@/engine/workflow/session/scope.ts";
-import      { resolveMode            } from "@/engine/operations/mode.ts" ;
+                                     } from "node:path"                          ;
+import      { projectScope           } from "@/engine/workflow/session/scope.ts" ;
+import      { resolveMode            } from "@/engine/operations/mode.ts"        ;
 
-export const authoringInstruction = "For code changes, use the BoxBox skill launcher in the target project: mode --json. In auto or refactor, run guide --file <target> --authoring --brief --json before composing code, including new files. Reuse approved rules until the file or approvals change. Respect off, Check and Align. Skip guidance for read-only tasks. In normal conversational progress, report verified changes, outstanding issues or required decisions once in the user's language. Keep routine checks quiet.";
+export const authoringInstruction = "For code changes, use the BoxBox skill launcher in the target project: mode --json. In auto or refactor, run guide --file <target> --authoring --brief --json before composing code, including new files. Reuse approved rules until the file or approvals change. Respect off and Align. In Check mode, carry out requested edits normally. BoxBox checks changes without rewriting source or directing authoring. Skip guidance for read-only tasks. In normal conversational progress, report verified changes, outstanding issues or required decisions once in the user's language. Keep routine checks quiet.";
 
 export type Workflow = "author" | "align" | "quiet";
 

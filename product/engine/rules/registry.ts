@@ -1,5 +1,8 @@
 import      { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs"                                 ;
 import      { isAbsolute, relative, resolve                     } from "node:path"                               ;
+import      { createHash                                        } from "node:crypto"                             ;
+import      { approvalBundleName, readApprovalBundleEntries, validateBundleProof } from "@/engine/rules/approval-bundle.ts" ;
+import type { ApprovalBundle                                    } from "@/engine/rules/approval-bundle.ts"        ;
 
 import      {
               CONVENTION_SCHEMA_VERSION                       ,
@@ -37,9 +40,11 @@ export interface RegistrySource {
 }
 
 export interface ApprovalRegistry {
-	readonly conventions : readonly LoadedConvention[]   ;
-	readonly examples    : ReadonlyMap<string, Example>  ;
-	readonly decisions   : ReadonlyMap<string, Decision> ;
+	readonly conventions : readonly LoadedConvention[]         ;
+	readonly examples    : ReadonlyMap<string, Example>        ;
+	readonly decisions   : ReadonlyMap<string, Decision>       ;
+	readonly bundles?    : ReadonlyMap<string, ApprovalBundle> ;
+	readonly inputHash?  : string                              ;
 }
 
 export interface ApprovalQuery {
@@ -88,20 +93,35 @@ export const escapesRoot = (relativePath: string): boolean =>
 	|| relativePath.startsWith("..\\")
 	|| isAbsolute(relativePath);
 
-const specificity = (scope: string): number => scope.replace(/[*?]/gu, "").length;
+function bundleOf(registry: ApprovalRegistry, convention: LoadedConvention): ApprovalBundle | undefined {
+	return convention.layer === "project" ? registry.bundles?.get(convention.id) : undefined;
+}
 
-function readOptional(root: string, name: string | undefined, fallback: string): { readonly text: string; readonly where: string } {
+export function approvalScopeMatches(registry: ApprovalRegistry, convention: LoadedConvention, file: string): boolean {
+	const bundle = bundleOf(registry, convention);
+	if (!bundle) return globToRegExp(convention.scope).test(file.replaceAll("\\", "/").replace(/^\.\//u, ""));
+
+	const path = process.platform === "win32" ? file.replaceAll("\\", "/") : file;
+	return bundle.file === path.replace(/^\.\//u, "");
+}
+
+function specificity(registry: ApprovalRegistry, convention: LoadedConvention): number {
+	return bundleOf(registry, convention)?.file.length ?? convention.scope.replace(/[*?]/gu, "").length;
+}
+
+function readOptional(root: string, name: string | undefined, fallback: string): { readonly text: string; readonly where: string; readonly digest: string | null } {
 	const physicalRoot = realpathSync(root                          ) ;
 	const where        = resolve     (physicalRoot, name ?? fallback) ;
 	const lexical      = relative    (physicalRoot, where           ) ;
 	if (escapesRoot(lexical)) throw new Error(`registry file escapes root: ${where}`);
-	if (!existsSync(where)) return { text: "", where };
+	if (!existsSync(where)) return { text: "", where, digest: null };
 	const metadata = lstatSync(where);
 	if (metadata.isSymbolicLink() || !metadata.isFile()) throw new Error(`registry file must be a regular non-symbolic file: ${where}`);
 	const physical = realpathSync(where                 ) ;
 	const inside   = relative    (physicalRoot, physical) ;
 	if (escapesRoot(inside)) throw new Error(`registry file escapes root: ${where}`);
-	return { text: readFileSync(physical, "utf8"), where: physical };
+	const bytes = readFileSync(physical);
+	return { text: bytes.toString("utf8"), where: physical, digest: createHash("sha256").update(bytes).digest("hex") };
 }
 
 /** Reads only the explicitly given registry roots. Never uses a package URL or an implicit preset location. */
@@ -109,11 +129,16 @@ export function loadApprovalRegistry(sources: readonly RegistrySource[]): Approv
 	const conventions: LoadedConvention[] = []                          ;
 	const examples                        = new Map<string, Example>()  ;
 	const decisions                       = new Map<string, Decision>() ;
+	const stored                          = []                          ;
+	const inputs                          = createHash("sha256")        ;
 
 	for (const source of sources) {
 		const conventionFile = readOptional(source.root, source.conventions, "conventions.jsonl") ;
 		const exampleFile    = readOptional(source.root, source.examples   , "examples.jsonl"   ) ;
 		const decisionFile   = readOptional(source.root, source.decisions  , "decisions.jsonl"  ) ;
+		if (conventionFile.digest || exampleFile.digest || decisionFile.digest) {
+			inputs.update(JSON.stringify([source.layer, conventionFile.digest, exampleFile.digest, decisionFile.digest]));
+		}
 		conventions.push(...parseConventions(conventionFile.text, source.layer, conventionFile.where));
 		for (const example of parseRecords(exampleFile.text, exampleFile.where, validateExample)) {
 			if (examples.has(example.id)) throw new Error(`${exampleFile.where}: duplicate proof example ${example.id}`);
@@ -123,8 +148,61 @@ export function loadApprovalRegistry(sources: readonly RegistrySource[]): Approv
 			if (decisions.has(decision.id)) throw new Error(`${decisionFile.where}: duplicate proof decision ${decision.id}`);
 			decisions.set(decision.id, decision);
 		}
+		// Legacy project JSONL allows a symbolic database directory; only real directories can own bundles.
+		if (source.layer === "project" && !lstatSync(source.root).isSymbolicLink()) stored.push(...readApprovalBundleEntries(source.root));
 	}
-	return { conventions, examples, decisions };
+	const bundles = new Map<string, ApprovalBundle>();
+	for (const { bundle, digest } of stored) {
+		insertBundle({ conventions, examples, decisions, bundles }, bundle);
+		inputs.update(JSON.stringify(digest));
+	}
+	return { conventions, examples, decisions, bundles, inputHash: inputs.digest("hex") };
+}
+
+function insertBundle(registry: {
+	conventions : LoadedConvention[]          ;
+	examples    : Map<string, Example>        ;
+	decisions   : Map<string, Decision>       ;
+	bundles     : Map<string, ApprovalBundle> ;
+}, bundle: ApprovalBundle): void {
+	validateBundleProof(bundle);
+	const { convention, decision, examples } = bundle;
+	const name = approvalBundleName(convention.key, bundle.file);
+	if (convention.scope !== bundle.file || convention.id !== decision.id || decision.ref !== `${name}#approval`                    ) {
+		throw new Error(`${name}: approval bundle identity does not match its proof`);
+	}
+	if (registry.conventions.some(record => record.id === convention.id) || registry.decisions.has(decision.id)                     ) {
+		throw new Error(`${name}: duplicate convention or decision ID`);
+	}
+	if ([...registry.bundles.values()].some(existing => existing.file === bundle.file && existing.convention.key === convention.key)) {
+		throw new Error(`${name}: duplicate literal rule scope`);
+	}
+	for (const example of examples) {
+		if (registry.examples.has(example.id)) throw new Error(`${name}: duplicate proof example ${example.id}`);
+		registry.examples.set(example.id, example);
+	}
+	registry.decisions.set(decision.id, decision);
+	registry.conventions.push({ ...convention, layer: "project" });
+	registry.bundles.set(convention.id, bundle);
+}
+
+/** Evaluate a proposed bundle using the same merged registry as an installed bundle, without publishing it. */
+export function withApprovalBundle(registry: ApprovalRegistry, bundle: ApprovalBundle): ApprovalRegistry {
+	const merged = {
+		conventions : [...registry.conventions]   ,
+		examples    : new Map(registry.examples)  ,
+		decisions   : new Map(registry.decisions) ,
+		bundles     : new Map(registry.bundles)   ,
+	};
+	insertBundle(merged, bundle);
+	return merged;
+}
+
+export function approvalDocument(registry: ApprovalRegistry, decision: Decision, layer: ConventionLayer | undefined, resolveDocument: DocumentResolver): ReturnType<DocumentResolver> {
+	const bundle = layer === "project" ? registry.bundles?.get(decision.id) : undefined;
+	if (!bundle) return resolveDocument(decision.ref, layer);
+	if (bundle.decision !== decision) throw new Error("approval document owner does not match its bundle");
+	return { document: bundle.document, heading: "approval" };
 }
 
 /** Returns the section body only when the ref's real document lies inside the allowed root for that convention layer. */
@@ -149,15 +227,14 @@ export function documentResolver(roots: DocumentRoots): DocumentResolver {
 function resolveConvention(registry: ApprovalRegistry, query: ApprovalQuery, resolveDocument: DocumentResolver): { readonly status: ApprovalResult["status"]; readonly convention?: LoadedConvention; readonly reasons: readonly string[] } {
 	if (!query.key.startsWith(`v${LOOKUP_KEY_VERSION}|`)) return { status: "unknown", reasons: ["stale lookup key"] };
 
-	const path       = query.file           .replaceAll("\\", "/").replace(/^\.\//u, "")                 ;
-	const exact      = registry.conventions .filter    (record => record.key === query.key)              ;
-	const candidates = exact                .filter    (record => globToRegExp(record.scope).test(path)) ;
+	const exact      = registry.conventions.filter(record => record.key === query.key                          ) ;
+	const candidates = exact               .filter(record => approvalScopeMatches(registry, record, query.file)) ;
 
 	for (const layer of LAYER_ORDER) {
 		const inLayer = candidates.filter(record => record.layer === layer);
 		if (inLayer.length === 0) continue;
-		const top     = Math   .max   (...inLayer.map(record => specificity(record.scope))) ;
-		const winners = inLayer.filter(record => specificity(record.scope) === top        ) ;
+		const top     = Math   .max   (...inLayer.map(record => specificity(registry, record))) ;
+		const winners = inLayer.filter(record => specificity(registry, record) === top        ) ;
 		if (winners.length !== 1)              return { status: "conflict", reasons: [`ambiguous conventions: ${winners.map(record => record.id).sort().join(",")}`] };
 		const convention = winners[0]!;
 		if (convention.status === "candidate") return { status: "unknown", convention, reasons: ["convention is candidate"] };
@@ -188,7 +265,7 @@ function verifyProof(registry: ApprovalRegistry, convention: LoadedConvention, r
 	reasons.push(...problems.filter(([failed]) => failed).map(([, message]) => message));
 
 	try {
-		const resolved = resolveDocument(decision.ref, convention.layer);
+		const resolved = approvalDocument(registry, decision, convention.layer, resolveDocument);
 		if (sectionHash(resolved.document, resolved.heading) !== decision.docHash) reasons.push("decision document hash is stale");
 	} catch (error) {
 		reasons.push(`decision document is invalid: ${error instanceof Error ? error.message : String(error)}`);

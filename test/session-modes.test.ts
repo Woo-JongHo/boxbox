@@ -68,6 +68,10 @@ const inspect = async (project, file) => {
 };
 const align = async (project, file) => {
  trace("align", file);
+ if (process.env.TEST_CONVERSATION === "1") {
+  const { alignApprovedHook } = await import(${JSON.stringify(modulePath("engine/changes/format-file.ts"))});
+  return await alignApprovedHook(project, file);
+ }
  const preset = ruleData("presets/recommended/");
  const options = {
   root: project, file, language: file.endsWith(".py") ? "python" : "typescript", alignmentOnly: true,
@@ -181,13 +185,21 @@ test("align records actual changed lines from the approved callback and rechecks
 }, 60_000);
 
 test("conversational feedback reports confirmed alignment without a routine warning", () => {
-	const value = fixture()                  ;
-	const env   = { TEST_CONVERSATION: "1" } ;
+	const value = fixture()                                             ;
+	const env   = { TEST_CONVERSATION: "1", BOXBOX_SHOW_EXCERPTS: "1" } ;
 	hook(value, "session", "align", { env });
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
 	const output = hook  (value, "post", "align", { env }) ;
 	const record = latest(value                          ) ;
 	expect(record.automaticFixPerformed).toBe(true);
+	const reply = JSON.stringify(output)                                        ;
+	const saved = readFileSync(join(value.root, "sample.py"), "utf8").trimEnd() ;
+
+	expect(reply                 )    .toContain("Verified example for the final reply only"                  ) ;
+	expect(reply                 )    .toContain(JSON.stringify(JSON.stringify(SOURCE.trimEnd())).slice(1, -1)) ;
+	expect(reply                 )    .toContain(JSON.stringify(JSON.stringify(saved)).slice(1, -1)           ) ;
+	expect(JSON.stringify(record)).not.toContain("before"                                                     ) ;
+	expect(JSON.stringify(record)).not.toContain("comparisons"                                                ) ;
 	expect(output.systemMessage).toBeUndefined();
 	expect(JSON.stringify(output)               ).toContain(`Confirmed alignment: 1 files, ${record.aligned[0]?.edits} lines changed`) ;
 	expect(hook(value, "post", "align", { env })).toEqual  ({}                                                                       ) ;

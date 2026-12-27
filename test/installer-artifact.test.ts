@@ -4,7 +4,7 @@ import      {
               expect        ,
               test          ,
                               } from "bun:test"           ;
-import      { spawnSync       } from "node:child_process" ;
+import      { spawn, spawnSync } from "node:child_process" ;
 import      { createHash      } from "node:crypto"        ;
 import      {
               chmodSync     ,
@@ -23,6 +23,8 @@ import      {
 import      { tmpdir          } from "node:os"            ;
 import      { join, resolve   } from "node:path"          ;
 import      { pathToFileURL   } from "node:url"           ;
+import      { createInterface } from "node:readline"       ;
+import      { once            } from "node:events"         ;
 
 const ROOT                 = resolve(import.meta.dir, "..")                                                                ;
 const VERSION              = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version ;
@@ -376,6 +378,63 @@ test("real npx infers the boxbox bin from the public installer and installs both
 	for (const [index, path] of paths.entries()) expect(readFileSync(join(codex, path)).equals(before[index]!)).toBe(true);
 	expect(readFileSync(join(codex, "preserved.txt"), "utf8")).toBe("user data\n");
 }, 300_000);
+
+test("installed MCP registers a rule that a fresh installed CLI can use for separate alignment", async () => {
+	const packageRoot = extract           ()                     ;
+	const workspace   = temporary         ()                     ;
+	const env         = runtimeEnvironment(workspace           ) ;
+	const project     = join              (workspace, "project") ;
+	mkdirSync(project);
+	fakeHost(workspace, "codex");
+	expectStatus(run(node, [join(packageRoot, "bin/boxbox.mjs"), "--codex"], { env, cwd: project }), 0);
+	const plugin = join(permanent(env, "codex"), "plugin");
+	const { mcpServers: { boxbox: mcp } } = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
+	const launcher = join(plugin, "scripts/boxbox.mjs")                                               ;
+	const file     = "pilot.ts"                                                                       ;
+	const target   = join(project, file)                                                              ;
+	const content  = "interface Pilot {\n\ta: string;\n\tlongValue: number;\n\tmiddle: boolean;\n}\n" ;
+	const key      = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"           ;
+	writeFileSync(target, content);
+	expect(readFileSync(join(plugin, "skills/boxbox/SKILL.md"), "utf8")).toContain("request_rule_approval");
+
+	// This is the installed process over its real stdio transport, not native host UI evidence.
+	const server   = spawn(mcp.command, mcp.args, { env, cwd: project, timeout: 50_000 })                           ;
+	const finished = once(server, "exit")                                                                           ;
+	const lines    = createInterface({ input: server.stdout })[Symbol.asyncIterator]()                              ;
+	const send     = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`) ;
+	const next     = async () => JSON.parse((await lines.next()).value!)                                            ;
+	const sendRoot = async () => {
+		const request = await next();
+		expect(request.method).toBe("roots/list");
+		send({ id: request.id, result: { roots: [{ uri: pathToFileURL(project).href }] } });
+	};
+	try {
+		send({ id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: { roots: {}, elicitation: { form: {} } } } });
+		expect((await next()).result.capabilities).toEqual({ tools: {}, resources: {} });
+		send({ method: "notifications/initialized" });
+		send({ id: 2, method: "tools/call", params: { name: "request_rule_approval", arguments: { file, key } } });
+		await sendRoot();
+		const form = await next();
+		expect(form.method                 ).toBe     ("elicitation/create") ;
+		expect(form.params.message         ).toContain(key                 ) ;
+		expect(form.params.message         ).toContain("interface Compact" ) ;
+		expect(readFileSync(target, "utf8")).toBe     (content             ) ;
+		send({ id: form.id, result: { action: "accept", content: { choice: "Approve" } } });
+		await sendRoot();
+		const response = (await next()).result;
+		expect(response.isError                    ).toBe         (false                                               ) ;
+		expect(JSON.parse(response.content[0].text)).toMatchObject({ file, key, committed: true, sourceWritten: false }) ;
+		expect(readFileSync(target, "utf8")        ).toBe         (content                                             ) ;
+	} finally {
+		server.stdin.end();
+		await finished;
+	}
+
+	const aligned = run(node, [launcher, "align", "--file", file, "--json"], { env, cwd: project });
+	expectStatus(aligned, 0);
+	expect(JSON.parse(String(aligned.stdout))).toMatchObject({ written: true, fixedPoint: true });
+	expect(readFileSync(target, "utf8")).not.toBe(content);
+}, 60_000);
 
 test("explicit host flags install only selected adapters and engine-only does not register any host", () => {
 	const packageRoot = extract();

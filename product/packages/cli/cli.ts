@@ -17,6 +17,7 @@ import      {
               nativeApprovalChoice        ,
               nativeApprovalRequest
                                             } from "@/engine/changes/preview.ts"                                     ;
+import      { ruleApprovalHandlers          } from "@/engine/changes/rule-approval.ts"                               ;
 import      {
               assertRoot                  ,
               insideRoot                  ,
@@ -79,6 +80,7 @@ Commands:
   align   --file <path> [--language typescript|python|json|yaml|css] [--dry-run] [--json]
   format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css] [--dry-run] [--json]
   guide   --file <path> [--language typescript|python|json|yaml|css] [--authoring [--brief]] [--json]
+  approve --file <path> --key <exact-rule-key> (request in the BoxBox host conversation; CLI does not approve)
   approval-preview --file <path> --key <exact-rule-key> [--session <session-key>] [--language typescript|python|json|yaml|css] [--json]
   init    [--json]
   doctor  [--json]
@@ -141,8 +143,9 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 		if (command === "run") return await guardedRun(tail, doctorReport, inspectGuardedFile, CLI_VERSION);
 		if (command === "approval-mcp") {
 			assertSimpleFlags(tail, []);
-			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice, CLI_VERSION);
+			return await runApprovalMcp(nativeApprovalRequest, nativeApprovalChoice, CLI_VERSION, undefined, ruleApprovalHandlers());
 		}
+		if (command === "approve") throw new CommandError("HOST_APPROVAL_REQUIRED", "Enter boxbox approve --file <path> --key <exact-rule-key> in the active BoxBox host conversation. The standalone CLI never approves rules.");
 		if (command === "hook"  ) return await lifecycleHook(tail, inspectSessionFile, {
 			approvalReply     : conversationApprovalChoice ,
 			version           : CLI_VERSION                ,

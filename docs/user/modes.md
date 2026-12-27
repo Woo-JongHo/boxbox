@@ -10,7 +10,7 @@ TypeScript and Python rules. CSS writes require complete applicable project appr
 | Write | Implementing requested behavior using BoxBox readability | The host agent |
 | Refactor | Improving existing structure while preserving required behavior | The host agent |
 | Align | Aligning approved tables without changing structure | The engine |
-| Check | Inspecting original-source syntax and readability with `check --source` | Nobody |
+| Check | Inspecting original-source syntax and readability with `check --source` | No source edits during the check |
 
 Write and Refactor are skill workflows, not CLI generation commands. Their names do not grant permission to change
 unrelated files or add abstractions just to fill columns. Agent authoring proceeds one file at a time. Engine `check`
@@ -23,6 +23,10 @@ agent obtains that guidance for the intended file, including a file that does no
 authoring guidance, and off, Check and Align retain their selected behavior. This guidance is advisory to the host
 agent: the tool's edit payload may already contain composed code by the time a pre-tool hook runs. Use the actual
 guide invocation and subsequent inspection as evidence of the workflow.
+
+In Check mode, the host agent can still implement requested changes using its normal workflow.
+BoxBox inspects those edits without directing authoring or rewriting source. An explicit request
+to check readability alone is read-only.
 
 ## Dynamic host inspection scope
 
@@ -52,6 +56,26 @@ After installation, restart your host and select the BoxBox skill. In a project 
 The current skill shows the outcome in an overview card. It shows each changed range separately with `-` for the
 original lines and `+` for the proposed or applied lines. A Check with missing approval reports the affected range
 and reason. If the launcher cannot start, ask the agent to run BoxBox `doctor` and report the setup issue.
+
+## Start with an existing file
+
+Try “Use BoxBox to show me what could be easier to read in this file.” With one clear target,
+the agent checks it first. If several files are plausible, it asks you to choose. The result
+distinguishes aligned rows, changes available now, missing approval and unsupported ranges.
+
+For a structural change, the agent compares the current code with a smaller alternative and
+checks callers and behavior. A recurring pattern can become a rule proposal with an example
+and a counterexample. Registration requires explicit approval and only works for supported keys.
+
+After an edit, expect one representative before/after example when both versions are available.
+The agent identifies the file, lines and whether it edited the structure or BoxBox aligned it.
+New files show the result alone. Ask for the full diff to inspect every change. Approval previews
+still show the complete proposed scope.
+
+Automatic hook feedback sends the verified file, range and actor by default. To send the
+bounded before/after text to the host as well, set BOXBOX_SHOW_EXCERPTS=1 in its environment.
+The host then receives source text, including literals in the selected rows. This setting
+does not change explicit CLI output or the approval preview.
 
 ## Ask the agent
 
@@ -129,6 +153,24 @@ The same flag works with repeated files or a directory selection; it does not ap
 
 Check distinguishes a missing convention from a verified approval of the exact rule for a different file scope.
 Align skips that group until an applicable approval is available for the current file.
+
+### Approve a new rule for one file
+
+In an active BoxBox host session, enter `boxbox approve --file <path> --key <key>` in host chat. The installed skill
+calls `request_rule_approval` with the project-relative file and exact key. The first supported key is
+`v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon`, with a positive example made of at least three
+separate identifier-named property rows with simple named or array types. The bare CLI `boxbox approve` is diagnostic
+only and cannot grant approval; do not manually create JSONL records.
+
+Review the host form's canonical project and file, full key, positive before/after, exact single-line counterexample
+and limitation, proof effect, no-source-format statement and digest. Only an explicit Approve on the outstanding
+form authorizes publication. Keep preview, an invalid response, cancellation, timeout, disconnect, changed root or
+unavailable form grants no approval. Unsupported keys, files or filesystem capabilities fail closed. Source or approval
+context changes require a fresh proposal and consent. This request does not modify or apply changes to source; a later
+Align separately checks current source and proof. The alignment conversation fallback below cannot create rule approval.
+Host and platform acceptance requires actual installed-host verification, not just a protocol test.
+
+### Apply an existing approval
 
 For a fixable exact key, `approval-preview --file <file> --key <key> --json` returns the current source hash,
 file scope, affected groups, before/after and preservation examples. To open a request, the npm-installed host tool

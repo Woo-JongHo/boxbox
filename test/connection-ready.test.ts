@@ -59,7 +59,11 @@ test.each(["auto", "off", "check", "align", "refactor"])("dynamic SessionStart s
 		expect(modeAt                ).toBeGreaterThanOrEqual(0                                  ) ;
 		expect(guideAt               ).toBeGreaterThan       (modeAt                             ) ;
 		expect(context.slice(guideAt)).toMatch               (/before composing.*approved rules/u) ;
-		expect(context.slice(guideAt)).toMatch               (/off.*Check.*Align.*read-only/u    ) ;
+		expect(context.slice(guideAt)).toMatch               (/Respect off and Align/u           ) ;
+
+		expect(context).toContain("In Check mode, carry out requested edits normally."                    ) ;
+		expect(context).toContain("BoxBox checks changes without rewriting source or directing authoring.") ;
+		expect(context).toContain("Skip guidance for read-only tasks."                                    ) ;
 	} finally {
 		rmSync(base, { recursive: true, force: true });
 	}

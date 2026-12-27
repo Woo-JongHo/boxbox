@@ -43,6 +43,18 @@ afterEach(() => {
 });
 
 describe("atomic file replacement helper", () => {
+	test("an existing lock is distinguished from an unavailable directory", () => {
+		const target = targetWith()                                                      ;
+		const lock   = join      (resolve(target, ".."), ".sample.ts.boxbox-write.lock") ;
+		writeFileSync(lock, "held");
+		expect(() => updateFileAtomicallySync(target, () => {})).toThrow("another writer") ;
+		expect(readFileSync(lock, "utf8")                      ).toBe   ("held"          ) ;
+		expect(readFileSync(target, "utf8")                    ).toBe   ("original\n"    ) ;
+
+		const missing = join(resolve(target, ".."), "absent", "sample.ts");
+		expect(() => updateFileAtomicallySync(missing, () => {})).toThrow("Cannot create the temporary lock");
+	});
+
 	test("on success keeps the mode and cleans up temporary files", async () => {
 		const target = targetWith();
 		chmodSync(target, 0o640);

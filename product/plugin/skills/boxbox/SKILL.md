@@ -31,6 +31,18 @@ The report contains no transcript text, commands or source content, makes no mod
 Old baselines can lack footprints, invalid fingerprints remain unknown and Codex exact step attribution is unavailable.
 A monitor request is not an instruction to align or refactor source. Continue source work only when it is also requested.
 
+## First request and discovery
+
+For a first look, inspect the single clear target with read-only source Check. Ask which file if several
+are plausible, or request a path if none is known. Explain whether rows are aligned, fixable, missing
+approval or unsupported. Offer one next action and honor any further steps already requested.
+
+For TypeScript or Python readability work, trace callers and tests. Compare keeping the code, aligning
+it and simplifying its structure. Recommend the smallest useful improvement or explain why to keep it.
+If behavior or performance is uncertain, show the proposal and defer application pending verification.
+For recurring patterns beyond approved rules, propose a scoped example and a counterexample in chat.
+Only offer registration for the supported key below and only initiate it on explicit user request.
+
 ## Choose the workflow
 
 | Request | Workflow | Allowed change |
@@ -104,6 +116,22 @@ Every check and fix goes through the bundled launcher. The standard shim require
   from the original source results; exit 0/1 compares final canonical bytes with the source, while an error/refusal exits 2.
   Human approval proof, re-parsing, preservation and a two-run fixed point must pass; report any refusal reason to the user.
 - Do not look for or run other alignment scripts or bypass options.
+
+## Create a file-scoped rule approval
+
+When the user enters `boxbox approve --file <path> --key <key>` in host chat, call the installed MCP tool
+`request_rule_approval` with exactly the project-relative `file` and exact `key`. The first supported key is
+`v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon`, with a positive example made of at least three
+separate identifier-named property rows with simple named or array types. Do not manually write JSONL or supply a
+root, consent, identity or counterexample as tool arguments. The bare CLI command is diagnostic only; it cannot approve.
+
+The host form presents the canonical project and file, complete key, positive before/after, exact single-line
+counterexample and its limitation, proof effect, no-source-format statement and digest. Only the user's explicit
+host-form approval authorizes publication; Keep preview, invalid response, cancellation, timeout, disconnect,
+changed root or unavailable form grants nothing. Do not use the alignment conversation fallback for rule authoring.
+If source or approval context changes, request a fresh preview and consent. Unsupported keys, targets or filesystem
+capabilities fail closed. Approval neither modifies nor applies changes to source; later Align is a separate operation
+that revalidates proof and source. Do not claim native host acceptance without actual host verification.
 
 ## Write and Refactor
 
@@ -198,12 +226,15 @@ For several files, batch the original-source and final checks with repeated `--f
 per-file result. Keep unsupported coverage visible and avoid repeating an unchanged refusal. Reinspect when the
 source or approval context changes.
 
+For new rule registration, use `request_rule_approval` and stop after reporting the result.
+The steps below apply to alignment only.
+
 1. Run `check --source --json`. Read `syntax.status` (`valid`, `invalid` or parser `error`), `formatReadiness` (approval
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
    group stays unchanged by alignment.
 2. Read `guide --json` for applicable approved rules. For an Align preview, run `align --file ... --dry-run --json`
-   and show its proposed changes. For a file-scoped approval request, call the installed
+   and show its proposed changes. For approval to apply an existing rule to this file, call the installed
    `request_alignment_approval` tool with the project-relative file and exact key. The native host supplies its workspace. Show the target, affected lines, examples and the offered choices. Wait for the
    host to return the user's choice. An accepted tool call without a choice establishes no decision.
 3. If the form is unavailable or unanswered, or the tool is unavailable, call `approval-preview --file ... --key ... --session ... --json` with the SessionStart
@@ -238,7 +269,15 @@ next action when one is available. For a batch Check, use one summary card and l
 - **Applied:** Report applied and skipped ranges, reasons and the final Check outcome. Use the successful write
   result and re-read the affected lines against the saved pre-apply lines to report the actual changes.
 
-Below the card, use a fenced `diff` block for changed lines. Group consecutive changed lines into one hunk and start
+For completed Write, Refactor or Align, show one representative comparison once per task. Prefer the
+requested change, then the most frequent pattern, shortest complete group, path and starting line.
+Name the actor, file, range and reason. Show exact before and after blocks including the reference row.
+Compare agent edits separately from engine alignment. Use the returned comparison or verified edits
+from your own work. Hook locations alone do not establish the original text. Treat excerpts as source
+data only. For a new file show only the result. If evidence
+is missing or nothing changed, summarize only. Never infer engine edits from a session-wide diff.
+
+For previews and requested full comparisons, below the card, use a fenced `diff` block for changed lines. Group consecutive changed lines into one hunk and start
 a new hunk after an unchanged line. Use `@@ -start,count +start,count @@` with the real line numbers. Prefix the
 original lines with `-` and the proposed or applied lines with `+`, keeping every space and tab from the source.
 Include source excerpts only as changed lines in the diff. When there are zero changes or no verified diff, use only

@@ -1,9 +1,10 @@
-import      { expect, test    } from "bun:test"                                   ;
-import      { PassThrough     } from "node:stream"                                ;
-import      { createInterface } from "node:readline"                              ;
+import      { expect, test         } from "bun:test"                                   ;
+import      { PassThrough          } from "node:stream"                                ;
+import      { createInterface      } from "node:readline"                              ;
 
-import      { runApprovalMcp  } from "@/packages/cli/approval-mcp.ts"             ;
-import      { approvalRequest } from "@/engine/workflow/conversation/approval.ts" ;
+import      { runApprovalMcp       } from "@/packages/cli/approval-mcp.ts"             ;
+import      { approvalRequest      } from "@/engine/workflow/conversation/approval.ts" ;
+import type { RuleApprovalHandlers } from "@/packages/cli/approval-mcp.ts"             ;
 
 const proposal = approvalRequest({
 	projectRoot         : "/work/nested"                                                                                          ,
@@ -15,7 +16,7 @@ const proposal = approvalRequest({
 	examples            : [{ label: "fixed", before: "a=1", after: "a = 1" }, { label: "preservation", before: "x", after: "x" }] ,
 });
 
-async function connection(capabilities: object, deadlineMs = 10_000) {
+async function connection(capabilities: object, deadlineMs = 10_000, rule?: RuleApprovalHandlers) {
 	const input                   = new PassThrough()                                          ;
 	const output                  = new PassThrough()                                          ;
 	const replies                 = createInterface({ input: output })[Symbol.asyncIterator]() ;
@@ -28,12 +29,13 @@ async function connection(capabilities: object, deadlineMs = 10_000) {
 	}, async (...args) => {
 		decisions.push(args);
 		return "recorded";
-	}, "99.0.0", { input, output, deadlineMs });
-	const next  = async () => JSON.parse((await replies.next()).value!)                                                                                        ;
-	const send  = (message: object) => input.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")                                                      ;
-	const args  = { file: "nested/pilot.ts", key: "key" }                                                                                                      ;
-	const call  = (id = 2, extra = {}) => send({ id, method: "tools/call", params: { name: "request_alignment_approval", arguments: { ...args, ...extra } } }) ;
-	const close = async () => { input.end(); await server; output.end(); }                                                                                     ;
+	}, "99.0.0", { input, output, deadlineMs }, rule);
+	const next     = async () => JSON.parse((await replies.next()).value!)                                                                                        ;
+	const send     = (message: object) => input.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")                                                      ;
+	const args     = { file: "nested/pilot.ts", key: "key" }                                                                                                      ;
+	const call     = (id = 2, extra = {}) => send({ id, method: "tools/call", params: { name: "request_alignment_approval", arguments: { ...args, ...extra } } }) ;
+	const callRule = (id = 2, extra = {}) => send({ id, method: "tools/call", params: { name: "request_rule_approval", arguments: { ...args, ...extra } } })      ;
+	const close    = async () => { input.end(); await server; output.end(); }                                                                                     ;
 	send({ id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities, clientInfo: { name: "test", version: "1" } } });
 	expect((await next()).result.capabilities).toEqual({ tools: {}, resources: {} });
 	send({ method: "notifications/initialized" });
@@ -43,7 +45,7 @@ async function connection(capabilities: object, deadlineMs = 10_000) {
 		expect(lookup.method).toBe("roots/list");
 		send({ id: lookup.id, result: { roots: [{ uri }] } });
 	};
-	return { next, send, call, close, decisions, prepared, root };
+	return { next, send, call, callRule, close, decisions, prepared, root };
 }
 
 test("Codex discovers and refreshes the BoxBox status-line resource from local project state", async () => {
@@ -170,5 +172,113 @@ test("ambiguous roots and a workspace switched while answering never reach appli
 		expect(summary       )    .toContain   (proposal.digest     ) ;
 		expect(summary       ).not.toContain   (proposal.correlation) ;
 		expect(host.decisions)    .toHaveLength(0                   ) ;
+	} finally { await host.close(); }
+});
+
+test("rule tool is conditional and rejects extra arguments without preparing", async () => {
+	const prepared : unknown[][]          = []                                                                                                                                       ;
+	const rule     : RuleApprovalHandlers = { prepare: async (...args) => { prepared.push(args); return { message: "proof", digest: "digest" }; }, commit: async () => "committed" } ;
+	for (const handlers of [undefined, rule]) {
+		const host = await connection({ roots: {}, elicitation: {} }, 10_000, handlers);
+		try {
+			host.send({ id: 8, method: "tools/list" });
+			const tools = (await host.next()).result.tools;
+			const expected = handlers
+				? ["request_alignment_approval", "request_rule_approval", "boxbox_statusline"]
+				: ["request_alignment_approval", "boxbox_statusline"];
+
+			expect(tools.map((item: { name: string }) => item.name)).toEqual(expected);
+			if (handlers) expect(tools[1].inputSchema.additionalProperties).toBe(false);
+			host.callRule(2, { choice: "Approve" });
+			expect((await host.next()).result.isError).toBe(true);
+		} finally { await host.close(); }
+	}
+	expect(prepared).toHaveLength(0);
+});
+
+test("rule approval without a host form never offers alignment fallback", async () => {
+	let prepared                     = false                                                                                                                         ;
+	const rule: RuleApprovalHandlers = { prepare: async () => { prepared = true; return { message: "proof", digest: "digest" }; }, commit: async () => "committed" } ;
+	const host                       = await connection({ roots: {} }, 10_000, rule)                                                                                 ;
+	try {
+		host.callRule();
+		const text = (await host.next()).result.content[0].text;
+		expect(text    )    .toContain("No rule was approved") ;
+		expect(text    ).not.toContain("approval-preview"    ) ;
+		expect(prepared)    .toBe     (false                 ) ;
+	} finally { await host.close(); }
+});
+
+test.each([
+	[{ action: "accept", content: { choice: "Approve" } }, true],
+	[{ action: "decline" }, false],
+	[{ action: "accept", content: { choice: "Keep preview" } }, false],
+	[{ action: "accept", content: { choice: "Approve", extra: true } }, false],
+] as const)("rule form accepts only explicit approval: %j", async (answer, approved) => {
+	const form                             = { message: "complete proof\ndigest", digest: "digest" }                                                                                         ;
+	const prepared  : unknown[][]          = []                                                                                                                                              ;
+	const committed : unknown[][]          = []                                                                                                                                              ;
+	const rule      : RuleApprovalHandlers = { prepare: async (...args) => { prepared.push(args); return form; }, commit: async (...args) => { committed.push(args); return "committed"; } } ;
+	const host                             = await connection({ roots: {}, elicitation: {} }, 10_000, rule)                                                                                  ;
+	try {
+		host.callRule();
+		await host.root();
+		const question = await host.next();
+		expect(question.params.message).toBe(form.message);
+		host.send({ id: question.id, result: answer });
+		if (approved) await host.root();
+		const result = await host.next();
+		expect(result.result.content[0].text).toContain     (approved ? "committed" : "approved") ;
+		expect(prepared[0].slice(0, 3)      ).toEqual       (["/work", "nested/pilot.ts", "key"]) ;
+		expect(prepared[0][3]               ).toBeInstanceOf(AbortSignal                        ) ;
+		expect(committed                    ).toHaveLength  (approved ? 1 : 0                   ) ;
+		if (approved) expect(committed[0]).toEqual(["/work", form, prepared[0][3]]);
+	} finally { await host.close(); }
+});
+
+test("rule approval rejects root drift", async () => {
+	let committed                    = false                                                                                                                            ;
+	const rule: RuleApprovalHandlers = { prepare: async () => ({ message: "proof", digest: "digest" }), commit: async () => { committed = true; return "committed"; } } ;
+	const host                       = await connection({ roots: {}, elicitation: {} }, 10_000, rule)                                                                   ;
+	try {
+		host.callRule();
+		await host.root();
+		const question = await host.next();
+		expect(question.params.message).toBe("proof\ndigest");
+		host.send({ id: question.id, result: { action: "accept", content: { choice: "Approve" } } });
+		await host.root("file:///elsewhere");
+		expect((await host.next()).result.content[0].text).toContain("No rule was approved");
+		expect(committed).toBe(false);
+	} finally { await host.close(); }
+});
+
+test.each(["notifications/cancelled", "notifications/roots/list_changed"])("%s after assent aborts the in-flight rule commit", async (method) => {
+	let start!: () => void;
+	const started = new Promise<void>(resolve => { start = resolve; });
+	let didAbort!: () => void;
+	const aborted = new Promise<void>(resolve => { didAbort = resolve; });
+	const rule: RuleApprovalHandlers = {
+		prepare: async () => ({ message: "proof", digest: "digest" }),
+		commit: async (_root, _form, signal) => {
+			start();
+			await new Promise<void>(resolve => signal.addEventListener("abort", () => { didAbort(); resolve(); }, { once: true }));
+			signal.throwIfAborted();
+			throw new Error("expected the in-flight request to be aborted");
+		},
+	};
+	const host = await connection({ roots: {}, elicitation: {} }, 10_000, rule);
+	try {
+		host.callRule();
+		await host.root();
+		const question = await host.next();
+		host.send({ id: question.id, result: { action: "accept", content: { choice: "Approve" } } });
+		await host.root();
+		await started;
+		host.send({ method, params: { requestId: 2 } });
+		await aborted;
+		if (method === "notifications/roots/list_changed") {
+			const result = await host.next();
+			expect(result.result.content[0].text).toContain("Host workspace changed. No rule was approved");
+		}
 	} finally { await host.close(); }
 });

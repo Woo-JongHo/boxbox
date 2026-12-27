@@ -59,7 +59,7 @@ export async function applyHostChoice(workspace: string, target: ApprovalTarget,
 	const approvalSelection = { key: proposal.key, sourceHash: proposal.sourceHash, candidateHash: proposal.candidateHash };
 	await runFormatPipeline({ ...options, approvalSelection, dryRun: true });
 	const result = await runFormatPipeline({ ...options, approvalSelection, dryRun: false });
-	return JSON.stringify({ command: "approval-align", file: result.file, digest: target.digest, correlation: target.correlation, written: result.written, fixedPoint: result.fixedPoint, appliedGroups: request.groups, skippedGroups: result.skippedGroups });
+	return JSON.stringify({ command: "approval-align", file: result.file, digest: target.digest, correlation: target.correlation, written: result.written, comparison: result.comparison, fixedPoint: result.fixedPoint, appliedGroups: request.groups, skippedGroups: result.skippedGroups });
 }
 
 export async function nativeApprovalChoice(root: string, request: ApprovalRequest, choice: ApprovalChoice): Promise<string> {

@@ -251,3 +251,69 @@ test("launch scope off does not disable an enabled nested project", () => {
 		expect(f.receipts(b).at(-1)?.files).toEqual(["b.py"]);
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
+
+test("direct agent edits report verified ranges without exposing source by default", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("author")                                                            ;
+		const file    = join(project, "sample.py")                                                  ;
+		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "" }                           ;
+		const tool    = { tool_name: "Write", tool_use_id: "new", tool_input: { file_path: file } } ;
+		f.hook("session", project, {}, env);
+		f.hook("pre", project, tool, env);
+		writeFileSync(file, "value = 12345\n");
+		const result  = f.hook("post", project, tool, env)          ;
+		const message = result.hookSpecificOutput.additionalContext ;
+		expect(message                            )    .toContain('"actor":"agent"'   ) ;
+		expect(message                            )    .toContain('"file":"sample.py"') ;
+		expect(message                            ).not.toContain("12345"             ) ;
+		expect(JSON.stringify(f.receipts(project))).not.toContain("12345"             ) ;
+
+		const next = { ...tool, tool_use_id: "second" };
+		f.hook("pre", project, next, env);
+		writeFileSync(file, "value = 54321\n");
+		expect(JSON.stringify(f.hook("post", project, next, env))).not.toContain("Verified example");
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("a tracked first edit compares actual pre-tool and saved bytes", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("tracked")                                                           ;
+		const file    = join(project, "sample.py")                                                  ;
+		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "1" }                          ;
+		const tool    = { tool_name: "Edit", tool_use_id: "edit", tool_input: { file_path: file } } ;
+		writeFileSync(file, "value = 1\n");
+		expect(Bun.spawnSync(["git", "init", "-q"], { cwd: project }).exitCode).toBe(0);
+		expect(Bun.spawnSync(["git", "add", "sample.py"], { cwd: project }).exitCode).toBe(0);
+		f.hook("session", project, {}, env);
+		f.hook("pre", project, tool, env);
+		writeFileSync(file, "value = 2\n");
+		const result  = f.hook("post", project, tool, env)          ;
+		const message = result.hookSpecificOutput.additionalContext ;
+		expect(message).toContain('"actor":"agent"'     ) ;
+		expect(message).toContain('"before":"value = 1"') ;
+		expect(message).toContain('"after":"value = 2"' ) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("a tracked deletion reports original lines without exposing removed text by default", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("deletion")                                                            ;
+		const file    = join(project, "sample.py")                                                    ;
+		const env     = { BOXBOX_MODE: "refactor", BOXBOX_SHOW_EXCERPTS: "" }                         ;
+		const edit    = { tool_name: "Edit", tool_use_id: "remove", tool_input: { file_path: file } } ;
+		writeFileSync(file, "keep = 1\nremove_me = 98765\n");
+		expect(Bun.spawnSync(["git", "init", "-q"], { cwd: project }).exitCode).toBe(0);
+		expect(Bun.spawnSync(["git", "add", "sample.py"], { cwd: project }).exitCode).toBe(0);
+		f.hook("session", project, {}, env);
+		f.hook("pre", project, edit, env);
+		writeFileSync(file, "keep = 1\n");
+		const result  = f.hook("post", project, edit, env)          ;
+		const message = result.hookSpecificOutput.additionalContext ;
+		expect(message)    .toContain('"kind":"deletion"'        ) ;
+		expect(message)    .toContain('"startLine":2,"endLine":2') ;
+		expect(message).not.toContain("98765"                    ) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);

@@ -11,7 +11,8 @@ The [dated audit](reviews/2026-10-21-maintainer-docs.md) contains probes, tests 
 
 `boxbox db init` creates missing empty user-layer `conventions.jsonl`, `examples.jsonl` and `decisions.jsonl` files.
 `boxbox db status` reports presence, nonempty line counts and bytes. **It is not an integrity or approval validator.**
-No general public approval editor, import/export, backup or SQLite migration command exists today.
+There is no general public approval editor, import/export, backup or SQLite migration command. The bounded host
+rule-approval flow creates one file-scoped bundle; it does not require manual JSONL editing.
 
 The approval gate (`loadApprovalRegistry` and `evaluateApproval`) evaluates exact rule keys, scope/layer selection, linked examples and decisions, human approval
 markers, version agreement and referenced document hashes. Reading a syntactically valid JSON record is only the
@@ -36,6 +37,7 @@ rule-proof evaluation and public-distribution policy are three separate validati
 | Configuration | User config root and project `.boxbox/config.json` | Schema 2; unknown fields rejected; schema 1 migrates in memory; fingerprints | Not a general transactional config editor |
 | Session mode state | User configuration root, `state/mode.json` | Known-mode filtering and temporary-file replacement; canonical project keys | Project setting overrides global default; valid `BOXBOX_MODE` overrides both; state grants no rule approval |
 | User/project approval records | User config root or `.boxbox/`; three JSONL files | Exclusive initialization; guarded loader; duplicate proof checks | No transaction covering all three files; no general record writer |
+| File-scoped approval bundles | Project `.boxbox/approval-bundles/` | Host assent, validated proof, exclusive cooperating-writer lock and atomic no-replace publication | One exact key and literal file per bundle; no power-loss durability guarantee |
 | Corpus observations and candidates | Development manifests and ignored research cache | Provenance/version hashes; candidate staging and rollback | Guarantees vary by tool; research verdict/queue rewrites are not serialized transactions |
 | Shape observations | `.boxbox/cache/shape.jsonl` and previous snapshot | Exclusive lock, temporary write, rotation and caught-error rollback | Stale-lock recovery and power-loss durability not established |
 | Guarded run evidence | `.boxbox/runs/<id>.json` | Temporary file and rename; execution locking | Latest-record read is not a full schema validator |
@@ -79,6 +81,38 @@ not an approval grant; proof and public-distribution license checks still run se
 The report-mode loader (`loadConventions`) reads project+preset, while the approval registry includes user records too and has
 stricter equal-priority conflict handling. Treat informational lookup and write authorization as distinct until their
 interfaces are deliberately unified.
+
+### File-scoped approval bundles
+
+In a supported host session, `boxbox approve --file <path> --key <key>` is host chat text mapped to MCP
+`request_rule_approval` with only project-relative `file` and exact `key`. The CLI command alone is diagnostic, not
+approval. The first supported key is `v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon`.
+The host form shows the canonical target, complete key, positive before/after, exact single-line counterexample and
+limitation, proof effect, no-source-format statement and digest. Only explicit approval of that form authorizes a
+bundle; decline, invalid response, cancellation, timeout, disconnect, root change or unavailable form does not.
+The alignment conversation fallback is not an authoring fallback. Unsupported requests or publication capabilities
+fail closed. Source or approval-context drift requires a fresh proposal and consent. Approval does not modify source;
+later Align independently revalidates source and proof.
+
+The bundle contains its convention, decision, examples and owned decision document. The proof registry validates
+the bundle and its references alongside legacy records; the authoring guide includes applicable bundle rules. The
+advisory report loader remains separate and unchanged. Bundle file scope is literal, including `*` and `?`, not a
+legacy glob. Existing layer precedence and specificity still apply; a conflict or a different winning rule prevents
+publication. No legacy JSONL migration or export occurs.
+
+Final names are `v1-<sha256>.json`, derived from the exact key and canonical file. A cooperating writer holds
+`.writer-lock` while revalidating and publishes a fully written private `.stage-<uuid>` by same-filesystem atomic
+no-replace hard link. Readers ignore staging and lock artifacts, but malformed final bundles fail approval loading.
+An observed pre-link abort publishes nothing; the link is the commit point, so later cancellation or cleanup failure
+does not revoke it. After a lost reply, inspect the deterministic final identity and validate its digest rather than
+assuming failure or reusing consent. A retry cannot replace an existing final. Unsupported hard-link capability is an
+error, not permission for an unsafe fallback.
+
+Recover an abandoned `.writer-lock` only after verifying its owner has stopped or explicitly quiescing all writers;
+age alone is not proof. Inspect finals and staging first, then remove abandoned lock and staging artifacts only under
+that verified quiescence. A remaining staging alias can coexist with a committed final. These contracts do not protect
+against arbitrary local forgery or establish fsync/power-loss durability. Native host presentation and filesystem
+support require actual platform-specific verification; protocol mocks do not establish either.
 
 Atomic replacement of source files is not evidence that all stores are atomic, concurrent-safe or durable after power
 loss. The inspected data writers do not establish an fsync-based durability guarantee. Suspected corpus lost-update

@@ -56,7 +56,8 @@ function prepareScope(root: string, id: string, input: SessionInput, files: read
 		const captured = snapshotWatch(root, whole ? null : additional, snapshotExclusions(root), deadline);
 		// Existing watch entries retain their first observed state, including files absent at first touch.
 		for (const file of oldFiles) delete captured[file];
-		if (resolveMode(root) === "auto") captureSourceBaselines(root, directory, captured, deadline);
+		const mode = resolveMode(root);
+		if (mode === "auto" || (mode === "refactor" && !whole)) captureSourceBaselines(root, directory, captured, deadline);
 		const fresh = captureLifecycleBaseline(root, captured, deadline)        ;
 		const watch = whole ? null : [...new Set([...oldFiles, ...additional])] ;
 		writePrivateFile(path, JSON.stringify({
@@ -131,17 +132,24 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		const token = typeof input.toolId === "string" && input.toolId.length
 			? join(dirname(baselinePath(root, id)), `tool-${createHash("sha256").update(input.toolId).digest("hex")}.json`) : undefined;
 		const saved = mode === "post" && token && existsSync(token);
-		const scope: ReturnType<typeof resolveToolScopes> = saved
+		const scope: ReturnType<typeof resolveToolScopes> & { editHashes?: Snapshot } = saved
 			? JSON.parse(readFileSync(token!, "utf8"))
 			: input.remote ? { roots: [], files: [], incomplete: true } : resolveToolScopes(cwd, input.tool, input.toolInput);
 		if (saved) unlinkSync(token!);
-		const responses: HookResponse[] = [];
+		const responses  : HookResponse[] = [] ;
+		const editHashes : Snapshot       = {} ;
 		for (const project of scope.roots) {
 			const whole = "wholeRoots" in scope ? scope.wholeRoots?.includes(project) ?? false : input.tool === "Bash";
 			if (resolveMode(project) === "off") continue;
 			const files = scope.files.filter(file => scope.roots.filter(candidate => localPath(candidate, file) !== undefined).sort((a, b) => b.length - a.length)[0] === project);
 			if (mode === "pre") {
 				prepareScope(project, id, input, files, whole, deadline);
+				if (token && !whole && !scope.incomplete && ["Write", "Edit", "MultiEdit", "apply_patch"].includes(input.tool ?? "")
+					&& ["auto", "refactor"].includes(resolveMode(project))) {
+					const local  = files.map       (file => localPath(project, file)!) ;
+					const hashes = snapshotSelected(project, local, deadline         ) ;
+					for (const file of local) editHashes[join(project, file)] = hashes[file] ?? "";
+				}
 				continue;
 			}
 			if (!covers(project, id, files, whole)) {
@@ -149,11 +157,14 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				responses.push({ context: `[boxbox] Before-state unavailable for ${project}; automatic change coverage is incomplete. Run an explicit check on affected files.` });
 				continue;
 			}
-			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true }));
+			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, {
+				...options, scopedSnapshot: currentScope, conversationFeedback: true,
+				editHashes: saved ? scope.editHashes : undefined,
+			}));
 		}
 		if (mode === "pre" && token && (scope.roots.length || scope.incomplete)) {
 			stateDirectory(root, id);
-			writePrivateFile(token, JSON.stringify(scope));
+			writePrivateFile(token, JSON.stringify({ ...scope, editHashes }));
 		}
 		if (scope.incomplete && mode === "post" && (scope.roots.some(project => resolveMode(project) !== "off") || (!scope.roots.length && resolveMode(root) !== "off"))) {
 			if (!incompleteMarker || !existsSync(incompleteMarker)) responses.push({ context: "[boxbox] Tool write scope could not be fully determined. Checks cover only identified projects; explicitly check other affected files." });

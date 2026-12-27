@@ -103,9 +103,20 @@ for (const [language, source] of [
 
 	expect(applied).toMatchObject({ written: true, formatterChanged: false, fixedPoint: true, safety: { parserChecked: true, approvalChecked: true } });
 	expect(applied.alignmentEdits).toBeUndefined();
+	expect(preview.comparison).toBeUndefined();
+	expect(applied.comparison).toMatchObject({
+		actor     : "BoxBox"                          ,
+		file      : options.file                      ,
+		startLine : 1                                 ,
+		endLine   : 3                                 ,
+		before    : source.trimEnd()                  ,
+		after     : output.toString("utf8").trimEnd() ,
+	});
 	expect(output.toString("utf8")).toBe(reconstructed.join("\n"));
 	expect(() => assertAlignmentOnly(Buffer.from(source), output, language)).not.toThrow();
-	expect((await runFormatPipeline(options)).written).toBe   (false         ) ;
+	const unchanged = await runFormatPipeline(options);
+	expect(unchanged.written).toBe(false);
+	expect(unchanged.comparison).toBeUndefined();
 	expect(readFileSync(target).equals(output)       ).toBe   (true          ) ;
 	expect(readdirSync(options.root)                 ).toEqual([options.file]) ;
 }, 60_000);
