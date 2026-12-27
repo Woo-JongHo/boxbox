@@ -11,7 +11,7 @@ import      {
               conversationApprovalChoice  ,
               setSessionWorkflow
                                             } from "@/engine/workflow/conversation/request.ts"                       ;
-import      { alignApprovedHook, formatFile } from "@/engine/changes/format-file.ts"                                 ;
+import      { alignApprovedHook, formatFile, previewApprovedHook } from "@/engine/changes/format-file.ts"            ;
 import      {
               alignmentRequest            ,
               nativeApprovalChoice        ,
@@ -150,6 +150,7 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 			approvalReply     : conversationApprovalChoice ,
 			version           : CLI_VERSION                ,
 			align             : alignApprovedHook          ,
+			previewAlignment  : previewApprovedHook        ,
 			inspectionContext : hookInspectionContext      ,
 		});
 		if (command === "hooks" && tail[0] === "workflow") {

@@ -49,6 +49,11 @@ and explicit edit targets still use the project's inspection rules.
 
 ## First check and alignment
 
+During normal coding in Auto, BoxBox can ask the assistant to offer a preview after the current task, once per
+host installation data directory. A direct edit must have a single approved alignment candidate. BoxBox verifies the horizontal whitespace
+changes on a working copy before requesting the offer. Viewing the preview leaves the source intact. Applying it
+uses the existing approval flow.
+
 After installation, restart your host and select the BoxBox skill. In a project folder, save the `Before` lines from the
 [README example](../../README.md) as `sample.ts`. Try these requests in order.
 

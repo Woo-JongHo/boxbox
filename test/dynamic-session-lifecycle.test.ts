@@ -97,17 +97,39 @@ test("auto reports changed rows once without a guide and respects explicit quiet
 		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
 		const file  = join(root, "sample.py")                                                       ;
 		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } } ;
-		const save = (source: string) => {
-			f.hook("pre", root, write, auto);
-			writeFileSync(file, source);
-			return f.hook("post", root, write, auto);
+		const save = (source: string, target = file) => {
+			const edit = { ...write, tool_input: { file_path: target } };
+			f.hook("pre", root, edit, auto);
+			writeFileSync(target, source);
+			return f.hook("post", root, edit, auto);
 		};
 
 		const source = "a = 1\nlonger = 22\nmid = 333\n";
+		const marker = join(f.data, "hooks", "first-alignment-offer");
 
-		expect(save(source).hookSpecificOutput.additionalContext                  ).toContain("L1-3") ;
-		expect(readFileSync(file, "utf8")                                         ).toBe     (source) ;
-		expect(save(source)                                                       ).toEqual  ({}    ) ;
+		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe(0);
+		expect(save(source, join(root, "quiet.py"))).toEqual({});
+		expect(existsSync(marker)).toBe(false);
+		expect(f.command(root, ["hooks", "workflow", key, "author"], auto).exitCode).toBe(0);
+
+		const json = join(root, "unapproved.json");
+		const edit = { ...write, tool_input: { file_path: json } };
+		f.hook("pre", root, edit, auto);
+		writeFileSync(json, '{\n  "a": 1,\n  "longer": 22,\n  "mid": 333\n}\n');
+		expect(f.hook("post", root, edit, auto).hookSpecificOutput.additionalContext).not.toContain("First alignment offer");
+		expect(existsSync(marker)).toBe(false);
+
+		const first = save(source.replace("333", "555")).hookSpecificOutput.additionalContext;
+		expect(first).toContain("L1-3");
+		expect(first).toContain("First alignment offer");
+		expect(first).toContain("verified read-only preview");
+		expect(first).not.toContain("longer = 22");
+		expect(readFileSync(file, "utf8")).toBe(source.replace("333", "555"));
+		expect(existsSync(marker)).toBe(true);
+		expect(save(source.replace("333", "555"))).toEqual({});
+		const next = save(source, join(root, "another.py")).hookSpecificOutput.additionalContext;
+		expect(next).toContain("L1-3");
+		expect(next).not.toContain("First alignment offer");
 		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")                    ).toEqual  ({}    ) ;
 		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe     (0     ) ;
 		expect(save(source.replace("333", "444"))                                 ).toEqual  ({}    ) ;

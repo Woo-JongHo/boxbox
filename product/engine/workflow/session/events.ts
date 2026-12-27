@@ -12,6 +12,7 @@ import      {
               stateDirectory                     ,
               sessionKey                         ,
               readWorkflow                       ,
+              pluginData                         ,
               sessionIdentity
                                                    } from "@/engine/workflow/session/state.ts"              ;
 import      {
@@ -25,17 +26,19 @@ import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/c
 import      { recordInspection                     } from "@/engine/results/receipts.ts"                    ;
 import      { summarizeInspection                  } from "@/engine/results/summary.ts"                     ;
 import type { HookResponse                         } from "@/engine/results/feedback.ts"                    ;
-import      { alignmentSummary, sessionFeedback    } from "@/engine/results/feedback.ts"                    ;
+import      { alignmentSummary, claimMarker, sessionFeedback } from "@/engine/results/feedback.ts"           ;
+import type { FormatPipelineResult                 } from "@/engine/changes/apply.ts"                        ;
 
 import { representative, type Comparison } from "@/engine/results/comparison.ts";
 
 export interface LifecycleHookOptions {
+	readonly previewAlignment?: (root: string, file: string) => Promise<FormatPipelineResult | undefined>;
 	readonly editHashes?: Snapshot;
+	readonly selectedFiles?: readonly string[];
+	readonly onTimeout?: () => HookResponse;
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
 	readonly inspectionContext?    : (root: string, files: readonly string[]) => string | null | Promise<string | null>                                                           ;
-	readonly selectedFiles?: readonly string[];
-	readonly onTimeout?: () => HookResponse;
 	readonly conversationFeedback? : boolean                                                                                                                                      ;
 	readonly scopedSnapshot?       : (root: string, directory: string, exclusions: ReadonlySet<string>) => Snapshot                                                               ;
 	readonly align?                : (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> ;
@@ -213,7 +216,7 @@ async function inspectSessionChanges(
 	if (changed(after, current()).length) throw new Error("Source changed during check");
 	const record  = summarizeInspection(event, setting, input.tool, files, checked, unsupported, deleted, aligned) ;
 	recordInspection(directory, record, metrics);
-	return sessionFeedback({
+	const feedback = sessionFeedback({
 		directory, mode, before, after, record, syntaxByFile,
 		conversation: options.conversationFeedback,
 		comparison: representative(progress.comparisons.filter(example =>
@@ -231,4 +234,36 @@ async function inspectSessionChanges(
 			return progress.workflow;
 		}
 	});
+	const preview = options.previewAlignment;
+	const data    = pluginData();
+	if (!feedback.context || !preview || !data || !options.conversationFeedback || mode !== "post"
+		|| setting !== "auto" || progress.workflow !== "author" || checked.length !== 1) return feedback;
+
+	const { file, result } = checked[0]!;
+	const candidates = result.groups.filter(group => group.state === "FIXABLE");
+	const group      = candidates[0];
+	const marker     = join(data, "hooks", "first-alignment-offer");
+	if (existsSync(marker) || candidates.length !== 1 || !group || result.summary.refused
+		|| options.editHashes?.[join(root, file)] !== (before[file] ?? "")) return feedback;
+
+	try {
+		const ranges = sessionRanges(root, directory, file, before[file]);
+		const touchesGroup = ranges.some(({ start, end }) => group.rowLines
+			? group.rowLines.some(line => line >= start && line <= end)
+			: group.startLine <= end && group.endLine >= start);
+		if (!touchesGroup || currentFileHash(root, file) !== after[file]) return feedback;
+
+		const proposal = await preview(root, file);
+		const lines    = proposal?.alignmentEdits;
+		const key      = proposal?.approvals[0];
+		if (!lines?.length || !key || proposal.approvals.length !== 1 || proposal.skippedGroups?.length
+			|| lines.some(({ line }) => line < group.startLine || line > group.endLine || (group.rowLines && !group.rowLines.includes(line)))
+			|| currentFileHash(root, file) !== after[file] || !claimMarker(marker)) return feedback;
+
+		const offer = `[boxbox] First alignment offer: ${JSON.stringify(file)} L${group.startLine}-${group.endLine}. A verified read-only preview found ${lines.length} horizontal whitespace changes under ${JSON.stringify(key)}. At the end of the current task, ask once in the user's language if they want to see the preview. If they do, regenerate the Align dry-run for this file and show its diff. Use the existing alignment approval flow for any application.`;
+		return { ...feedback, context: `${feedback.context}\n${offer}` };
+	} catch {
+		// An optional first offer must not suppress ordinary inspection feedback.
+		return feedback;
+	}
 }
