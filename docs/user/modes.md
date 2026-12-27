@@ -130,6 +130,24 @@ The same flag works with repeated files or a directory selection; it does not ap
 Check distinguishes a missing convention from a verified approval of the exact rule for a different file scope.
 Align skips that group until an applicable approval is available for the current file.
 
+### Approve a new rule for one file
+
+In an active BoxBox host session, enter `boxbox approve --file <path> --key <key>` in host chat. The installed skill
+calls `request_rule_approval` with the project-relative file and exact key. The first supported key is
+`v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon`, with a positive example made of at least three
+separate identifier-named property rows with simple named or array types. The bare CLI `boxbox approve` is diagnostic
+only and cannot grant approval; do not manually create JSONL records.
+
+Review the host form's canonical project and file, full key, positive before/after, exact single-line counterexample
+and limitation, proof effect, no-source-format statement and digest. Only an explicit Approve on the outstanding
+form authorizes publication. Keep preview, an invalid response, cancellation, timeout, disconnect, changed root or
+unavailable form grants no approval. Unsupported keys, files or filesystem capabilities fail closed. Source or approval
+context changes require a fresh proposal and consent. This request does not modify or apply changes to source; a later
+Align separately checks current source and proof. The alignment conversation fallback below cannot create rule approval.
+Host and platform acceptance requires actual installed-host verification, not just a protocol test.
+
+### Apply an existing approval
+
 For a fixable exact key, `approval-preview --file <file> --key <key> --json` returns the current source hash,
 file scope, affected groups, before/after and preservation examples. To open a request, the npm-installed host tool
 `request_alignment_approval` uses the local workspace reported by the connected host to send a form with **Approve** and **Keep preview**.

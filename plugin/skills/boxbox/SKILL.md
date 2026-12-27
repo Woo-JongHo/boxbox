@@ -105,6 +105,22 @@ Every check and fix goes through the bundled launcher. The standard shim require
   Human approval proof, re-parsing, preservation and a two-run fixed point must pass; report any refusal reason to the user.
 - Do not look for or run other alignment scripts or bypass options.
 
+## Create a file-scoped rule approval
+
+When the user enters `boxbox approve --file <path> --key <key>` in host chat, call the installed MCP tool
+`request_rule_approval` with exactly the project-relative `file` and exact `key`. The first supported key is
+`v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon`, with a positive example made of at least three
+separate identifier-named property rows with simple named or array types. Do not manually write JSONL or supply a
+root, consent, identity or counterexample as tool arguments. The bare CLI command is diagnostic only; it cannot approve.
+
+The host form presents the canonical project and file, complete key, positive before/after, exact single-line
+counterexample and its limitation, proof effect, no-source-format statement and digest. Only the user's explicit
+host-form approval authorizes publication; Keep preview, invalid response, cancellation, timeout, disconnect,
+changed root or unavailable form grants nothing. Do not use the alignment conversation fallback for rule authoring.
+If source or approval context changes, request a fresh preview and consent. Unsupported keys, targets or filesystem
+capabilities fail closed. Approval neither modifies nor applies changes to source; later Align is a separate operation
+that revalidates proof and source. Do not claim native host acceptance without actual host verification.
+
 ## Write and Refactor
 
 When BoxBox is enabled in auto or refactor mode, normal code-writing requests use this guidance before composing a
@@ -198,12 +214,15 @@ For several files, batch the original-source and final checks with repeated `--f
 per-file result. Keep unsupported coverage visible and avoid repeating an unchanged refusal. Reinspect when the
 source or approval context changes.
 
+For new rule registration, use `request_rule_approval` and stop after reporting the result.
+The steps below apply to alignment only.
+
 1. Run `check --source --json`. Read `syntax.status` (`valid`, `invalid` or parser `error`), `formatReadiness` (approval
    eligibility; write verification is still `not-run`), `unsupported`, `groups` and their `PASS`, `FIXABLE`,
    `REFUSE` states. This source-only report does not verify a formatter canonical result or authorize a write. A refused
    group stays unchanged by alignment.
 2. Read `guide --json` for applicable approved rules. For an Align preview, run `align --file ... --dry-run --json`
-   and show its proposed changes. For a file-scoped approval request, call the installed
+   and show its proposed changes. For approval to apply an existing rule to this file, call the installed
    `request_alignment_approval` tool with the project-relative file and exact key. The native host supplies its workspace. Show the target, affected lines, examples and the offered choices. Wait for the
    host to return the user's choice. An accepted tool call without a choice establishes no decision.
 3. If the form is unavailable or unanswered, or the tool is unavailable, call `approval-preview --file ... --key ... --session ... --json` with the SessionStart

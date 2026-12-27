@@ -1,9 +1,8 @@
-import      { evaluateApproval                } from "@/engine/rules/registry.ts"                                      ;
+import      { approvalDocument, approvalScopeMatches, evaluateApproval } from "@/engine/rules/registry.ts"              ;
 import type {
               ApprovalRegistry              ,
               DocumentResolver
                                               } from "@/engine/rules/registry.ts"                                      ;
-import      { globToRegExp                    } from "@/engine/rules/conventions.ts"                                   ;
 import      { sectionHash, sectionText        } from "@/engine/rules/examples.ts"                                      ;
 import      { LOOKUP_KEY_VERSION, lookupKeyOf } from "@/engine/inspection/tables/signature.ts"                         ;
 import type { PublicLanguage                  } from "@/engine/operations/config.ts"                                   ;
@@ -21,10 +20,9 @@ export function authoringGuide(
 	language        : PublicLanguage   ,
 	resolveDocument : DocumentResolver
 ) {
-	const path = file.replaceAll("\\", "/");
 	const scopedKeys = registry.conventions
 		.filter(record => record.key.startsWith(`v${LOOKUP_KEY_VERSION}|${language}|`)
-			&& globToRegExp(record.scope).test(path))
+			&& approvalScopeMatches(registry, record, file))
 		.map(record => record.key);
 	const keys = [...new Set(scopedKeys)].sort();
 
@@ -32,7 +30,7 @@ export function authoringGuide(
 	const unavailable = [] ;
 
 	for (const key of keys) {
-		const result = evaluateApproval(registry, { key, file: path }, resolveDocument);
+		const result = evaluateApproval(registry, { key, file }, resolveDocument);
 		if (!result.writable || result.status !== "approved") {
 			unavailable.push({ key, status: result.status, reasons: result.reasons });
 			continue;
@@ -41,8 +39,8 @@ export function authoringGuide(
 		const convention = registry.conventions.find(record => record.id === result.conventionId
 			&& record.layer === result.layer)!;
 
-		const decision = registry.decisions.get(convention.id                 )! ;
-		const document = resolveDocument       (decision.ref, convention.layer)  ;
+		const decision = registry.decisions.get(convention.id                                        )! ;
+		const document = approvalDocument      (registry, decision, convention.layer, resolveDocument)  ;
 		if (sectionHash(document.document, document.heading) !== decision.docHash) {
 			throw new Error("approval document changed while preparing guidance");
 		}

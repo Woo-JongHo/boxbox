@@ -1,10 +1,10 @@
-import      { ruleData                                           } from "@/engine/rules/data-paths.ts"  ;
-import      { createHash                                         } from "node:crypto"                   ;
-import      { existsSync                                         } from "node:fs"                       ;
-import      { dirname, join                                      } from "node:path"                     ;
-import      { documentSnapshot, loadApprovalRegistry             } from "@/engine/rules/registry.ts"    ;
-import type { ApprovalRegistry, DocumentResolver, RegistrySource } from "@/engine/rules/registry.ts"    ;
-import      { resolveConfig                                      } from "@/engine/operations/config.ts" ;
+import      { ruleData                                                 } from "@/engine/rules/data-paths.ts"  ;
+import      { createHash                                               } from "node:crypto"                   ;
+import      { existsSync                                               } from "node:fs"                       ;
+import      { dirname, join                                            } from "node:path"                     ;
+import      { approvalDocument, documentSnapshot, loadApprovalRegistry } from "@/engine/rules/registry.ts"    ;
+import type { ApprovalRegistry, DocumentResolver, RegistrySource       } from "@/engine/rules/registry.ts"    ;
+import      { resolveConfig                                            } from "@/engine/operations/config.ts" ;
 
 interface ApprovalContext {
 	readonly registry          : ApprovalRegistry ;
@@ -32,7 +32,7 @@ export function approvalContext(root: string): ApprovalContext {
 
 		return (layers.length ? layers : [undefined]).map(layer => {
 			try {
-				const resolved = resolveDocument(decision.ref, layer);
+				const resolved = approvalDocument(registry, decision, layer, resolveDocument);
 
 				return [decision.id, layer ?? null, decision.ref, resolved.heading, resolved.document];
 			} catch (error) {
@@ -45,6 +45,7 @@ export function approvalContext(root: string): ApprovalContext {
 		conventions : registry.conventions              ,
 		examples    : [...registry.examples.entries()]  ,
 		decisions   : [...registry.decisions.entries()] ,
+		inputs      : registry.inputHash                ,
 		documents,
 	});
 	return { registry, resolveDocument, configFingerprint: config.fingerprint, fingerprint: `sha256:${createHash("sha256").update(evidence).digest("hex")}` };
