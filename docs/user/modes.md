@@ -10,7 +10,7 @@ TypeScript and Python rules. CSS writes require complete applicable project appr
 | Write | Implementing requested behavior using BoxBox readability | The host agent |
 | Refactor | Improving existing structure while preserving required behavior | The host agent |
 | Align | Aligning approved tables without changing structure | The engine |
-| Check | Inspecting original-source syntax and readability with `check --source` | Nobody |
+| Check | Inspecting original-source syntax and readability with `check --source` | No source edits during the check |
 
 Write and Refactor are skill workflows, not CLI generation commands. Their names do not grant permission to change
 unrelated files or add abstractions just to fill columns. Agent authoring proceeds one file at a time. Engine `check`
@@ -23,6 +23,10 @@ agent obtains that guidance for the intended file, including a file that does no
 authoring guidance, and off, Check and Align retain their selected behavior. This guidance is advisory to the host
 agent: the tool's edit payload may already contain composed code by the time a pre-tool hook runs. Use the actual
 guide invocation and subsequent inspection as evidence of the workflow.
+
+In Check mode, the host agent can still implement requested changes using its normal workflow.
+BoxBox inspects those edits without directing authoring or rewriting source. An explicit request
+to check readability alone is read-only.
 
 ## Dynamic host inspection scope
 
