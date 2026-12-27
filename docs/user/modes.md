@@ -293,7 +293,7 @@ Codex CLI users can opt into the native BoxBox footer. Start a new conversation 
 plugin, open `/statusline`, choose **Choose a status line provider**, and select **BoxBox**. The segment reads the
 displayed thread's project path and the local BoxBox mode state on every refresh. It
 shows `▣ BB·AUTO`, `OFF`, `CHECK`, `ALIGN` or `REFACTOR`; `↑` means the existing cached update check found a newer
-version. It does not make a network request while rendering. **Default status line** restores the host's built-in
+version. When Codex supplies them, the footer also shows the model, context used and usage percentages for Codex rate limits. It does not make a network request while rendering. **Default status line** restores the host's built-in
 footer. Codex surfaces without the custom-provider picker cannot embed this segment; use `boxbox statusline --no-color`
 in a shell, tmux or another external status bar there.
 

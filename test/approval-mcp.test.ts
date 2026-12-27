@@ -58,8 +58,8 @@ test("Codex discovers and refreshes the BoxBox status-line resource from local p
 		expect(statusline.annotations.readOnlyHint).toBe(true);
 		expect(statusline._meta["openai/ui"].entrypoints).toEqual([{ type: "statusline", resourceUri: "ui://boxbox/footer" }]);
 
-		const read = async (id: number, cwd: unknown) => {
-			const state = { thread: { workspace: { cwd } } };
+		const read = async (id: number, cwd: unknown, details = {}) => {
+			const state = { thread: { workspace: { cwd } }, ...details };
 
 			const params = { uri: "ui://boxbox/footer", _meta: { "com.openai/codex-statusline-state": state } };
 
@@ -72,7 +72,20 @@ test("Codex discovers and refreshes the BoxBox status-line resource from local p
 		expect(await read(3, "/work/one")).toMatchObject({ type: "text", children: ["▣ BB·ALIGN"] });
 		process.env.BOXBOX_MODE = "off";
 		expect(await read(4, "/work/two")).toMatchObject({ type: "text", children: ["▣ BB·OFF"] });
-		expect(await read(5, "relative")).toMatchObject({ type: "text", props: { color: "yellow" }, children: ["▣ BB·UNAVAILABLE"] });
+		const details = {
+			thread  : { workspace: { cwd: "/work/two" }, model: { display_name: "Model" }, usage: { context: { used_percentage: 32 } } },
+			account : { rate_limits: [{ limit_id: "codex", primary_limit: { window_minutes: 300, used_percent: 10 } }] },
+		};
+
+		expect(await read(6, "/work/two", details)).toMatchObject({ children: ["▣ BB·OFF · Model · Context 32% · 5h 10% used"] });
+		const partial = {
+			thread  : { workspace: { cwd: "/work/two" }, model: { display_name: "x".repeat(20000) }, usage: { context: null } },
+			account : { rate_limits: [{ limit_id: "codex", primary_limit: null, secondary_limit: { window_minutes: 10080, used_percent: 42 } }] },
+		};
+
+		expect(await read(7, "/work/two", partial)                                ).toMatchObject({ children: [`▣ BB·OFF · ${"x".repeat(80)} · 168h 42% used`] }              ) ;
+		expect(await read(8, "/work/two", { account: { rate_limits: "invalid" } })).toMatchObject({ children: ["▣ BB·OFF"] }                                                  ) ;
+		expect(await read(5, "relative")                                          ).toMatchObject({ type: "text", props: { color: "yellow" }, children: ["▣ BB·UNAVAILABLE"] }) ;
 	} finally {
 		if (originalMode === undefined) delete process.env.BOXBOX_MODE;
 		else process.env.BOXBOX_MODE = originalMode;

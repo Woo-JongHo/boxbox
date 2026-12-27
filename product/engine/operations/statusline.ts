@@ -68,7 +68,33 @@ export function codexStatuslineResource(metadata: unknown, current: string): obj
 
 	if (typeof cwd !== "string" || !isAbsolute(cwd)) return statuslineText("▣ BB·UNAVAILABLE", "yellow");
 
-	return statuslineText(segment(resolveMode(cwd), current, readUpdateCache().latest, false), "status-mode");
+	const model   = record(record(thread)?.model)?.display_name                           ;
+	const context = record(record(record(thread)?.usage)?.context)?.used_percentage       ;
+	const limits  = record(record(state)?.account)?.rate_limits                           ;
+	const parts   = [segment(resolveMode(cwd), current, readUpdateCache().latest, false)] ;
+
+	if (typeof model === "string") {
+		const name = model.replace(/[\x00-\x1f\x7f]/gu, " ").trim();
+
+		if (name) parts.push(Array.from(name).slice(0, 80).join(""));
+	}
+	if (typeof context === "number" && Number.isFinite(context)) parts.push(`Context ${Math.round(context)}%`);
+
+	if (Array.isArray(limits)) {
+		const quota = record(limits.find(limit => record(limit)?.limit_id === "codex"));
+
+		for (const key of ["primary_limit", "secondary_limit"]) {
+			const window  = record(quota?.[key])   ;
+			const minutes = window?.window_minutes ;
+			const used    = window?.used_percent   ;
+
+			if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0 || typeof used !== "number" || !Number.isFinite(used)) continue;
+
+			parts.push(`${minutes / 60}h ${Math.round(used)}% used`);
+		}
+	}
+
+	return statuslineText(parts.join(" · "), "status-mode");
 }
 
 /** Keeps only the first line and strips a trailing line break so the host never gets a second row. */
