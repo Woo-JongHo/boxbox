@@ -16,6 +16,7 @@ import      { extname, isAbsolute, join, relative      } from "node:path"       
 import      { snapshot, changed                        } from "@/engine/workflow/guarded-run.ts"             ;
 import type { Snapshot                                 } from "@/engine/workflow/guarded-run.ts"             ;
 import      { resolveMode                              } from "@/engine/operations/mode.ts"                  ;
+import      { readProjectConfig                        } from "@/engine/operations/config.ts"                ;
 import type { SessionInput                             } from "@/engine/workflow/session/state.ts"           ;
 import      {
               projectReceiptNamespace                ,
@@ -62,17 +63,19 @@ export function openSession(given: string | undefined, input: SessionInput, opti
 }
 
 export function snapshotExclusions(root: string): ReadonlySet<string> {
-	const projectRoot = realpathSync(root                                ) ;
-	const namespace   = realpathSync(projectReceiptNamespace(projectRoot)) ;
-	const path        = relative    (projectRoot, namespace              ) ;
+	const projectRoot = realpathSync(root                                )                                                      ;
+	const exclusions  = new Set((readProjectConfig(projectRoot)?.dynamicExclusions ?? []).map(path => join(projectRoot, path))) ;
+	const namespace   = realpathSync(projectReceiptNamespace(projectRoot))                                                      ;
+	const path        = relative    (projectRoot, namespace              )                                                      ;
 	if (
 		   path === ""
 		|| path === ".."
 		|| path.startsWith(`..${process.platform === "win32" ? "\\" : "/"}`)
 		|| isAbsolute(path)
 	)
-		return new Set();
-	return new Set([namespace]);
+		return exclusions;
+	exclusions.add(namespace);
+	return exclusions;
 }
 
 export const digest     = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex") ;
@@ -196,8 +199,9 @@ export function authorComparisons(root: string, directory: string, file: string,
 	return examples;
 }
 
-export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>, current = () => snapshot(root, "", {}, [], exclusions)) {
-	const before = baselineHashes(JSON.parse(readFileSync(baseline, "utf8"))) ;
-	const after  = current       ()                                           ;
+export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>, current = () => snapshot(root, "", {}, [], exclusions), selected?: readonly string[]) {
+	const hashes = baselineHashes(JSON.parse(readFileSync(baseline, "utf8")))                                                                     ;
+	const before = selected ? Object.fromEntries(selected.filter(file => Object.hasOwn(hashes, file)).map(file => [file, hashes[file]])) : hashes ;
+	const after  = current       ()                                                                                                               ;
 	return { before, after, files: changed(before, after) };
 }

@@ -144,6 +144,17 @@ test("only configured host launcher read commands avoid project scans", () => {
 	}
 });
 
+test("Git branch and worktree queries avoid a project scan while mutations stay covered", () => {
+	const root = repository(fixture(), "project");
+
+	for (const command of ["git branch -avv", "git worktree list", "git rev-parse --short HEAD"]) {
+		expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [], incomplete: false, files: [] });
+	}
+	for (const command of ["git branch -d old", "git branch new", "git worktree prune"]) {
+		expect(resolveToolScopes(root, "Bash", { command }).roots).toEqual([root]);
+	}
+});
+
 test("git read-only fast path rejects unsafe external diff and unknown options", () => {
 	const root = repository(fixture(), "project");
 	for (const command of ["git log --oneline -5", "git ls-files --cached", "git --no-pager diff --no-ext-diff --no-textconv --stat"]) {

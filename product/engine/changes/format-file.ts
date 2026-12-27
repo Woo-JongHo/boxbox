@@ -22,6 +22,18 @@ import      { preparedPipelineContext                           } from "@/engine
 
 import type { Comparison                                        } from "@/engine/results/comparison.ts"             ;
 
+export async function previewApprovedHook(root: string, file: string) {
+	const scope  = projectForFile   (assertRoot(root), file) ;
+	const target = resolveFileTarget(scope.root, scope.file) ;
+	const config = resolveConfig    (scope.root            ) ;
+	if (!config.effective.languages.includes(target.language)) return undefined;
+
+	return runFormatPipeline({
+		...preparedPipelineContext(scope.root, config.fingerprint),
+		root: scope.root, file: target.file, language: target.language, alignmentOnly: true, dryRun: true,
+	});
+}
+
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
 export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> {
 	const scope   = projectForFile(assertRoot(root), file) ;
