@@ -1,6 +1,6 @@
 {
 	"name"       : "boxbox",
-	"version"    : "0.2.13-rc.1",
+	"version"    : "0.2.14",
 	"private"    : true,
 	"description": "Multi-agent skill plugin that checks tabular readability in TypeScript, Python, JSON, YAML, and CSS",
 	"scripts": {

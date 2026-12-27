@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format follows
 installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
 documentation when preparing a GitHub release.
 
+## [0.2.14] - 2026-12-27
+
+### Added
+
+- Explicit host approval can register a file-scoped rule for subsequent alignment. See [#111](https://github.com/Woo-JongHo/boxbox/issues/111).
+- The optional Codex footer displays the project mode, model, context usage and the percentage used for each reported Codex rate limit.
+
+### Changed
+
+- Installed hook smoke checks cover session initialization. Diagnostics distinguish host approval failures from missing BoxBox session state. See [#106](https://github.com/Woo-JongHo/boxbox/issues/106) and [#107](https://github.com/Woo-JongHo/boxbox/issues/107).
+
 ## [0.2.12] - 2026-12-18
 
 ### Changed
