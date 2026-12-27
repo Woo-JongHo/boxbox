@@ -27,12 +27,12 @@ export interface FormatterConfig {
 export type WideCharacterPolicy = "refuse" | "east-asian-width";
 
 export interface ProjectConfig {
-	readonly dynamicExclusions?: readonly string[];
-	readonly schemaVersion   : 2                                                          ;
-	readonly languages?      : readonly PublicLanguage[]                                  ;
-	readonly preset?         : "recommended"                                              ;
-	readonly formatters?     : Readonly<Partial<Record<PublicLanguage, FormatterConfig>>> ;
-	readonly wideCharacters? : WideCharacterPolicy                                        ;
+	readonly dynamicExclusions? : readonly string[]                                          ;
+	readonly schemaVersion      : 2                                                          ;
+	readonly languages?         : readonly PublicLanguage[]                                  ;
+	readonly preset?            : "recommended"                                              ;
+	readonly formatters?        : Readonly<Partial<Record<PublicLanguage, FormatterConfig>>> ;
+	readonly wideCharacters?    : WideCharacterPolicy                                        ;
 }
 
 /** `wideCharacters` is present only when a layer selects `east-asian-width`, so the default stays byte-identical. */

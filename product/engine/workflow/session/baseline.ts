@@ -63,10 +63,10 @@ export function openSession(given: string | undefined, input: SessionInput, opti
 }
 
 export function snapshotExclusions(root: string): ReadonlySet<string> {
-	const projectRoot = realpathSync(root                                ) ;
-	const exclusions = new Set((readProjectConfig(projectRoot)?.dynamicExclusions ?? []).map(path => join(projectRoot, path)));
-	const namespace   = realpathSync(projectReceiptNamespace(projectRoot)) ;
-	const path        = relative    (projectRoot, namespace              ) ;
+	const projectRoot = realpathSync(root                                )                                                      ;
+	const exclusions  = new Set((readProjectConfig(projectRoot)?.dynamicExclusions ?? []).map(path => join(projectRoot, path))) ;
+	const namespace   = realpathSync(projectReceiptNamespace(projectRoot))                                                      ;
+	const path        = relative    (projectRoot, namespace              )                                                      ;
 	if (
 		   path === ""
 		|| path === ".."
@@ -200,8 +200,8 @@ export function authorComparisons(root: string, directory: string, file: string,
 }
 
 export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>, current = () => snapshot(root, "", {}, [], exclusions), selected?: readonly string[]) {
-	const hashes = baselineHashes(JSON.parse(readFileSync(baseline, "utf8")));
-	const before = selected ? Object.fromEntries(selected.filter(file => Object.hasOwn(hashes, file)).map(file => [file, hashes[file]])) : hashes;
-	const after  = current       ()                                           ;
+	const hashes = baselineHashes(JSON.parse(readFileSync(baseline, "utf8")))                                                                     ;
+	const before = selected ? Object.fromEntries(selected.filter(file => Object.hasOwn(hashes, file)).map(file => [file, hashes[file]])) : hashes ;
+	const after  = current       ()                                                                                                               ;
 	return { before, after, files: changed(before, after) };
 }

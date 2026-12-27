@@ -104,35 +104,35 @@ test("auto reports changed rows once without a guide and respects explicit quiet
 			return f.hook("post", root, edit, auto);
 		};
 
-		const source = "a = 1\nlonger = 22\nmid = 333\n";
-		const marker = join(f.data, "hooks", "first-alignment-offer");
+		const source = "a = 1\nlonger = 22\nmid = 333\n"              ;
+		const marker = join(f.data, "hooks", "first-alignment-offer") ;
 
-		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe(0);
-		expect(save(source, join(root, "quiet.py"))).toEqual({});
-		expect(existsSync(marker)).toBe(false);
-		expect(f.command(root, ["hooks", "workflow", key, "author"], auto).exitCode).toBe(0);
+		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode ).toBe   (0    ) ;
+		expect(save(source, join(root, "quiet.py"))                                ).toEqual({}   ) ;
+		expect(existsSync(marker)                                                  ).toBe   (false) ;
+		expect(f.command(root, ["hooks", "workflow", key, "author"], auto).exitCode).toBe   (0    ) ;
 
-		const json = join(root, "unapproved.json");
-		const edit = { ...write, tool_input: { file_path: json } };
+		const json = join(root, "unapproved.json")                 ;
+		const edit = { ...write, tool_input: { file_path: json } } ;
 		f.hook("pre", root, edit, auto);
 		writeFileSync(json, '{\n  "a": 1,\n  "longer": 22,\n  "mid": 333\n}\n');
 		expect(f.hook("post", root, edit, auto).hookSpecificOutput.additionalContext).not.toContain("First alignment offer");
 		expect(existsSync(marker)).toBe(false);
 
 		const first = save(source.replace("333", "555")).hookSpecificOutput.additionalContext;
-		expect(first).toContain("L1-3");
-		expect(first).toContain("First alignment offer");
-		expect(first).toContain("verified read-only preview");
-		expect(first).not.toContain("longer = 22");
-		expect(readFileSync(file, "utf8")).toBe(source.replace("333", "555"));
-		expect(existsSync(marker)).toBe(true);
-		expect(save(source.replace("333", "555"))).toEqual({});
+		expect(first                             )    .toContain("L1-3"                      ) ;
+		expect(first                             )    .toContain("First alignment offer"     ) ;
+		expect(first                             )    .toContain("verified read-only preview") ;
+		expect(first                             ).not.toContain("longer = 22"               ) ;
+		expect(readFileSync(file, "utf8")        )    .toBe     (source.replace("333", "555")) ;
+		expect(existsSync(marker)                )    .toBe     (true                        ) ;
+		expect(save(source.replace("333", "555")))    .toEqual  ({}                          ) ;
 		const next = save(source, join(root, "another.py")).hookSpecificOutput.additionalContext;
-		expect(next).toContain("L1-3");
-		expect(next).not.toContain("First alignment offer");
-		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")                    ).toEqual  ({}    ) ;
-		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe     (0     ) ;
-		expect(save(source.replace("333", "444"))                                 ).toEqual  ({}    ) ;
+		expect(next                                                               )    .toContain("L1-3"                 ) ;
+		expect(next                                                               ).not.toContain("First alignment offer") ;
+		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")                    )    .toEqual  ({}                     ) ;
+		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode)    .toBe     (0                      ) ;
+		expect(save(source.replace("333", "444"))                                 )    .toEqual  ({}                     ) ;
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -165,8 +165,8 @@ test("arbitrary parent shell does not scan unrelated projects and reports incomp
 		f.hook("session", f.root);
 		const command = { tool_name: "Bash", tool_use_id: "shell", tool_input: { command: "python3 -c 'print(1)'" } };
 		f.hook("pre", f.root, command);
-		const result = f.hook("post", f.root, command);
-		const guidance = result.hookSpecificOutput.additionalContext;
+		const result   = f.hook("post", f.root, command)             ;
+		const guidance = result.hookSpecificOutput.additionalContext ;
 
 		expect(guidance).toContain("which files this tool may have changed");
 		expect(guidance).toContain("explain it once in the user's language");
@@ -250,7 +250,7 @@ test("shell writes across known projects and standalone paths preserve scoped be
 		f.hook("pre", f.root, command);
 		for (const file of [first, second, standalone]) writeFileSync(file, "a = 1\nlonger = 2\nmid = 3\n");
 		const result = f.hook("post", f.root, command);
-		expect(result.hookSpecificOutput.additionalContext).toContain("explain it once");
+		expect(result.hookSpecificOutput.additionalContext               ).toContain("explain it once"                      ) ;
 		expect(f.receipts(a).at(-1)?.files                               ).toEqual  (["one.py"]                             ) ;
 		expect(f.receipts(b).at(-1)?.files                               ).toEqual  (["two.py"]                             ) ;
 		expect(f.receipts(f.root).at(-1)?.files                          ).toEqual  (["standalone.py"]                      ) ;
@@ -349,14 +349,14 @@ test("a tracked deletion reports original lines without exposing removed text by
 test("a direct edit after a project-wide command checks only its target and leaves other changes for Stop", () => {
 	const f = fixture();
 	try {
-		const project = f.repo("wide");
-		const generated = join(project, ".www", "evidence");
+		const project   = f.repo("wide"                     ) ;
+		const generated = join  (project, ".www", "evidence") ;
 		mkdirSync(generated, { recursive: true });
 		mkdirSync(join(project, ".boxbox"), { recursive: true });
 		writeFileSync(join(project, ".boxbox", "config.json"), JSON.stringify({ schemaVersion: 2, dynamicExclusions: [".www/evidence"] }));
 		writeFileSync(join(generated, "temporary.py"), "a = 1\n");
-		const target = join(project, "target.py");
-		const other = join(project, "other.py");
+		const target = join(project, "target.py") ;
+		const other  = join(project, "other.py" ) ;
 		writeFileSync(target, "a = 1\n");
 		writeFileSync(other, "b = 1\n");
 		f.hook("session", project);
@@ -378,11 +378,11 @@ test("a direct edit after a project-wide command checks only its target and leav
 }, 60_000);
 
 test("an expired Stop budget defers the warning to the next prompt exactly once", async () => {
-	const f = fixture();
-	const previous = process.env.PLUGIN_DATA;
+	const f        = fixture()               ;
+	const previous = process.env.PLUGIN_DATA ;
 	try {
-		const project = f.repo("timeout");
-		const file = join(project, "source.py");
+		const project = f.repo("timeout"           ) ;
+		const file    = join  (project, "source.py") ;
 		writeFileSync(file, "a = 1\n");
 		f.hook("session", project);
 		f.hook("pre", project, { tool_name: "Edit", tool_use_id: "edit", tool_input: { file_path: file } });

@@ -23,9 +23,9 @@ import      { preparedPipelineContext                           } from "@/engine
 import type { Comparison                                        } from "@/engine/results/comparison.ts"             ;
 
 export async function previewApprovedHook(root: string, file: string) {
-	const scope  = projectForFile(assertRoot(root), file)         ;
-	const target = resolveFileTarget(scope.root, scope.file)      ;
-	const config = resolveConfig(scope.root)                      ;
+	const scope  = projectForFile   (assertRoot(root), file) ;
+	const target = resolveFileTarget(scope.root, scope.file) ;
+	const config = resolveConfig    (scope.root            ) ;
 	if (!config.effective.languages.includes(target.language)) return undefined;
 
 	return runFormatPipeline({

@@ -32,11 +32,11 @@ import type { FormatPipelineResult                 } from "@/engine/changes/appl
 import { representative, type Comparison } from "@/engine/results/comparison.ts";
 
 export interface LifecycleHookOptions {
-	readonly previewAlignment?: (root: string, file: string) => Promise<FormatPipelineResult | undefined>;
-	readonly editHashes?: Snapshot;
-	readonly selectedFiles?: readonly string[];
-	readonly onTimeout?: () => HookResponse;
-	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
+	readonly previewAlignment? : (root: string, file: string) => Promise<FormatPipelineResult | undefined>      ;
+	readonly editHashes?       : Snapshot                                                                       ;
+	readonly selectedFiles?    : readonly string[]                                                              ;
+	readonly onTimeout?        : () => HookResponse                                                             ;
+	readonly approvalReply?    : (root: string, session: string, prompt: string) => Promise<string | undefined> ;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
 	readonly inspectionContext?    : (root: string, files: readonly string[]) => string | null | Promise<string | null>                                                           ;
 	readonly conversationFeedback? : boolean                                                                                                                                      ;
@@ -87,11 +87,11 @@ export async function runSessionEvent(
 			return { context: `[boxbox] Approval request refused: ${message}` };
 		}
 		if (error instanceof SnapshotTimeout && options.onTimeout) {
-			const response = options.onTimeout();
-			const summary = alignmentSummary(progress.aligned);
+			const response = options.onTimeout()                 ;
+			const summary  = alignmentSummary (progress.aligned) ;
 			return summary ? { ...response, systemMessage: summary } : response;
 		}
-		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}`;
+		const reason  = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}` ;
 		const summary = alignmentSummary(progress.aligned)                                               ;
 		if (summary) return { systemMessage: summary, context: reason };
 		// Explicit modes report infrastructure failures.
@@ -234,15 +234,15 @@ async function inspectSessionChanges(
 			return progress.workflow;
 		}
 	});
-	const preview = options.previewAlignment;
-	const data    = pluginData();
+	const preview = options.previewAlignment ;
+	const data    = pluginData()             ;
 	if (!feedback.context || !preview || !data || !options.conversationFeedback || mode !== "post"
 		|| setting !== "auto" || progress.workflow !== "author" || checked.length !== 1) return feedback;
 
 	const { file, result } = checked[0]!;
-	const candidates = result.groups.filter(group => group.state === "FIXABLE");
-	const group      = candidates[0];
-	const marker     = join(data, "hooks", "first-alignment-offer");
+	const candidates = result.groups.filter(group => group.state === "FIXABLE") ;
+	const group      = candidates[0]                                            ;
+	const marker     = join(data, "hooks", "first-alignment-offer")             ;
 	if (existsSync(marker) || candidates.length !== 1 || !group || result.summary.refused
 		|| options.editHashes?.[join(root, file)] !== (before[file] ?? "")) return feedback;
 
@@ -253,9 +253,9 @@ async function inspectSessionChanges(
 			: group.startLine <= end && group.endLine >= start);
 		if (!touchesGroup || currentFileHash(root, file) !== after[file]) return feedback;
 
-		const proposal = await preview(root, file);
-		const lines    = proposal?.alignmentEdits;
-		const key      = proposal?.approvals[0];
+		const proposal = await preview(root, file) ;
+		const lines    = proposal?.alignmentEdits  ;
+		const key      = proposal?.approvals[0]    ;
 		if (!lines?.length || !key || proposal.approvals.length !== 1 || proposal.skippedGroups?.length
 			|| lines.some(({ line }) => line < group.startLine || line > group.endLine || (group.rowLines && !group.rowLines.includes(line)))
 			|| currentFileHash(root, file) !== after[file] || !claimMarker(marker)) return feedback;

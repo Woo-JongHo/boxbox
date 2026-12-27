@@ -94,8 +94,8 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 	const currentScope = (root: string, directory: string, exclusions: ReadonlySet<string>) => snapshotWatch(root, readBaseline(join(directory, "baseline.json")).watch, exclusions, deadline) ;
 	try {
 		const { root, id } = sessionIdentity(undefined, input);
-		const cwd              = typeof input.cwd === "string" ? input.cwd : root                                           ;
-		const registered       = registeredSessionRoots(root, id)                                                           ;
+		const cwd        = typeof input.cwd === "string" ? input.cwd : root ;
+		const registered = registeredSessionRoots(root, id)                 ;
 		if (registered.length) pendingTimeout = join(dirname(baselinePath(registered[0]!, id)), "timeout.pending");
 		const markers          = registered.map(project => join(dirname(baselinePath(project, id)), "coverage-incomplete")) ;
 		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0]                                   ;
@@ -169,9 +169,9 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 			const selectedFiles = whole ? undefined : files.map(file => localPath(project, file)!);
 			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, {
 				...options, conversationFeedback: true, onTimeout,
-				editHashes: saved ? scope.editHashes : undefined,
-				selectedFiles,
-				scopedSnapshot: selectedFiles ? () => snapshotSelected(project, selectedFiles, deadline) : currentScope,
+				editHashes     : saved ? scope.editHashes : undefined                                                    ,
+				selectedFiles                                                                                            ,
+				scopedSnapshot : selectedFiles ? () => snapshotSelected(project, selectedFiles, deadline) : currentScope ,
 			}));
 		}
 		if (mode === "pre" && token && (scope.roots.length || scope.incomplete)) {
@@ -185,8 +185,8 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		return mergeResponse(responses);
 	} catch (error) {
 		if (error instanceof SnapshotTimeout) return onTimeout();
-		const reason = error instanceof Error ? error.message : String(error);
-		const message = `[boxbox] I couldn't finish checking for changes. ${reason}`;
+		const reason  = error instanceof Error ? error.message : String(error)       ;
+		const message = `[boxbox] I couldn't finish checking for changes. ${reason}` ;
 		return mode === "stop" ? { systemMessage: message } : { context: message };
 	}
 }

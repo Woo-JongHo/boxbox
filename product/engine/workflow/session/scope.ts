@@ -128,12 +128,12 @@ function readOnlyGit(args: readonly string[]): boolean {
 	if (command === "branch") {
 		return rest.every(arg => ["-a", "-v", "-vv", "-avv", "--list", "--all", "--verbose", "--no-column"].includes(arg));
 	}
-	if (command === "worktree") return rest.length === 1 && rest[0] === "list";
+	if (command === "worktree" ) return rest.length === 1 && rest[0] === "list";
 	if (command === "rev-parse") return rest.length === 2 && rest[0] === "--short" && rest[1] === "HEAD";
-	if (command === "status"  ) return rest.every(arg => ["--short", "--branch", "--porcelain", "-s", "-b", "-sb", "-bs"].includes(arg));
-	if (command === "ls-files") return rest.every(arg => !arg.startsWith("-") || ["--cached", "--modified", "--deleted", "--others", "--exclude-standard", "-z", "--"].includes(arg));
-	if (command === "log"     ) return rest.every(arg => !arg.startsWith("-") || ["--oneline", "--decorate", "--no-decorate", "--all", "-n", "--max-count", "--"].includes(arg) || /^-\d+$/u.test(arg) || /^--max-count=\d+$/u.test(arg));
-	if (command === "diff"    ) return rest.includes("--no-ext-diff") && rest.includes("--no-textconv") && rest.every(arg => !arg.startsWith("-") || ["--no-ext-diff", "--no-textconv", "--stat", "--name-status", "--name-only", "--cached", "--staged", "--"].includes(arg));
+	if (command === "status"   ) return rest.every(arg => ["--short", "--branch", "--porcelain", "-s", "-b", "-sb", "-bs"].includes(arg));
+	if (command === "ls-files" ) return rest.every(arg => !arg.startsWith("-") || ["--cached", "--modified", "--deleted", "--others", "--exclude-standard", "-z", "--"].includes(arg));
+	if (command === "log"      ) return rest.every(arg => !arg.startsWith("-") || ["--oneline", "--decorate", "--no-decorate", "--all", "-n", "--max-count", "--"].includes(arg) || /^-\d+$/u.test(arg) || /^--max-count=\d+$/u.test(arg));
+	if (command === "diff"     ) return rest.includes("--no-ext-diff") && rest.includes("--no-textconv") && rest.every(arg => !arg.startsWith("-") || ["--no-ext-diff", "--no-textconv", "--stat", "--name-status", "--name-only", "--cached", "--staged", "--"].includes(arg));
 	return false;
 }
 
