@@ -71,7 +71,12 @@ function prepareUpdate(target: string): PreparedUpdate {
 	try {
 		lockDescriptor = openSync(lock, constants.O_CREAT | constants.O_EXCL | constants.O_WRONLY, 0o600);
 	} catch (error) {
-		throw new Error(`another writer is updating the file: ${target}`, { cause: error });
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code === "EEXIST") throw new Error("another writer is updating the file: " + target, { cause: error });
+		if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
+			throw new Error("Cannot create the temporary lock beside " + target + ". Preview and apply require directory write access. Use check --source for read-only inspection.", { cause: error });
+		}
+		throw new Error("Cannot create the temporary lock beside " + target + ": " + String(error), { cause: error });
 	}
 
 	try {
