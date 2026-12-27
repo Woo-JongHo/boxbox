@@ -8,6 +8,8 @@ import type { LifecycleReceiptV2                            } from "@/engine/res
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
 import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;
 
+import { comparisonNotice } from "@/engine/results/comparison.ts";
+
 export interface HookResponse {
 	readonly context?: string;
 	readonly systemMessage?: string;
@@ -142,15 +144,16 @@ export function alignmentSummary(aligned: LifecycleReceiptV2["aligned"]): string
 }
 
 interface FeedbackContext {
-	readonly conversation?   : boolean                               ;
-	readonly directory       : string                                ;
-	readonly mode            : "post" | "stop"                       ;
-	readonly before          : Readonly<Record<string, string>>      ;
-	readonly after           : Readonly<Record<string, string>>      ;
-	readonly record          : LifecycleReceiptV2                    ;
-	readonly syntaxByFile    : ReadonlyMap<string, SyntaxValidation> ;
-	readonly currentWorkflow : () => Workflow                        ;
-	readonly changedRanges   : (file: string) => readonly Range[]    ;
+	readonly comparison?     : import("@/engine/results/comparison.ts").Comparison ;
+	readonly conversation?   : boolean                                             ;
+	readonly directory       : string                                              ;
+	readonly mode            : "post" | "stop"                                     ;
+	readonly before          : Readonly<Record<string, string>>                    ;
+	readonly after           : Readonly<Record<string, string>>                    ;
+	readonly record          : LifecycleReceiptV2                                  ;
+	readonly syntaxByFile    : ReadonlyMap<string, SyntaxValidation>               ;
+	readonly currentWorkflow : () => Workflow                                      ;
+	readonly changedRanges   : (file: string) => readonly Range[]                  ;
 }
 
 function inspectionFeedback(context: FeedbackContext): string {
@@ -168,7 +171,9 @@ function inspectionFeedback(context: FeedbackContext): string {
 export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const { directory, mode, before, after, record, syntaxByFile, changedRanges, conversation } = context;
 	const { mode: setting, checked, aligned } = record;
-	const inspectionNote = conversation && mode === "post" ? inspectionFeedback(context) : "" ;
+	const authorExample = context.comparison?.actor === "agent" ? comparisonNotice(context.comparison) : "";
+	const inspectionNote = conversation && mode === "post"
+		? [inspectionFeedback(context), authorExample].filter(Boolean).join("\n") : "";
 	const summary        = alignmentSummary(aligned)                                          ;
 	if (summary) {
 		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ")                            ;
@@ -176,8 +181,9 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                           ;
 		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail ;
 		if (conversation && mode === "post") {
-			const lines = aligned.reduce((total, item) => total + item.edits, 0);
-			return { context: `[boxbox] Confirmed alignment: ${aligned.length} files, ${lines} lines changed. Inspection result: ${record.state}. Report the actual result once in normal conversation. ${message}` };
+			const lines    = aligned.reduce((total, item) => total + item.edits, 0)               ;
+			const evidence = context.comparison ? " " + comparisonNotice(context.comparison) : "" ;
+			return { context: `[boxbox] Confirmed alignment: ${aligned.length} files, ${lines} lines changed. Inspection result: ${record.state}. Report the actual result once in normal conversation. ${message}${evidence}` };
 		}
 		return { systemMessage: summary, context: message };
 	}
@@ -193,7 +199,7 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
 	if (!note)                                                              return inspectionNote ? { context: inspectionNote } : {};
 
-	if (conversation && !checked.some(item => item.result.summary.refused)) return { context: note };
+	if (conversation && !checked.some(item => item.result.summary.refused)) return { context: [note, authorExample].filter(Boolean).join("\n") };
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
 	return { context: [inspectionNote, recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note].filter(Boolean).join("\n") };
 }

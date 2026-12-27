@@ -20,8 +20,10 @@ import      {
                                                                 } from "@/engine/workflow/targets.ts"               ;
 import      { preparedPipelineContext                           } from "@/engine/rules/approval-context.ts"         ;
 
+import type { Comparison                                        } from "@/engine/results/comparison.ts"             ;
+
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
-export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number }> {
+export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> {
 	const scope   = projectForFile(assertRoot(root), file) ;
 	const project = scope.root                             ;
 	const parsed  = resolveFileTarget(project, scope.file) ;
@@ -40,9 +42,14 @@ export async function alignApprovedHook(root: string, file: string): Promise<{ r
 	if (!preview.canonicalChanged) return { written: false, edits: 0 };
 	const edits = preview.alignmentEdits?.length;
 	if (!edits) throw new Error("Alignment preview did not report changed physical lines");
-	const applied = await runFormatPipeline(options);
+	let comparisons: readonly Comparison[] = []                                                                                             ;
+	const applied                          = await runFormatPipeline({ ...options, collectComparisons: items => { comparisons = items; } }) ;
 	if (!applied.written) unchanged();
-	return { written: applied.written, edits: applied.written ? edits : 0 };
+	return {
+		written: applied.written,
+		edits: applied.written ? edits : 0,
+		...(comparisons.length ? { comparisons } : {}),
+	};
 }
 
 export async function formatFile(parsed: FileWorkflowRequest, root: string, alignmentOnly = false) {

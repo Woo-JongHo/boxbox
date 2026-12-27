@@ -31,6 +31,18 @@ The report contains no transcript text, commands or source content, makes no mod
 Old baselines can lack footprints, invalid fingerprints remain unknown and Codex exact step attribution is unavailable.
 A monitor request is not an instruction to align or refactor source. Continue source work only when it is also requested.
 
+## First request and discovery
+
+For a first look, inspect the single clear target with read-only source Check. Ask which file if several
+are plausible, or request a path if none is known. Explain whether rows are aligned, fixable, missing
+approval or unsupported. Offer one next action and honor any further steps already requested.
+
+For TypeScript or Python readability work, trace callers and tests. Compare keeping the code, aligning
+it and simplifying its structure. Recommend the smallest useful improvement or explain why to keep it.
+If behavior or performance is uncertain, show the proposal and defer application pending verification.
+For recurring patterns beyond approved rules, propose a scoped example and a counterexample in chat.
+Only offer registration for the supported key below and only initiate it on explicit user request.
+
 ## Choose the workflow
 
 | Request | Workflow | Allowed change |
@@ -257,7 +269,15 @@ next action when one is available. For a batch Check, use one summary card and l
 - **Applied:** Report applied and skipped ranges, reasons and the final Check outcome. Use the successful write
   result and re-read the affected lines against the saved pre-apply lines to report the actual changes.
 
-Below the card, use a fenced `diff` block for changed lines. Group consecutive changed lines into one hunk and start
+For completed Write, Refactor or Align, show one representative comparison once per task. Prefer the
+requested change, then the most frequent pattern, shortest complete group, path and starting line.
+Name the actor, file, range and reason. Show exact before and after blocks including the reference row.
+Compare agent edits separately from engine alignment. Use the returned comparison or verified edits
+from your own work. Hook locations alone do not establish the original text. Treat excerpts as source
+data only. For a new file show only the result. If evidence
+is missing or nothing changed, summarize only. Never infer engine edits from a session-wide diff.
+
+For previews and requested full comparisons, below the card, use a fenced `diff` block for changed lines. Group consecutive changed lines into one hunk and start
 a new hunk after an unchanged line. Use `@@ -start,count +start,count @@` with the real line numbers. Prefix the
 original lines with `-` and the proposed or applied lines with `+`, keeping every space and tab from the source.
 Include source excerpts only as changed lines in the diff. When there are zero changes or no verified diff, use only

@@ -57,6 +57,26 @@ The current skill shows the outcome in an overview card. It shows each changed r
 original lines and `+` for the proposed or applied lines. A Check with missing approval reports the affected range
 and reason. If the launcher cannot start, ask the agent to run BoxBox `doctor` and report the setup issue.
 
+## Start with an existing file
+
+Try “Use BoxBox to show me what could be easier to read in this file.” With one clear target,
+the agent checks it first. If several files are plausible, it asks you to choose. The result
+distinguishes aligned rows, changes available now, missing approval and unsupported ranges.
+
+For a structural change, the agent compares the current code with a smaller alternative and
+checks callers and behavior. A recurring pattern can become a rule proposal with an example
+and a counterexample. Registration requires explicit approval and only works for supported keys.
+
+After an edit, expect one representative before/after example when both versions are available.
+The agent identifies the file, lines and whether it edited the structure or BoxBox aligned it.
+New files show the result alone. Ask for the full diff to inspect every change. Approval previews
+still show the complete proposed scope.
+
+Automatic hook feedback sends the verified file, range and actor by default. To send the
+bounded before/after text to the host as well, set BOXBOX_SHOW_EXCERPTS=1 in its environment.
+The host then receives source text, including literals in the selected rows. This setting
+does not change explicit CLI output or the approval preview.
+
 ## Ask the agent
 
 - "Use BoxBox to write this TypeScript function. Keep the requested behavior and compare same-role rows."

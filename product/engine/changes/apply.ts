@@ -61,9 +61,12 @@ import      {
               structuredDiagnostics
                                            } from "@/engine/inspection/languages/structured/mappings/layout.ts"          ;
 
+import { alignmentComparisons, representative, type Comparison } from "@/engine/results/comparison.ts";
+
 export type { PipelineProcessResult } from "@/engine/changes/formatter.ts";
 
 export interface FormatPipelineResult {
+	readonly comparison?       : Comparison                       ;
 	readonly file              : string                           ;
 	readonly formatterChanged  : boolean                          ;
 	readonly boxboxChanged     : boolean                          ;
@@ -86,10 +89,12 @@ export interface FormatPipelineResult {
 }
 
 export interface FormatPipelineOptions {
-	readonly root       : string          ;
-	readonly file       : string          ;
-	readonly language   : PublicLanguage  ;
-	readonly formatter? : FormatterConfig ;
+	/** In-memory hook feedback only. Never include these excerpts in receipts. */
+	readonly collectComparisons? : (items: readonly Comparison[]) => void ;
+	readonly root                : string                                 ;
+	readonly file                : string                                 ;
+	readonly language            : PublicLanguage                         ;
+	readonly formatter?          : FormatterConfig                        ;
 	/** Restricts edits to horizontal whitespace between tokens and prohibits external formatters. */
 	readonly alignmentOnly?  : boolean          ;
 	readonly registry        : ApprovalRegistry ;
@@ -222,7 +227,9 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 	const { absolute, display } = targetOf(options.root, options.file);
 	const initialProvenance     = options.provenance?.();
 	let first!: Awaited<ReturnType<typeof cycle>>;
-	let canonicalChanged = false                                ;
+	let comparisons    : Comparison[] = []                      ;
+	let expectedOutput : Buffer | undefined                     ;
+	let canonicalChanged              = false                   ;
 	let alignmentEdits : FormatPipelineResult["alignmentEdits"] ;
 	let skippedGroups  : FormatPipelineResult["skippedGroups"]  ;
 	const written = await updateFileAtomically(absolute, async ({ initial, working }) => {
@@ -236,6 +243,10 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 		verifyCandidate(firstOutput, options.approvalSelection);
 		canonicalChanged = !firstOutput.equals(initial);
 		if (aligned) assertAlignmentOnly(initial, firstOutput, options.language, aligned.originalTypeScriptSource);
+		if (aligned && !options.dryRun && canonicalChanged) {
+			expectedOutput = firstOutput;
+			comparisons = alignmentComparisons(display, initial.toString("utf8"), firstOutput.toString("utf8"), aligned.groups);
+		}
 		if (options.alignmentOnly && options.dryRun) {
 			const originalLines  = initial.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u)     ;
 			const candidateLines = firstOutput.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u) ;
@@ -255,7 +266,20 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 			verifyProvenance(options, initialProvenance);
 		},
 	});
+	// A concurrent editor can replace the file after the atomic rename. Omit stale evidence.
+	if (written && expectedOutput && comparisons.length) {
+		try {
+			if (!readFileSync(absolute).equals(expectedOutput)) comparisons = [];
+		} catch {
+			// The write already succeeded. An unavailable target cannot supply a verified example.
+			comparisons = [];
+		}
+	}
+	const comparison = written ? representative(comparisons) : undefined;
+	if (written) options.collectComparisons?.(comparisons);
+
 	return {
+		...(comparison ? { comparison } : {}),
 		file             : display                ,
 		formatterChanged : first.formatterChanged ,
 		boxboxChanged    : first.boxboxChanged    ,

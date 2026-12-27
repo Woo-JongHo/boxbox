@@ -1,3 +1,5 @@
+import type { Comparison                               } from "@/engine/results/comparison.ts"               ;
+import type { ResultGroup                              } from "@/engine/results/file-result.ts"              ;
 import type { Mode                                     } from "@/engine/operations/mode.ts"                  ;
 import      { sessionExtensions                        } from "@/engine/inspection/session-extensions.ts"    ;
 import      { captureLifecycleBaseline, baselineHashes } from "@/engine/workflow/session/baseline-hashes.ts" ;
@@ -23,7 +25,7 @@ import      {
               isExternalApprovalData                 ,
               pluginData                             ,
               sessionKey                             ,
-              sessionIdentity                     ,
+              sessionIdentity                        ,
               registerSessionScope
                                                        } from "@/engine/workflow/session/state.ts"           ;
 
@@ -103,27 +105,95 @@ export interface Range {
 	readonly end: number;
 }
 
-export function sessionRanges(root: string, directory: string, file: string, before: string | undefined): Range[] {
-	if (before === undefined)                                                                      return [{ start: 1, end: Number.MAX_SAFE_INTEGER }];
-	if (!/^[a-f0-9]{64}$/u.test(before))                                                           return [];
+function sourceDiff(root: string, directory: string, file: string, before: string) {
+	if (!/^[a-f0-9]{64}$/u.test(before))                                                           return undefined;
 
 	const original = join     (directory, `source-${digest(file)}-${before}`) ;
 	const status   = lstatSync(original, { throwIfNoEntry: false }          ) ;
-	if (!status?.isFile() || status.isSymbolicLink() || digest(readFileSync(original)) !== before) return [];
+	if (!status?.isFile() || status.isSymbolicLink() || digest(readFileSync(original)) !== before) return undefined;
 
 	const diff = spawnSync("git", [
 		"diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--text", "--unified=0",
 		"--diff-algorithm=myers", "--no-indent-heuristic", "--", original, join(root, file),
 	], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024, timeout: 5_000 });
-	if (diff.status !== 1)                                                                         return [];
+	if (diff.status !== 1)                                                                         return undefined;
+
+	return { original, diff: diff.stdout };
+}
+
+export function sessionRanges(root: string, directory: string, file: string, before: string | undefined): Range[] {
+	if (before === undefined) return [{ start: 1, end: Number.MAX_SAFE_INTEGER }];
+	const change = sourceDiff(root, directory, file, before);
+	if (!change) return [];
 
 	const ranges: Range[] = [];
-	for (const match of diff.stdout.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@(?: |$)/gmu)) {
+	for (const match of change.diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@(?: |$)/gmu)) {
 		const start = Number(match[1]       ) ;
 		const count = Number(match[2] ?? "1") ;
 		if (count > 0) ranges.push({ start, end: start + count - 1 });
 	}
 	return ranges;
+}
+
+/** The caller has matched the direct edit's pre-tool hash to the original session baseline. */
+export function authorComparisons(root: string, directory: string, file: string, before: string | undefined, after: string, groups: readonly ResultGroup[]): Comparison[] {
+	const path   = join     (root, file                     ) ;
+	const status = lstatSync(path, { throwIfNoEntry: false }) ;
+	if (!status?.isFile() || status.size > 1024 * 1024) return [];
+
+	const bytes = readFileSync(path);
+	if (digest(bytes) !== after)                        return [];
+	const text = bytes.toString("utf8");
+	if (!Buffer.from(text).equals(bytes))               return [];
+	const lines = text.split(/\r\n|[\r\n]/u);
+	if (lines.at(-1) === "") lines.pop();
+
+	const examples: Comparison[] = [];
+	const add = (startLine: number, endLine: number, oldText: string | null) => {
+		const newText = lines.slice(startLine - 1, endLine).join("\n");
+		if (!newText || oldText === newText || (oldText?.length ?? 0) + newText.length > 1600) return;
+		if (/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test((oldText ?? "") + newText)) return;
+		const kind = groups.find(group => group.startLine === startLine && group.endLine === endLine)?.kind ?? "edit";
+		examples.push({ actor: "agent", file, kind, startLine, endLine, before: oldText, after: newText });
+	};
+	if (before === undefined) {
+		const group = groups.find(item => item.endLine - item.startLine < 12);
+		if (group) add(group.startLine, group.endLine, null);
+		else if (lines.length <= 12) add(1, lines.length, null);
+		return examples;
+	}
+
+	const change = sourceDiff(root, directory, file, before);
+	if (!change)                                                             return [];
+	const original = readFileSync(change.original);
+	if (digest(original) !== before || digest(readFileSync(path)) !== after) return [];
+	if (!Buffer.from(original.toString("utf8")).equals(original))            return [];
+	const oldLines = original.toString("utf8").split(/\r\n|[\r\n]/u);
+	for (const match of change.diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: |$)/gmu)) {
+		const oldStart  = Number(match[1]     ) ;
+		const oldCount  = Number(match[2] ?? 1) ;
+		const startLine = Number(match[3]     ) ;
+		const count     = Number(match[4] ?? 1) ;
+		if (count > 12 || oldCount > 12) continue;
+		if (count === 0) {
+			// Deletions have no surviving rows. The range refers to the original file.
+			const removed = oldLines.slice(oldStart - 1, oldStart - 1 + oldCount).join("\n");
+			if (removed && removed.length <= 1600 && !/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u.test(removed)) {
+				examples.push({ actor: "agent", file, kind: "deletion", startLine: oldStart, endLine: oldStart + oldCount - 1, before: removed, after: "" });
+			}
+			continue;
+		}
+		const endLine = startLine + count - 1;
+		const group = groups.find(item => item.startLine <= startLine && item.endLine >= endLine
+			&& item.endLine - item.startLine < 12 && !item.rowLines);
+		if (group && oldCount === count) {
+			const offset = oldStart - startLine;
+			add(group.startLine, group.endLine, oldLines.slice(group.startLine - 1 + offset, group.endLine + offset).join("\n"));
+		} else {
+			add(startLine, endLine, oldLines.slice(oldStart - 1, oldStart - 1 + oldCount).join("\n"));
+		}
+	}
+	return examples;
 }
 
 export function sessionChanges(root: string, baseline: string, exclusions: ReadonlySet<string>, current = () => snapshot(root, "", {}, [], exclusions)) {
