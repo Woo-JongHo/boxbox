@@ -79,6 +79,8 @@ describe("config layers", () => {
 	test("refuses unknown fields, safety overrides and future schemas fail-closed", () => {
 		expect(() => validateProjectConfig({ schemaVersion: 2, safety: { tokenPreservation: false } }, "config")).toThrow("unsupported config option: safety"  ) ;
 		expect(() => validateProjectConfig({ schemaVersion: 2, surprise: true }, "config")                      ).toThrow("unsupported config option: surprise") ;
+		for (const path of ["", ".", "..", "/tmp", "a/../b", "C:\\temp", "a//b"])
+			expect(() => validateProjectConfig({ schemaVersion: 2, dynamicExclusions: [path] }, "config")).toThrow("dynamicExclusions");
 		expect(() => validateProjectConfig({ schemaVersion: 3 }, "config")                                      ).toThrow("unsupported schemaVersion 3"        ) ;
 		expect(() => validateProjectConfig({ schemaVersion: 2, preset: "custom" }, "config")                    ).toThrow("preset must be recommended"         ) ;
 	});

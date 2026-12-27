@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { acquireProcessLock } from "@/engine/changes/process-lock.ts";
 import { approvalReply } from "@/engine/workflow/conversation/approval.ts";
 import { resolveMode } from "@/engine/operations/mode.ts";
-import { snapshot, snapshotSelected } from "@/engine/workflow/guarded-run.ts";
+import { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/guarded-run.ts";
 import type { Snapshot } from "@/engine/workflow/guarded-run.ts";
 import { captureLifecycleBaseline, decodeLifecycleBaseline } from "@/engine/workflow/session/baseline-hashes.ts";
 import { captureSourceBaselines, openSession, snapshotExclusions } from "@/engine/workflow/session/baseline.ts";
@@ -14,7 +14,6 @@ import { authoringGuideScope, resolveToolScopes } from "@/engine/workflow/sessio
 import { runSessionEvent } from "@/engine/workflow/session/events.ts";
 import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts";
 import type { Inspection } from "@/engine/inspection/cache/session-inspection.ts";
-import { claimMarker } from "@/engine/results/feedback.ts";
 import type { HookResponse } from "@/engine/results/feedback.ts";
 
 /** A null watch covers an identified project; otherwise only explicit paths are watched, including absent files. */
@@ -82,20 +81,33 @@ function mergeResponse(responses: HookResponse[]): HookResponse {
 	return { ...(context ? { context } : {}), ...(systemMessage ? { systemMessage } : {}) };
 }
 
-export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "approval", event: string, input: SessionInput, inspect: Inspection, options: LifecycleHookOptions): Promise<HookResponse> {
+export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "approval", event: string, input: SessionInput, inspect: Inspection, options: LifecycleHookOptions, deadline = Date.now() + 75_000): Promise<HookResponse> {
 	// Leave time for hook delivery and optional inspection metadata within the native 120s budget.
-	const deadline     = Date.now() + 75_000                                                                                                                                                   ;
+	let pendingTimeout: string | undefined;
+	const onTimeout = (): HookResponse => {
+		if (mode === "stop" && pendingTimeout) {
+			writePrivateFile(pendingTimeout, "timeout");
+			return {};
+		}
+		return { context: "[boxbox] I ran out of time checking which files changed. Explain any remaining gap once in the user's language." };
+	};
 	const currentScope = (root: string, directory: string, exclusions: ReadonlySet<string>) => snapshotWatch(root, readBaseline(join(directory, "baseline.json")).watch, exclusions, deadline) ;
 	try {
 		const { root, id } = sessionIdentity(undefined, input);
 		const cwd              = typeof input.cwd === "string" ? input.cwd : root                                           ;
 		const registered       = registeredSessionRoots(root, id)                                                           ;
+		if (registered.length) pendingTimeout = join(dirname(baselinePath(registered[0]!, id)), "timeout.pending");
 		const markers          = registered.map(project => join(dirname(baselinePath(project, id)), "coverage-incomplete")) ;
 		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0]                                   ;
 		if (mode === "approval") {
 			if (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string") return {};
 			if (!input.prompt.startsWith("BoxBox ")) {
-				return registered.length ? { context: authoringInstruction } : {};
+				if (!registered.length) return {};
+				if (pendingTimeout && existsSync(pendingTimeout)) {
+					unlinkSync(pendingTimeout);
+					return { context: authoringInstruction + "\n[boxbox] I ran out of time checking the previous turn. If the user still needs to know, explain the gap once in their language." };
+				}
+				return { context: authoringInstruction };
 			}
 			const reply = approvalReply(input.prompt);
 			if (!reply) return {};
@@ -108,18 +120,15 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				return pending.correlation === reply.correlation && pending.digest === reply.digest;
 			});
 			if (matches.length !== 1) return { context: "[boxbox] Approval request refused: No unique matching active request" };
-			return runSessionEvent(mode, event, matches[0], () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true });
+			return runSessionEvent(mode, event, matches[0], () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true, onTimeout });
 		}
 		if (!registered.length) return { context: "[boxbox] Session registration unavailable; automatic change coverage is incomplete." };
 		if (mode === "stop") {
 			const responses: HookResponse[] = [];
 			for (const project of registered) {
 				if (!existsSync(baselinePath(project, id)) || resolveMode(project) === "off") continue;
-				responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true }));
+				responses.push(await runSessionEvent(mode, event, project, () => input, inspect, { ...options, scopedSnapshot: currentScope, conversationFeedback: true, onTimeout }));
 			}
-			const unresolved = markers   .filter(marker => existsSync(marker)              ) ;
-			const delivered  = unresolved.some  (marker => existsSync(`${marker}-reported`)) ;
-			if (!delivered && unresolved.length && claimMarker(`${unresolved[0]}-reported`)) responses.push({ systemMessage: "[boxbox] Some tool write scopes remained incomplete in this session. Project receipts cover identified changes only." });
 			return mergeResponse(responses);
 		}
 		if (mode === "pre" && !input.remote) {
@@ -157,9 +166,12 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 				responses.push({ context: `[boxbox] Before-state unavailable for ${project}; automatic change coverage is incomplete. Run an explicit check on affected files.` });
 				continue;
 			}
+			const selectedFiles = whole ? undefined : files.map(file => localPath(project, file)!);
 			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, {
-				...options, scopedSnapshot: currentScope, conversationFeedback: true,
+				...options, conversationFeedback: true, onTimeout,
 				editHashes: saved ? scope.editHashes : undefined,
+				selectedFiles,
+				scopedSnapshot: selectedFiles ? () => snapshotSelected(project, selectedFiles, deadline) : currentScope,
 			}));
 		}
 		if (mode === "pre" && token && (scope.roots.length || scope.incomplete)) {
@@ -167,13 +179,14 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 			writePrivateFile(token, JSON.stringify({ ...scope, editHashes }));
 		}
 		if (scope.incomplete && mode === "post" && (scope.roots.some(project => resolveMode(project) !== "off") || (!scope.roots.length && resolveMode(root) !== "off"))) {
-			if (!incompleteMarker || !existsSync(incompleteMarker)) responses.push({ context: "[boxbox] Tool write scope could not be fully determined. Checks cover only identified projects; explicitly check other affected files." });
+			if (!incompleteMarker || !existsSync(incompleteMarker)) responses.push({ context: "[boxbox] I couldn't tell which files this tool may have changed. Check any affected files you can identify. If a gap remains, explain it once in the user's language alongside what you verified. If you already explained it, there's no need to repeat it." });
 			if (incompleteMarker) writePrivateFile(incompleteMarker, "incomplete");
 		}
 		return mergeResponse(responses);
 	} catch (error) {
-		const reason  = error instanceof Error ? error.message : String(error)      ;
-		const message = `[boxbox] Dynamic change coverage is incomplete: ${reason}` ;
+		if (error instanceof SnapshotTimeout) return onTimeout();
+		const reason = error instanceof Error ? error.message : String(error);
+		const message = `[boxbox] I couldn't finish checking for changes. ${reason}`;
 		return mode === "stop" ? { systemMessage: message } : { context: message };
 	}
 }

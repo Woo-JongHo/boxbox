@@ -27,6 +27,7 @@ export interface FormatterConfig {
 export type WideCharacterPolicy = "refuse" | "east-asian-width";
 
 export interface ProjectConfig {
+	readonly dynamicExclusions?: readonly string[];
 	readonly schemaVersion   : 2                                                          ;
 	readonly languages?      : readonly PublicLanguage[]                                  ;
 	readonly preset?         : "recommended"                                              ;
@@ -120,12 +121,17 @@ export function validateProjectConfig(value: unknown, where: string): ProjectCon
 		return { schemaVersion: 2, languages: languagesOf(value.languages, where, true) };
 	}
 	if (value.schemaVersion !== PROJECT_CONFIG_SCHEMA_VERSION) throw new Error(`${where}: unsupported schemaVersion ${String(value.schemaVersion)}; expected 1 or 2`);
-	unknownKeys(value, ["schemaVersion", "languages", "preset", "formatters", "wideCharacters"], where);
+	unknownKeys(value, ["schemaVersion", "languages", "preset", "formatters", "wideCharacters", "dynamicExclusions"], where);
+	const exclusions = value.dynamicExclusions;
+	if (exclusions !== undefined && (!Array.isArray(exclusions) || exclusions.some(path =>
+		typeof path !== "string" || /[\\:\0]/u.test(path) || path.split("/").some(part => !part || part === "." || part === ".."))))
+		throw new Error(`${where}: dynamicExclusions must contain project-relative directory paths`);
 	if (value.preset !== undefined && value.preset !== "recommended") throw new Error(`${where}: preset must be recommended`);
 	if (value.wideCharacters !== undefined && value.wideCharacters !== "refuse" && value.wideCharacters !== "east-asian-width")
 		throw new Error(`${where}: wideCharacters must be refuse or east-asian-width`);
 	return {
 		schemaVersion : 2,
+		...(exclusions === undefined ? {} : { dynamicExclusions: exclusions }),
 		...(value.languages === undefined ? {} : { languages: languagesOf(value.languages, where, false) }),
 		...(value.preset === undefined ? {} : { preset: value.preset }),
 		...(value.formatters === undefined ? {} : { formatters: formattersOf(value.formatters, `${where}.formatters`) }),

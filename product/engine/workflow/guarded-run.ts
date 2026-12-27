@@ -74,6 +74,12 @@ export function lockDirectory(root: string): string {
 	return join(base, createHash("sha256").update(canonical).digest("hex").slice(0, 32));
 }
 
+export class SnapshotTimeout extends Error {
+	constructor() {
+		super("Source snapshot exceeded its time budget");
+	}
+}
+
 function hashFile(path: string, deadline = Infinity): string {
 	const hash       = createHash        ("sha256" ) ;
 	const descriptor = openSync          (path, "r") ;
@@ -81,7 +87,7 @@ function hashFile(path: string, deadline = Infinity): string {
 
 	try {
 		for (;;) {
-			if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
+			if (Date.now() >= deadline) throw new SnapshotTimeout();
 			const bytes = readSync(descriptor, buffer, 0, buffer.length, null);
 			if (!bytes) break;
 
@@ -186,7 +192,7 @@ function options(args: readonly string[], run: boolean) {
 export function snapshotSelected(root: string, files: readonly string[], deadline = Infinity): Snapshot {
 	const result: Snapshot = {};
 	for (const file of files) {
-		if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
+		if (Date.now() >= deadline) throw new SnapshotTimeout();
 		if (!code.has(extname(file).toLowerCase())) continue;
 		const path  = join    (root, file) ;
 		const local = relative(root, path) ;
@@ -214,7 +220,7 @@ export function snapshot(
 	deadline = Infinity
 ): Snapshot {
 	for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
-		if (Date.now() >= deadline) throw new Error("Source snapshot exceeded its time budget");
+		if (Date.now() >= deadline) throw new SnapshotTimeout();
 		const file     = join   (prefix, entry.name) ;
 		const absolute = resolve(root, file        ) ;
 

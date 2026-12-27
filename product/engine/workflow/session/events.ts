@@ -1,6 +1,6 @@
 import      { readFileSync, existsSync                           } from "node:fs"                                         ;
 import      { join                                 } from "node:path"                                       ;
-import      { snapshot, changed                    } from "@/engine/workflow/guarded-run.ts"                ;
+import      { snapshot, changed, SnapshotTimeout                    } from "@/engine/workflow/guarded-run.ts"                ;
 import type { Snapshot                             } from "@/engine/workflow/guarded-run.ts"                ;
 import type { FileResult                           } from "@/engine/results/file-result.ts"                 ;
 import      { resolveMode                          } from "@/engine/operations/mode.ts"                     ;
@@ -34,6 +34,8 @@ export interface LifecycleHookOptions {
 	readonly approvalReply?: (root: string, session: string, prompt: string) => Promise<string | undefined>;
 	/** Complete engine/runtime/parser/config/proof identity; null or absence disables reuse. */
 	readonly inspectionContext?    : (root: string, files: readonly string[]) => string | null | Promise<string | null>                                                           ;
+	readonly selectedFiles?: readonly string[];
+	readonly onTimeout?: () => HookResponse;
 	readonly conversationFeedback? : boolean                                                                                                                                      ;
 	readonly scopedSnapshot?       : (root: string, directory: string, exclusions: ReadonlySet<string>) => Snapshot                                                               ;
 	readonly align?                : (root: string, file: string) => Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> ;
@@ -81,7 +83,12 @@ export async function runSessionEvent(
 			const message = error instanceof Error ? error.message : String(error);
 			return { context: `[boxbox] Approval request refused: ${message}` };
 		}
-		const reason  = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}` ;
+		if (error instanceof SnapshotTimeout && options.onTimeout) {
+			const response = options.onTimeout();
+			const summary = alignmentSummary(progress.aligned);
+			return summary ? { ...response, systemMessage: summary } : response;
+		}
+		const reason = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}`;
 		const summary = alignmentSummary(progress.aligned)                                               ;
 		if (summary) return { systemMessage: summary, context: reason };
 		// Explicit modes report infrastructure failures.
@@ -166,7 +173,7 @@ async function inspectSessionChanges(
 	const current = () => options.scopedSnapshot ? options.scopedSnapshot(root, directory, exclusions) : snapshot(root, "", {}, [], exclusions);
 	// Retry only the read phase, once. Never replay an alignment or publish stale findings.
 	const readChanges = async (retry: boolean) => {
-		const changes = sessionChanges(root, baseline, exclusions, current);
+		const changes = sessionChanges(root, baseline, exclusions, current, options.selectedFiles);
 		const { before, after, files } = changes;
 		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext) ;
 		const latest     = current()                                                                                                           ;

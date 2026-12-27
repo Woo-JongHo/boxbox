@@ -42,6 +42,11 @@ budget. An unresolved scope is reported as incomplete, with a deduplicated sessi
 explicit check on other affected files. A missing before-state is never reconstructed from only the post-tool state.
 The explicit-root CLI hook contract remains available for integrations that use a fixed project baseline.
 
+Set `dynamicExclusions` in the project's `.boxbox/config.json` to omit generated directories from recursive
+snapshots. For example, `{"schemaVersion":2,"dynamicExclusions":[".www/evidence",".www/profiles"]}` skips
+those directories during project scans. Use project-relative paths with forward slashes. Direct file checks
+and explicit edit targets still use the project's inspection rules.
+
 ## First check and alignment
 
 After installation, restart your host and select the BoxBox skill. In a project folder, save the `Before` lines from the
