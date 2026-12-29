@@ -8,28 +8,21 @@
  *
  * Usage: bun development/tools/examples-check.ts
  */
-import      { spawnSync          } from "node:child_process"         ;
+import      { spawnSync                                             } from "node:child_process"                     ;
+import      { existsSync, mkdtempSync, readFileSync, writeFileSync, } from "node:fs"                                ;
+import      { tmpdir                                                } from "node:os"                                ;
+import      { join                                                  } from "node:path"                              ;
 import      {
-              existsSync       ,
-              mkdtempSync      ,
-              readFileSync     ,
-              writeFileSync    ,
-                                 } from "node:fs"                    ;
-import      { tmpdir             } from "node:os"                    ;
-import      { join               } from "node:path"                  ;
-import      {
-              parseRecords     ,
-              sectionHash      ,
-              validateDecision ,
-              validateExample  ,
-              type AlarmAssert ,
-              type Decision    ,
-              type Example     ,
-                                 } from "@/engine/rules/examples.ts" ;
+              parseRecords                                        ,
+              sectionHash                                         ,
+              validateDecision                                    ,
+              validateExample
+                                                                    } from "@/engine/rules/conventions/examples.ts" ;
+import type { AlarmAssert, Decision, Example                        } from "@/engine/rules/conventions/examples.ts" ;
 
-const ROOT      = join(import.meta.dir, "..", "..")                            ;
-const PRESET    = join(ROOT, "product", "rules", "presets", "recommended")     ;
-const EXTENSION = { typescript: "ts", python: "py" } as Record<string, string> ;
+const ROOT      = join(import.meta.dir, "..", "..");
+const PRESET    = join(ROOT, "product", "rules", "presets", "recommended");
+const EXTENSION = { typescript: "ts", python: "py" } as Record<string, string>;
 
 interface ReportJson {
 	readonly alarms : readonly { readonly id: string }[] ;
@@ -67,7 +60,7 @@ export function checkExample(example: Example): readonly string[] {
 	writeFileSync(join(dir, `after.${extension}` ), example.after );
 
 	if (example.verdict === "bad") {
-		spawnSync(process.execPath, [join(ROOT, `product/engine/inspection/languages/${example.language}/tools/${example.language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`), "--file", `before.${extension}`, "--write"], { cwd: dir, encoding: "utf8" });
+		spawnSync(process.execPath, [join(ROOT, `product/engine/languages/${example.language}/tools/${example.language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`), "--file", `before.${extension}`, "--write"], { cwd: dir, encoding: "utf8" });
 
 		return readFileSync(join(dir, `before.${extension}`), "utf8") === example.after ? ["bad: the engine produced the forbidden shape"] : [];
 	}

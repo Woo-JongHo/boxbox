@@ -1,17 +1,17 @@
-import      { expect, test      } from "bun:test"                                                ;
+import      { expect, test      } from "bun:test"                                     ;
 import      {
-              existsSync    ,
-              mkdtempSync   ,
-              readFileSync  ,
-              rmSync        ,
+              existsSync      ,
+              mkdtempSync     ,
+              readFileSync    ,
+              rmSync          ,
               writeFileSync
-                                } from "node:fs"                                                 ;
-import      { tmpdir            } from "node:os"                                                 ;
-import      { join              } from "node:path"                                               ;
-import      { alignSource       } from "@/engine/inspection/tables/table-engine.ts"              ;
-import      { PYTHON_ALIGNER    } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
-import      { inspectPythonFile } from "@/engine/inspection/languages/python/inspect.ts"         ;
-import      { checkReport       } from "@/engine/workflow/check.ts"                              ;
+                                } from "node:fs"                                      ;
+import      { tmpdir            } from "node:os"                                      ;
+import      { join              } from "node:path"                                    ;
+import      { alignSource       } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER    } from "@/engine/languages/python/core/03_profile.ts" ;
+import      { inspectPythonFile } from "@/engine/languages/python/03_detect.ts"       ;
+import      { checkReport       } from "@/engine/workflow/check.ts"                   ;
 
 function structures(source: string) {
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false });

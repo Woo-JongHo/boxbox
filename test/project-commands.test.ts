@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test       } from "bun:test"                                                ;
+import      { afterEach, describe, expect, test       } from "bun:test"                                     ;
 import      {
               chmodSync                             ,
               lstatSync                             ,
@@ -9,21 +9,21 @@ import      {
               symlinkSync                           ,
               unlinkSync                            ,
               writeFileSync
-                                                      } from "node:fs"                                                 ;
-import      { join, resolve                           } from "node:path"                                               ;
+                                                      } from "node:fs"                                      ;
+import      { join, resolve                           } from "node:path"                                    ;
 
-import      { documentResolver, loadApprovalRegistry  } from "@/engine/rules/registry.ts"                              ;
-import      { runAlignCli                             } from "@/engine/changes/line-aligner.ts"                        ;
-import      { runProjectCommand, selectProjectTargets } from "@/engine/workflow/project-files.ts"                      ;
+import      { documentResolver, loadApprovalRegistry  } from "@/engine/rules/registry/registry.ts"          ;
+import      { runAlignCli                             } from "@/engine/changes/writing/line-aligner.ts"     ;
+import      { runProjectCommand, selectProjectTargets } from "@/engine/workflow/project-files.ts"           ;
 import type {
               ProjectCommandOptions                 ,
               ProjectInspection                     ,
               ProjectTarget
-                                                      } from "@/engine/workflow/project-files.ts"                      ;
-import type { FormatPipelineResult                    } from "@/engine/changes/apply.ts"                               ;
-import type { FormatterConfig                         } from "@/engine/operations/config.ts"                           ;
-import type { ResultEnvelope                          } from "@/engine/results/file-result.ts"                         ;
-import      { PYTHON_ALIGNER                          } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
+                                                      } from "@/engine/workflow/project-files.ts"           ;
+import type { FormatPipelineResult                    } from "@/engine/changes/writing/apply.ts"            ;
+import type { FormatterConfig                         } from "@/engine/operations/config.ts"                ;
+import type { ResultEnvelope                          } from "@/engine/contracts/file-result.ts"            ;
+import      { PYTHON_ALIGNER                          } from "@/engine/languages/python/core/03_profile.ts" ;
 
 const roots: string[] = []                                                               ;
 const PRESET          = resolve(import.meta.dir, "../product/rules/presets/recommended") ;
@@ -67,7 +67,7 @@ afterEach(() => {
 describe("project target selection", () => {
 	test("the shared align CLI accepts lists, repeated file options and literal first operands", () => {
 		const root   = workspace()                                                                                        ;
-		const script = resolve(import.meta.dir, "../product/engine/inspection/languages/python/tools/02_align-tables.ts") ;
+		const script = resolve(import.meta.dir, "../product/engine/languages/python/tools/02_align-tables.ts") ;
 		const paths  = ["--write", "src/second.py", "src/third.py"]                                                       ;
 		for (const path of paths) file(root, path);
 

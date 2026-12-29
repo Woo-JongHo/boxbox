@@ -1,7 +1,7 @@
-import      { INTERFACE_RULE          } from "@/engine/rules/approval-bundle.ts"   ;
-import type { ApprovalResult          } from "@/engine/rules/registry.ts"          ;
-import type { FileResult, ResultGroup } from "@/engine/results/file-result.ts"     ;
-import type { SkippedAlignmentGroup   } from "@/engine/changes/selective-align.ts" ;
+import      { INTERFACE_RULE          } from "@/engine/rules/approval/approval-bundle.ts"   ;
+import type { ApprovalResult          } from "@/engine/rules/registry/registry.ts"          ;
+import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"     ;
+import type { SkippedAlignmentGroup   } from "@/engine/changes/writing/selective-align.ts" ;
 
 export type RecoveryCategory = "alignment" | "approval" | "structural-prerequisite" | "safety" | "syntax" | "unsupported" | "tool";
 

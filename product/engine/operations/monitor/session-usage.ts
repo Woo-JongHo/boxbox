@@ -66,16 +66,16 @@ type Json = Record<string, unknown>;
 
 const EMPTY: Totals = { turns: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 };
 
-const asRecord = (value: unknown): Json | undefined => value && typeof value === "object" && !Array.isArray(value) ? value as Json : undefined ;
-const asNumber = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? value : 0                                   ;
-const asText   = (value: unknown): string => typeof value === "string" ? value : ""                                                            ;
+const asRecord = (value: unknown): Json | undefined => value && typeof value === "object" && !Array.isArray(value) ? value as Json : undefined;
+const asNumber = (value: unknown): number => typeof value === "number" && Number.isFinite(value) ? value : 0;
+const asText   = (value: unknown): string => typeof value === "string" ? value : "";
 
 /**
  * Engine commands in the forms they appear: the plugin launcher, the CLI entry, and the Windows bridge
  * `node -e "$B" -- <command>` (or the same script inline) that the generated skill uses. One shell call may run several of them.
  */
-const ENGINE_COMMAND = /(?:\b(?:boxbox(?:\.mjs)?|entry\.ts|(?:00_)?cli\.ts)['"]?|-e\s+"\$\w+"\s+--|-e\s+(?:"[^"]*spawnSync[^"]*"|'[^']*spawnSync[^']*')\s+--)\s+(check|guide|format|align|doctor|run|status|hook|init)\b/gu ;
-const ALIGNER_SCRIPT = /(?:06_align-tables(?:\.ts|[\\/]index\.ts)|(?:07|02)_align-tables\.ts)/u                                                                                                                             ;
+const ENGINE_COMMAND = /(?:\b(?:boxbox(?:\.mjs)?|entry\.ts|(?:00_)?cli\.ts)['"]?|-e\s+"\$\w+"\s+--|-e\s+(?:"[^"]*spawnSync[^"]*"|'[^']*spawnSync[^']*')\s+--)\s+(check|guide|format|align|doctor|run|status|hook|init)\b/gu;
+const ALIGNER_SCRIPT = /(?:06_align-tables(?:\.ts|[\\/]index\.ts)|(?:07|02)_align-tables\.ts)/u;
 
 /** Names every BoxBox step a tool call belongs to, in command order; a call that is none of them is `other`. */
 export function categoriesOf(tool: string, input: unknown): readonly string[] {
@@ -83,8 +83,8 @@ export function categoriesOf(tool: string, input: unknown): readonly string[] {
 	if (tool === "Skill" && /boxbox/iu.test(asText(fields.skill))                      ) return ["boxbox:skill"]    ;
 	if (tool === "Agent" && /readability-inspector/u.test(asText(fields.subagent_type))) return ["boxbox:inspector"] ;
 	if (tool !== "Bash"                                                                ) return ["other"]           ;
-	const command = asText(fields.command)                                                   ;
-	const engine  = [...command.matchAll(ENGINE_COMMAND)].map(match => `boxbox:${match[1]}`) ;
+	const command = asText(fields.command);
+	const engine  = [...command.matchAll(ENGINE_COMMAND)].map(match => `boxbox:${match[1]}`);
 	if (engine.length)                                                                   return engine ;
 	return ALIGNER_SCRIPT.test(command) ? ["boxbox:aligner"] : ["other"];
 }
@@ -139,8 +139,8 @@ export function sessionUsage(lines: Iterable<string>): SessionUsage {
 			const model = asText  (message.model) ;
 			const usage = asRecord(message.usage) ;
 			if (!usage || model === "<synthetic>") continue;
-			const id = asText(message.id) || asText(entry.uuid) ;
-			let turn = turns.get(id)                            ;
+			const id = asText(message.id) || asText(entry.uuid);
+			let turn = turns.get(id);
 
 			if (turn) {
 				turn.usage = {
@@ -194,14 +194,14 @@ export function sessionUsage(lines: Iterable<string>): SessionUsage {
 			hooks.set(key, { count: seen.count + 1, tokens: seen.tokens + estimateTokens(text) });
 		}
 	}
-	let total        : Totals                        = EMPTY                                                                                       ;
-	let subagent     : Totals                        = EMPTY                                                                                       ;
-	const byModel    : Record<string, Totals>        = {}                                                                                          ;
-	const byCategory : Record<string, CategoryUsage> = {}                                                                                          ;
-	const label                                      = (turn: Turn, category: string): string => `${turn.sidechain ? "subagent/" : ""}${category}` ;
+	let total        : Totals                        = EMPTY;
+	let subagent     : Totals                        = EMPTY;
+	const byModel    : Record<string, Totals>        = {};
+	const byCategory : Record<string, CategoryUsage> = {};
+	const label                                      = (turn: Turn, category: string): string => `${turn.sidechain ? "subagent/" : ""}${category}`;
 	for (const turn of turns.values()) {
-		const model = turn.effort ? `${turn.model}:${turn.effort}` : turn.model                                                  ;
-		const step  = label(turn, turn.calls.flatMap(call => call.categories).find(category => category !== "other") ?? "other") ;
+		const model = turn.effort ? `${turn.model}:${turn.effort}` : turn.model;
+		const step  = label(turn, turn.calls.flatMap(call => call.categories).find(category => category !== "other") ?? "other");
 		total          = add(total, turn.usage)                                ;
 		subagent       = turn.sidechain ? add(subagent, turn.usage) : subagent ;
 		byModel[model] = add(byModel[model] ?? EMPTY, turn.usage)              ;
@@ -225,15 +225,15 @@ export function sessionUsage(lines: Iterable<string>): SessionUsage {
 
 /** A session file plus the records of the subagents it started, which sit in a folder named like the session. */
 export function sessionLines(path: string): string[] {
-	const folder = join(path.replace(/\.jsonl$/u, ""), "subagents")                                                                             ;
-	const extra  = existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith(".jsonl")).sort().map(name => join(folder, name)) : [] ;
+	const folder = join(path.replace(/\.jsonl$/u, ""), "subagents");
+	const extra  = existsSync(folder) ? readdirSync(folder).filter(name => name.endsWith(".jsonl")).sort().map(name => join(folder, name)) : [];
 	return [path, ...extra].flatMap(file => readFileSync(file, "utf8").split("\n"));
 }
 
 export function formatUsage(usage: SessionUsage): string {
-	const number = (value: number): string => value.toLocaleString("en-US")                                                                                                                                                                                                                                                                                                                                                    ;
-	const rows   = (record: Readonly<Record<string, Totals>>): string[] => Object.entries(record).sort((left, right) => right[1].output - left[1].output).map(([name, row]) => `  ${name.padEnd(34)} turns=${number(row.turns).padStart(5)} input=${number(row.input).padStart(8)} cacheRead=${number(row.cacheRead).padStart(11)} cacheWrite=${number(row.cacheWrite).padStart(9)} output=${number(row.output).padStart(8)}`) ;
-	const lines  = [`session ${usage.session ?? "unknown"}`, "total", ...rows({ all: usage.total }), ...(usage.subagent.turns ? ["of which subagents", ...rows({ subagents: usage.subagent })] : []), "by model:effort", ...rows(usage.byModel), "by step (a turn counts under its BoxBox call, else other; subagent turns are prefixed)", ...rows(usage.byCategory)]                                                          ;
+	const number = (value: number): string => value.toLocaleString("en-US");
+	const rows   = (record: Readonly<Record<string, Totals>>): string[] => Object.entries(record).sort((left, right) => right[1].output - left[1].output).map(([name, row]) => `  ${name.padEnd(34)} turns=${number(row.turns).padStart(5)} input=${number(row.input).padStart(8)} cacheRead=${number(row.cacheRead).padStart(11)} cacheWrite=${number(row.cacheWrite).padStart(9)} output=${number(row.output).padStart(8)}`);
+	const lines  = [`session ${usage.session ?? "unknown"}`, "total", ...rows({ all: usage.total }), ...(usage.subagent.turns ? ["of which subagents", ...rows({ subagents: usage.subagent })] : []), "by model:effort", ...rows(usage.byModel), "by step (a turn counts under its BoxBox call, else other; subagent turns are prefixed)", ...rows(usage.byCategory)];
 	for (const [category, row] of Object.entries(usage.byCategory).filter(([name]) => !name.endsWith("other"))) lines.push(`  ${category.padEnd(34)} calls=${number(row.calls).padStart(5)} resultTokens(est)=${number(row.resultTokens)}`);
 	for (const [event, row] of Object.entries(usage.hooks)) lines.push(`  hook ${event.padEnd(29)} count=${number(row.count).padStart(5)} tokens(est)=${number(row.tokens)}`);
 	for (const note of usage.notes) lines.push(`note: ${note}`);
@@ -269,10 +269,10 @@ export function codexSessionUsage(lines: Iterable<string>): HostSessionUsage {
 			if (callId) seenCalls.add(callId);
 			let input: unknown;
 			try { input = JSON.parse(asText(payload.arguments)); } catch { input = undefined; }
-			const fields   = asRecord(input)                                                                                        ;
-			const name     = asText(payload.name)                                                                                   ;
-			const category = categoryOf(name.endsWith("exec_command") ? "Bash" : name, { command: fields?.command ?? fields?.cmd }) ;
-			const seen     = byCategory[category] ?? FRESH                                                                          ;
+			const fields   = asRecord(input);
+			const name     = asText(payload.name);
+			const category = categoryOf(name.endsWith("exec_command") ? "Bash" : name, { command: fields?.command ?? fields?.cmd });
+			const seen     = byCategory[category] ?? FRESH;
 			byCategory[category] = { ...seen, calls: seen.calls + 1 };
 		}
 		if (entry.type !== "event_msg" || payload.type !== "token_count") continue;
@@ -283,8 +283,8 @@ export function codexSessionUsage(lines: Iterable<string>): HostSessionUsage {
 		if (!values.every(value => Number.isSafeInteger(value) && (value as number) >= 0)) continue;
 		const current: Totals = { turns: 0, input: Number(usage.input_tokens), cacheRead: Number(usage.cached_input_tokens ?? 0), cacheWrite: Number(usage.cache_write_input_tokens ?? 0), output: Number(usage.output_tokens) };
 		if (current.cacheRead > current.input) continue;
-		const decreased = previous !== undefined && (current.input < previous.input || current.cacheRead < previous.cacheRead || current.cacheWrite < previous.cacheWrite || current.output < previous.output) ;
-		const base      = decreased ? EMPTY : previous ?? EMPTY                                                                                                                                                ;
+		const decreased = previous !== undefined && (current.input < previous.input || current.cacheRead < previous.cacheRead || current.cacheWrite < previous.cacheWrite || current.output < previous.output);
+		const base      = decreased ? EMPTY : previous ?? EMPTY;
 		const delta: Totals = {
 			turns      : current.input !== base.input || current.output !== base.output || current.cacheRead !== base.cacheRead ? 1 : 0 ,
 			input      : current.input - base.input - (current.cacheRead - base.cacheRead)                                              ,

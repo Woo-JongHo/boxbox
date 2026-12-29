@@ -29,10 +29,10 @@ import      {
               hookTarget                ,
               newFileGuide              ,
               postMessage               ,
-              sessionGuide              ,
-              type HookInput            ,
+              sessionGuide
                                           } from "@/engine/results/authoring-hook.ts" ;
-import type { Report                      } from "@/engine/results/report.ts"         ;
+import type { HookInput                   } from "@/engine/results/authoring-hook.ts" ;
+import type { Report                      } from "@/engine/pipeline/10_report.ts"     ;
 import      { appendUsage, estimateTokens } from "@/engine/results/usage.ts"          ;
 
 const CHARTER = ruleData     ("references/charter.md"                   ) ;
@@ -70,9 +70,9 @@ function pre(input: HookInput, project: string): void {
 	const target = hookTarget(input);
 	if (!target || !input.tool_use_id) return;
 
-	const cache    = cacheDir(project)                                                      ;
-	const baseline = join(cache, "baseline", `${input.tool_use_id}${extname(target.file)}`) ;
-	const isNew    = !existsSync(target.file)                                               ;
+	const cache    = cacheDir(project);
+	const baseline = join(cache, "baseline", `${input.tool_use_id}${extname(target.file)}`);
+	const isNew    = !existsSync(target.file);
 	if (isNew) writeFileSync(`${baseline}.none`, "");
 	else writeFileSync(baseline, readFileSync(target.file));
 
@@ -87,12 +87,12 @@ function post(input: HookInput, project: string): void {
 	const target = hookTarget(input);
 	if (!target || !input.tool_use_id || !existsSync(target.file)) return;
 
-	const started  = Date.now()                                                                                                                  ;
-	const cache    = cacheDir(project)                                                                                                           ;
-	const saved    = join(cache, "baseline", `${input.tool_use_id}${extname(target.file)}`)                                                      ;
-	const baseline = existsSync(saved) ? relative(project, saved) : "none"                                                                       ;
-	const file     = relative(project, target.file)                                                                                              ;
-	const run      = spawnSync(process.execPath, [REPORT, "--file", file, "--baseline", baseline, "--json"], { cwd: project, encoding: "utf8" }) ;
+	const started  = Date.now();
+	const cache    = cacheDir(project);
+	const saved    = join(cache, "baseline", `${input.tool_use_id}${extname(target.file)}`);
+	const baseline = existsSync(saved) ? relative(project, saved) : "none";
+	const file     = relative(project, target.file);
+	const run      = spawnSync(process.execPath, [REPORT, "--file", file, "--baseline", baseline, "--json"], { cwd: project, encoding: "utf8" });
 
 	rmSync(saved, { force: true });
 	rmSync(`${saved}.none`, { force: true });

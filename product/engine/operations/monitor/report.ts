@@ -74,10 +74,10 @@ export interface MonitorOptions {
 	readonly home?       : string;
 }
 
-const MAX_RECORD_BYTES = 64 * 1024 * 1024                                                                                                                                          ;
-const MAX_RECORDS      = 2000                                                                                                                                                      ;
-const hash             = (text: string): string => createHash("sha256").update(text).digest("hex")                                                                                 ;
-const record           = (value: unknown): Record<string, unknown> | null => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null ;
+const MAX_RECORD_BYTES = 64 * 1024 * 1024;
+const MAX_RECORDS      = 2000;
+const hash             = (text: string): string => createHash("sha256").update(text).digest("hex");
+const record           = (value: unknown): Record<string, unknown> | null => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const inside = (parent: string, child: string): boolean => {
 	const path = relative(parent, child);
 	return path === "" || path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
@@ -90,8 +90,8 @@ function directory(path: string, create: boolean, boundary = path): boolean {
 	if (!inside(owner, target)) throw new Error("Monitor directory leaves its owned boundary");
 	const parent = physicalPath(dirname(owner));
 	if (create) mkdirSync(parent, { recursive: true, mode: 0o700 });
-	let current = join(parent, basename(owner))                      ;
-	const parts = relative(owner, target).split(sep).filter(Boolean) ;
+	let current = join(parent, basename(owner));
+	const parts = relative(owner, target).split(sep).filter(Boolean);
 	for (let index = 0; index <= parts.length; index += 1) {
 		if (index > 0) current = join(current, parts[index - 1]!);
 		let status;
@@ -205,9 +205,9 @@ export function monitorReceiptSummary(path: string): MonitorReceipt {
 
 /** Build a current-project report without writing sources, session records or plugin data. */
 export function buildMonitorReport(options: MonitorOptions): MonitorReport {
-	const root = realpathSync(options.root)                          ;
-	const data = pluginData(options.root, options.pluginData, false) ;
-	const home = options.home ?? homedir()                           ;
+	const root = realpathSync(options.root);
+	const data = pluginData(options.root, options.pluginData, false);
+	const home = options.home ?? homedir();
 	const sourceRoot = options.host === "claude"
 		? join(options.home ? join(home, ".claude") : process.env.CLAUDE_CONFIG_DIR ?? join(home, ".claude"), "projects")
 		: join(options.home ? join(home, ".codex") : process.env.CODEX_HOME ?? join(home, ".codex"), "sessions");
@@ -215,8 +215,8 @@ export function buildMonitorReport(options: MonitorOptions): MonitorReport {
 	let sources: readonly string[];
 	try { sources = options.recordPaths ?? sessionFiles(sourceRoot, options.host === "claude" ? 1 : 4); }
 	catch { sources = []; unreadableRecords += 1; }
-	const sessions   = new Map<string, { id: string; usage: HostSessionUsage | null }>() ;
-	const recordedAt = new Map<string, number>()                                         ;
+	const sessions   = new Map<string, { id: string; usage: HostSessionUsage | null }>();
+	const recordedAt = new Map<string, number>();
 	for (const path of sources) {
 		try {
 			if (!sessionProject(recordHeader(path), root)) continue;
@@ -242,10 +242,10 @@ export function buildMonitorReport(options: MonitorOptions): MonitorReport {
 	let currentFootprints : LifecycleBaselineV2 | undefined   ;
 	const rows            : MonitorSession[] = []             ;
 	for (const [key, session] of sessions) {
-		let footprint  : MonitorSession["footprint"] = { available: false, files: [], totals: null } ;
-		let unreadable                               = 0                                             ;
-		const receipts : MonitorReceipt[]            = []                                            ;
-		const folder                                 = join(namespace, key)                          ;
+		let footprint  : MonitorSession["footprint"] = { available: false, files: [], totals: null };
+		let unreadable                               = 0;
+		const receipts : MonitorReceipt[]            = [];
+		const folder                                 = join(namespace, key);
 		if (directory(folder, false, data)) {
 			for (const entry of readdirSync(folder, { withFileTypes: true })) {
 				if (!entry.name.endsWith(".json")) continue;
@@ -266,8 +266,8 @@ export function buildMonitorReport(options: MonitorOptions): MonitorReport {
 	}
 	const timeOf = (session: MonitorSession): number => Date.parse(session.receipts.at(-1)?.at ?? "") || recordedAt.get(session.id) || 0;
 	rows.sort((a, b) => timeOf(b) - timeOf(a) || a.id.localeCompare(b.id));
-	const names   = [...new Set(rows.flatMap(row => row.footprint.files.map(file => file.file)))].sort() ;
-	const aliases = new Map(names.map((name, index) => [name, `file-${index + 1}`]))                     ;
+	const names   = [...new Set(rows.flatMap(row => row.footprint.files.map(file => file.file)))].sort();
+	const aliases = new Map(names.map((name, index) => [name, `file-${index + 1}`]));
 	const outputSessions = options.noPaths ? rows.map(row => ({
 		...row,
 		footprint: { ...row.footprint, files: row.footprint.files.map(file => ({ ...file, file: aliases.get(file.file)! })) },
@@ -300,19 +300,19 @@ export function buildMonitorReport(options: MonitorOptions): MonitorReport {
 	};
 }
 
-const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!)                                                                                                                                      ;
-const table      = (headers: readonly string[], rows: readonly (readonly unknown[])[]): string => `<table><thead><tr>${headers.map(value => `<th>${escapeHtml(value)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(value => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table>` ;
+const escapeHtml = (value: unknown): string => String(value ?? "").replace(/[&<>"']/gu, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+const table      = (headers: readonly string[], rows: readonly (readonly unknown[])[]): string => `<table><thead><tr>${headers.map(value => `<th>${escapeHtml(value)}</th>`).join("")}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(value => `<td>${escapeHtml(value)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
 
 /** Self-contained local HTML. Every dynamic string is escaped and no remote assets are loaded. */
 export function renderMonitorHtml(report: MonitorReport): string {
-	const tokenHeaders = ["Model:effort", "Turns/events", "Fresh input", "Cache read", "Cache write", "Output"]                                      ;
-	const total        = report.totals                                                                                                               ;
-	const summary      = table(tokenHeaders, [["All readable sessions", total.turns, total.input, total.cacheRead, total.cacheWrite, total.output]]) ;
+	const tokenHeaders = ["Model:effort", "Turns/events", "Fresh input", "Cache read", "Cache write", "Output"];
+	const total        = report.totals;
+	const summary      = table(tokenHeaders, [["All readable sessions", total.turns, total.input, total.cacheRead, total.cacheWrite, total.output]]);
 	const sessions = report.sessions.map(session => {
-		const usage  = session.usage                                                                                                                                             ;
-		const totals = usage ? Object.entries(usage.byModel).map(([model, value]) => [model, value.turns, value.input, value.cacheRead, value.cacheWrite, value.output]) : []    ;
-		const steps  = usage ? Object.entries(usage.byCategory).map(([step, value]) => [step, value.calls, value.input, value.cacheRead, value.output, value.resultTokens]) : [] ;
-		const hooks  = Object.entries(usage?.hooks ?? {}).map(([event, value]) => [event, value.count, value.tokens])                                                            ;
+		const usage  = session.usage;
+		const totals = usage ? Object.entries(usage.byModel).map(([model, value]) => [model, value.turns, value.input, value.cacheRead, value.cacheWrite, value.output]) : [];
+		const steps  = usage ? Object.entries(usage.byCategory).map(([step, value]) => [step, value.calls, value.input, value.cacheRead, value.output, value.resultTokens]) : [];
+		const hooks  = Object.entries(usage?.hooks ?? {}).map(([event, value]) => [event, value.count, value.tokens]);
 		const files = session.footprint.files.map(file => [
 			file.file,
 			file.change,
@@ -322,8 +322,8 @@ export function renderMonitorHtml(report: MonitorReport): string {
 			file.after?.lines ?? "unknown",
 			file.whitespaceBytes ?? "unattributed",
 		]);
-		const receipts  = session.receipts.map(value => [value.event, value.state, value.at ?? "unknown", value.legacy, value.coverage?.changedFiles ?? "unknown", value.coverage?.groups ?? "unknown"]) ;
-		const footprint = session.footprint.totals                                                                                                                                                       ;
+		const receipts  = session.receipts.map(value => [value.event, value.state, value.at ?? "unknown", value.legacy, value.coverage?.changedFiles ?? "unknown", value.coverage?.groups ?? "unknown"]);
+		const footprint = session.footprint.totals;
 		const footprintTotals = footprint ? table(
 			["Bytes before", "Bytes now", "Lines before", "Lines now", "Whitespace byte delta", "Growth tokens (est.)", "Content-changed files", "Unknown files"],
 			[[footprint.beforeBytes ?? "unknown", footprint.afterBytes ?? "unknown", footprint.beforeLines ?? "unknown", footprint.afterLines ?? "unknown", footprint.whitespaceBytes, footprint.whitespaceTokensEstimated, footprint.contentChangedFiles, footprint.unknownFiles]],
@@ -364,9 +364,9 @@ export function writeMonitorReport(report: MonitorReport, options: { readonly ro
 	const data      = pluginData(options.root, options.pluginData, true)        ;
 	const requested = options.path ?? join(data, `monitor-${report.host}.html`) ;
 	if (!isAbsolute(requested)) throw new Error("Monitor HTML path must be inside plugin data");
-	const absolute     = resolve(requested)                                   ;
-	const suppliedData = resolve(options.pluginData)                          ;
-	const owner        = inside(suppliedData, absolute) ? suppliedData : data ;
+	const absolute     = resolve(requested);
+	const suppliedData = resolve(options.pluginData);
+	const owner        = inside(suppliedData, absolute) ? suppliedData : data;
 	if (!inside(owner, absolute) || absolute === owner) throw new Error("Monitor HTML path must be inside plugin data");
 	const path = join(data, relative(owner, absolute));
 	if (extname(path).toLowerCase() !== ".html") throw new Error("Monitor report destination must use a .html extension");

@@ -1,11 +1,11 @@
-import      { readFileSync, existsSync                           } from "node:fs"                                         ;
-import      { join                                 } from "node:path"                                       ;
-import      { snapshot, changed, SnapshotTimeout                    } from "@/engine/workflow/guarded-run.ts"                ;
-import type { Snapshot                             } from "@/engine/workflow/guarded-run.ts"                ;
-import type { FileResult                           } from "@/engine/results/file-result.ts"                 ;
-import      { resolveMode                          } from "@/engine/operations/mode.ts"                     ;
-import type { Mode                                 } from "@/engine/operations/mode.ts"                     ;
-import type { Workflow, SessionInput               } from "@/engine/workflow/session/state.ts"              ;
+import      { readFileSync, existsSync             } from "node:fs"                                           ;
+import      { join                                 } from "node:path"                                         ;
+import      { snapshot, changed, SnapshotTimeout   } from "@/engine/workflow/guarded-run.ts"                  ;
+import type { Snapshot                             } from "@/engine/workflow/guarded-run.ts"                  ;
+import type { FileResult                           } from "@/engine/contracts/file-result.ts"                 ;
+import      { resolveMode                          } from "@/engine/operations/mode.ts"                       ;
+import type { Mode                                 } from "@/engine/operations/mode.ts"                       ;
+import type { Workflow, SessionInput               } from "@/engine/workflow/session/state.ts"                ;
 import      {
               missingPath                        ,
               sessionRoot                        ,
@@ -13,22 +13,23 @@ import      {
               sessionKey                         ,
               readWorkflow                       ,
               sessionIdentity
-                                                   } from "@/engine/workflow/session/state.ts"              ;
+                                                   } from "@/engine/workflow/session/state.ts"                ;
 import      {
               authorComparisons                  ,
               sessionRanges                      ,
               snapshotExclusions                 ,
               sessionChanges
-                                                   } from "@/engine/workflow/session/baseline.ts"           ;
-import type { Inspection                           } from "@/engine/inspection/cache/session-inspection.ts" ;
-import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/cache/session-inspection.ts" ;
+                                                   } from "@/engine/workflow/session/baseline.ts"             ;
+import type { Inspection                           } from "@/engine/inspection/context/session-inspection.ts" ;
+import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/context/session-inspection.ts" ;
 import      { recordInspection                     } from "@/engine/results/receipts.ts"                    ;
 import      { summarizeInspection                  } from "@/engine/results/summary.ts"                     ;
 import type { HookResponse                         } from "@/engine/results/feedback.ts"                    ;
 import      { alignmentSummary, sessionFeedback } from "@/engine/results/feedback.ts"           ;
 import { newEditLines, type EditRows } from "@/engine/workflow/session/edit-scope.ts";
 
-import { representative, type Comparison } from "@/engine/results/comparison.ts";
+import      { representative                       } from "@/engine/results/comparison.ts"                    ;
+import type { Comparison                           } from "@/engine/results/comparison.ts"                    ;
 
 export interface LifecycleHookOptions {
 	readonly version?       : string                                                                         ;
@@ -54,17 +55,17 @@ export async function runSessionEvent(
 	inspect   : Inspection         ,
 	options   : LifecycleHookOptions
 ): Promise<HookResponse> {
-	const progress : InspectionProgress = { aligned: [], comparisons: [], workflow: "quiet" } ;
-	let setting    : Mode               = "check"                                             ;
+	const progress : InspectionProgress = { aligned: [], comparisons: [], workflow: "quiet" };
+	let setting    : Mode               = "check";
 
 	try {
 		const input = readInput();
 		if (mode === "approval" && (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string" || !input.prompt.startsWith("BoxBox "))) {
 			return {};
 		}
-		const identity = sessionIdentity(given, input)                                                    ;
-		const root     = options.scopedSnapshot ? identity.root : sessionRoot(identity.root, identity.id) ;
-		const id       = identity.id                                                                      ;
+		const identity = sessionIdentity(given, input);
+		const root     = options.scopedSnapshot ? identity.root : sessionRoot(identity.root, identity.id);
+		const id       = identity.id;
 		setting = resolveMode(root);
 		if (setting === "off") return {};
 
@@ -91,8 +92,8 @@ export async function runSessionEvent(
 			const summary  = alignmentSummary (progress.aligned) ;
 			return summary ? { ...response, systemMessage: summary } : response;
 		}
-		const reason  = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}` ;
-		const summary = alignmentSummary(progress.aligned)                                               ;
+		const reason  = `[boxbox] hook error: ${error instanceof Error ? error.message : String(error)}`;
+		const summary = alignmentSummary(progress.aligned);
 		if (summary) return { systemMessage: summary, context: reason };
 		// Explicit modes report infrastructure failures.
 		const silent = setting === "auto" && (progress.workflow === "quiet" || mode === "stop");
@@ -146,7 +147,12 @@ async function applyApprovedAlignments(
 			const saved = readFileSync(join(root, item.file), "utf8").split(/\r\n|[\r\n\u2028\u2029]/u);
 			for (const example of outcome.comparisons) {
 				const { startLine, endLine } = example;
-				if (example.actor !== "BoxBox" || example.file !== item.file || startLine < 1 || endLine < startLine) continue;
+				if (
+				       example.actor !== "BoxBox"
+				    || example.file  !== item.file
+				    || startLine < 1
+				    || endLine < startLine
+				) continue;
 				if (!Number.isSafeInteger(startLine) || !Number.isSafeInteger(endLine) || endLine > saved.length) continue;
 				if (endLine - startLine >= 12 || !example.before || example.before.length + example.after.length > 1600) continue;
 				if (initial.slice(startLine - 1, endLine).join("\n") !== example.before) continue;
@@ -178,9 +184,9 @@ async function inspectSessionChanges(
 	const readChanges = async (retry: boolean) => {
 		const changes = sessionChanges(root, baseline, exclusions, current, options.selectedFiles);
 		const { before, after, files } = changes;
-		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext) ;
-		const latest     = current()                                                                                                           ;
-		const drift      = changed(after, latest)                                                                                              ;
+		const inspection = await inspectSessionFiles(root, directory, mode, setting, before, after, files, inspect, options.inspectionContext);
+		const latest     = current();
+		const drift      = changed(after, latest);
 		if (retry && drift.length && drift.every(file => after[file] && !latest[file])) return null;
 		if (drift.length) throw new Error("Source changed during check");
 

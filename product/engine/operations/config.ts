@@ -9,8 +9,8 @@ import      {
 import      { homedir                            } from "node:os"     ;
 import      { dirname, isAbsolute, join, resolve } from "node:path"   ;
 
-export const PROJECT_CONFIG_SCHEMA_VERSION = 2                                                        ;
-export const PUBLIC_LANGUAGES              = ["typescript", "python", "json", "yaml", "css"] as const ;
+export const PROJECT_CONFIG_SCHEMA_VERSION = 2;
+export const PUBLIC_LANGUAGES              = ["typescript", "python", "json", "yaml", "css"] as const;
 
 export type PublicLanguage = typeof PUBLIC_LANGUAGES[number];
 
@@ -65,8 +65,8 @@ export interface ResolveConfigOptions {
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = { schemaVersion: PROJECT_CONFIG_SCHEMA_VERSION };
 
-const BASE_CONFIG        : ProjectConfig = { schemaVersion: 2, languages: PUBLIC_LANGUAGES, preset: "recommended", formatters: {} } ;
-const RECOMMENDED_CONFIG : ProjectConfig = { schemaVersion: 2 }                                                                     ;
+const BASE_CONFIG        : ProjectConfig = { schemaVersion: 2, languages: PUBLIC_LANGUAGES, preset: "recommended", formatters: {} };
+const RECOMMENDED_CONFIG : ProjectConfig = { schemaVersion: 2 };
 
 function digest(value: string): string {
 	return `sha256:${createHash("sha256").update(value).digest("hex")}`;
@@ -152,8 +152,8 @@ function readConfigFile(path: string, label: string): { readonly config: Project
 	let value: unknown;
 	try { value = JSON.parse(raw); }
 	catch (error) { throw new Error(`${path}: malformed JSON: ${error instanceof Error ? error.message : String(error)}`); }
-	const migrated =    typeof value                                     === "object"
-		            &&  value                                            !== null
+	const migrated =    typeof value === "object"
+		            &&  value !== null
 		            && !Array.isArray(value)
 		            &&  (value as Record<string, unknown>).schemaVersion === 1;
 	return { config: validateProjectConfig(value, label), raw, migrated };

@@ -10,7 +10,7 @@ import      {
                                                 } from "node:fs"                    ;
 import      { join, resolve                     } from "node:path"                  ;
 import      { tmpdir                            } from "node:os"                    ;
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts" ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts" ;
 
 const repository           = resolve(import.meta.dir, "..")                  ;
 const cli                  = join(repository, "product/packages/cli/cli.ts") ;

@@ -1,16 +1,39 @@
-import { afterEach, describe, expect, test } from "bun:test";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
-import { approvalBundleName, INTERFACE_RULE, publishApprovalBundle, readApprovalBundles, type ApprovalBundle } from "@/engine/rules/approval-bundle.ts";
-import { contentHashOf, sectionHash, type Example } from "@/engine/rules/examples.ts";
-import { APPROVAL_VERSIONS, documentResolver, evaluateApproval, loadApprovalRegistry, withApprovalBundle } from "@/engine/rules/registry.ts";
-import { lookupKeyOf } from "@/engine/inspection/tables/signature.ts";
+import      { afterEach, describe, expect, test } from "bun:test"                                   ;
+import      {
+              existsSync                      ,
+              linkSync                        ,
+              mkdirSync                       ,
+              mkdtempSync                     ,
+              readFileSync                    ,
+              readdirSync                     ,
+              rmSync                          ,
+              symlinkSync                     ,
+              writeFileSync
+                                                } from "node:fs"                                    ;
+import      { tmpdir                            } from "node:os"                                    ;
+import      { join, resolve                     } from "node:path"                                  ;
+import      { spawnSync                         } from "node:child_process"                         ;
+import      {
+              approvalBundleName              ,
+              INTERFACE_RULE                  ,
+              publishApprovalBundle           ,
+              readApprovalBundles
+                                                } from "@/engine/rules/approval/approval-bundle.ts" ;
+import type { ApprovalBundle                    } from "@/engine/rules/approval/approval-bundle.ts" ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"     ;
+import type { Example                           } from "@/engine/rules/conventions/examples.ts"     ;
+import      {
+              APPROVAL_VERSIONS               ,
+              documentResolver                ,
+              evaluateApproval                ,
+              loadApprovalRegistry            ,
+              withApprovalBundle
+                                                } from "@/engine/rules/registry/registry.ts"        ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"  ;
 
-const KEY             = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"]) ;
-const ID              = "bundle-rule"                                                                                  ;
-const roots: string[] = []                                                                                             ;
+const KEY             = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"]);
+const ID              = "bundle-rule";
+const roots: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-approval-bundle-"));
@@ -19,8 +42,8 @@ function workspace(): string {
 }
 
 function proof(file: string): ApprovalBundle {
-	const ids      = ["bundle-positive", "bundle-counter"]                                                     ;
-	const document = "# approval\n\nAlign separate interface member rows; do not expand compressed members.\n" ;
+	const ids      = ["bundle-positive", "bundle-counter"];
+	const document = "# approval\n\nAlign separate interface member rows; do not expand compressed members.\n";
 	const example = (id: string, verdict: Example["verdict"], before: string, after: string): Example => ({
 		schemaVersion: 1, id, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table",
 		patterns: ["DESCRIBE"], rules: [ID], before, after, contentHash: contentHashOf(before, after), verdict,
@@ -87,9 +110,9 @@ describe("approval bundle publication", () => {
 		const root = workspace()                ;
 		const db   = join     (root, ".boxbox") ;
 		mkdirSync(db);
-		const file       = "src/a.ts"                                                                          ;
-		const legacy     = { ...proof(file).convention, id: "legacy-rule", examples: [], status: "candidate" } ;
-		const legacyPath = join(db, "conventions.jsonl")                                                       ;
+		const file       = "src/a.ts";
+		const legacy     = { ...proof(file).convention, id: "legacy-rule", examples: [], status: "candidate" };
+		const legacyPath = join(db, "conventions.jsonl");
 		writeFileSync(legacyPath, `${JSON.stringify(legacy)}\n`);
 		const before = readFileSync(legacyPath) ;
 		const bundle = proof       (file      ) ;
@@ -148,7 +171,7 @@ describe("approval bundle publication", () => {
 		linkSync(join(namespace, name), join(namespace, ".stage-linked"));
 		writeFileSync(join(namespace, ".stage-partial"), "{broken");
 		expect(readApprovalBundles(join(root, ".boxbox"))).toHaveLength(1);
-		const modulePath = resolve  (import.meta.dir, "../product/engine/rules/approval-bundle.ts"                                                                                                                                                                                      ) ;
+		const modulePath = resolve  (import.meta.dir, "../product/engine/rules/approval/approval-bundle.ts"                                                                                                                                                                             ) ;
 		const child      = spawnSync(process.execPath, ["-e", `import { readApprovalBundles } from ${JSON.stringify(modulePath)}; console.log(JSON.stringify(readApprovalBundles(process.argv[1])));`, join(root, ".boxbox")], { cwd: resolve(import.meta.dir, ".."), encoding: "utf8" }) ;
 		expect(child.status).toBe(0);
 		expect(JSON.parse(child.stdout)).toEqual([proof("a.ts")]);
@@ -188,9 +211,9 @@ describe("approval bundle publication", () => {
 	});
 
 	test.skipIf(process.platform === "win32")("symbolic project database preserves legacy records but cannot publish bundles", async () => {
-		const root   = workspace()                                                   ;
-		const db     = workspace()                                                   ;
-		const legacy = { ...proof("a.ts").convention, status: "candidate" as const } ;
+		const root   = workspace();
+		const db     = workspace();
+		const legacy = { ...proof("a.ts").convention, status: "candidate" as const };
 		writeFileSync(join(db, "conventions.jsonl"), `${JSON.stringify(legacy)}\n`);
 		symlinkSync(db, join(root, ".boxbox"));
 		expect(load(root).conventions).toEqual([{ ...legacy, layer: "project" }]);

@@ -1,25 +1,17 @@
+import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
 import      {
-              afterEach      ,
-              describe       ,
-              expect         ,
-              test
-                               } from "bun:test"                                                               ;
-import      {
-              mkdtempSync    ,
-              readFileSync   ,
-              rmSync         ,
+              mkdtempSync                     ,
+              readFileSync                    ,
+              rmSync                          ,
               writeFileSync
-                               } from "node:fs"                                                                ;
-import      { tmpdir           } from "node:os"                                                                ;
-import      { join, resolve    } from "node:path"                                                              ;
-import      { preservesTokens  } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
-import type {
-              ResultEnvelope ,
-              ResultGroup
-                               } from "@/engine/results/file-result.ts"                                        ;
-import      { lookupKeyOf      } from "@/engine/inspection/tables/signature.ts"                                ;
+                                                } from "node:fs"                                                     ;
+import      { tmpdir                            } from "node:os"                                                     ;
+import      { join, resolve                     } from "node:path"                                                   ;
+import      { preservesTokens                   } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"                   ;
 
-const script               = resolve(import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
+const script               = resolve(import.meta.dir, "../product/engine/languages/typescript/tools/07_align-tables.ts") ;
 const workspaces: string[] = []                                                                                                     ;
 
 afterEach(() => {

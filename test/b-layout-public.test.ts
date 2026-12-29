@@ -8,20 +8,20 @@ import      {
 import      { tmpdir                            } from "node:os"                                                   ;
 import      { join, resolve                     } from "node:path"                                                 ;
 
-import      { assertAlignmentOnly               } from "@/engine/changes/alignment-only.ts"                        ;
+import      { assertAlignmentOnly               } from "@/engine/pipeline/08_verify.ts"                        ;
 import      {
               documentResolver                ,
               evaluateApproval                ,
               loadApprovalRegistry
-                                                } from "@/engine/rules/registry.ts"                                ;
-import      { runFormatPipeline                 } from "@/engine/changes/apply.ts"                                 ;
-import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts"                   ;
-import type { ResultEnvelope, ResultGroup       } from "@/engine/results/file-result.ts"                           ;
-import      { runTypeScriptAlign                } from "@/engine/inspection/languages/typescript/core/12_align.ts" ;
+                                                } from "@/engine/rules/registry/registry.ts"                                ;
+import      { runFormatPipeline                 } from "@/engine/changes/writing/apply.ts"                                 ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"                   ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
+import      { runTypeScriptAlign                } from "@/engine/changes/writing/typescript-aligner.ts" ;
 
 const root                  = resolve(import.meta.dir, "..")                                                           ;
 const preset                = join(root, "product/rules/presets/recommended")                                          ;
-const wrapScript            = join(root, "product/engine/inspection/languages/typescript/tools/08_wrap-conditions.ts") ;
+const wrapScript            = join(root, "product/engine/languages/typescript/tools/08_wrap-conditions.ts") ;
 const workspaces : string[] = []                                                                                       ;
 
 afterEach(() => {

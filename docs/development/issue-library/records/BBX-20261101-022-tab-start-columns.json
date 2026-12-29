@@ -89,7 +89,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/inspection/tables/table-engine.ts",
+      "path": "product/engine/inspection/planning/table-engine.ts",
       "note": "Shared column-width and rebuild implementation."
     },
     {

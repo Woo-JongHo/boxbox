@@ -1,6 +1,6 @@
-import type { SkippedAlignmentGroup } from "@/engine/changes/selective-align.ts" ;
-import type { PublicLanguage        } from "@/engine/operations/config.ts"       ;
-import type { RecoveryReport        } from "@/engine/results/recovery.ts"        ;
+import type { SkippedAlignmentGroup } from "@/engine/changes/writing/selective-align.ts" ;
+import type { PublicLanguage        } from "@/engine/operations/config.ts"               ;
+import type { RecoveryReport        } from "@/engine/results/recovery.ts"                ;
 
 export interface FileWorkflowRequest {
 	readonly file       : string            ;

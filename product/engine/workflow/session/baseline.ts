@@ -1,7 +1,7 @@
 import type { Comparison                               } from "@/engine/results/comparison.ts"               ;
-import type { ResultGroup                              } from "@/engine/results/file-result.ts"              ;
+import type { ResultGroup                              } from "@/engine/contracts/file-result.ts"              ;
 import type { Mode                                     } from "@/engine/operations/mode.ts"                  ;
-import      { sessionExtensions                        } from "@/engine/inspection/session-extensions.ts"    ;
+import      { sessionExtensions                        } from "@/engine/inspection/context/session-extensions.ts"    ;
 import      { captureLifecycleBaseline, baselineHashes } from "@/engine/workflow/session/baseline-hashes.ts" ;
 import      { spawnSync                                } from "node:child_process"                           ;
 import      { createHash                               } from "node:crypto"                                  ;

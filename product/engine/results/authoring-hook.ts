@@ -3,7 +3,7 @@
  * and builds the text returned to the agent. It never touches files or processes — that is `product/engine/02_hook.ts`'s job.
  * The first scope is read-only: it never fixes files and reports only new alarms.
  */
-import type { Report, ReportAlarm } from "@/engine/results/report.ts";
+import type { Report, ReportAlarm } from "@/engine/pipeline/10_report.ts";
 
 /** Fields used from the input the host passes to the hook (Claude Code PreToolUse / PostToolUse). */
 export interface HookInput {
@@ -75,12 +75,12 @@ export const AGENT_ALARMS: ReadonlySet<string> = new Set(["A0", "A1", "A3", "A4"
 
 /** Text to tell the agent from the post-write report. undefined (print nothing) when there are no new alarms and no failed safety checks. */
 export function postMessage(report: Report, limit = 12): string | undefined {
-	const failed = report.checks.filter(check => check.status === "fail")                                      ;
-	const fresh  = (report.comparison?.newAlarms ?? report.alarms).filter(alarm => AGENT_ALARMS.has(alarm.id)) ;
+	const failed = report.checks.filter(check => check.status === "fail");
+	const fresh  = (report.comparison?.newAlarms ?? report.alarms).filter(alarm => AGENT_ALARMS.has(alarm.id));
 	if (failed.length === 0 && fresh.length === 0) return undefined;
 
-	const existing = report.comparison?.existingAlarms.length ?? 0                                                                                                                             ;
-	const lines    = [`[boxbox] ${report.file}: ${fresh.length} alarm(s) introduced by this edit${existing > 0 ? ` (${existing} existing alarm(s) are not this edit's responsibility)` : ""}`] ;
+	const existing = report.comparison?.existingAlarms.length ?? 0;
+	const lines    = [`[boxbox] ${report.file}: ${fresh.length} alarm(s) introduced by this edit${existing > 0 ? ` (${existing} existing alarm(s) are not this edit's responsibility)` : ""}`];
 	for (const check of failed) lines.push(`- Safety check failed ${check.id} ${check.label}: ${check.detail}`);
 	lines.push(...fresh.slice(0, limit).map(renderAlarm));
 	if (fresh.length > limit) lines.push(`- … and ${fresh.length - limit} more (bun <SKILL>/engine/01_report.ts --file ${report.file})`);

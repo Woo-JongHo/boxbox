@@ -1,9 +1,9 @@
-import      { describe, expect, test        } from "bun:test"                                                ;
-import      { maskSource                    } from "@/engine/inspection/tables/code-text.ts"                 ;
-import type { CodeSyntax                    } from "@/engine/inspection/tables/code-text.ts"                 ;
-import      { alignSource                   } from "@/engine/inspection/tables/table-engine.ts"              ;
-import type { LineProfiler, RowProfile      } from "@/engine/inspection/tables/table-engine.ts"              ;
-import      { PYTHON_ALIGNER, PYTHON_SYNTAX } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
+import      { describe, expect, test        } from "bun:test"                                     ;
+import      { maskSource                    } from "@/engine/inspection/grouping/code-text.ts"    ;
+import type { CodeSyntax                    } from "@/engine/inspection/grouping/code-text.ts"    ;
+import      { alignSource                   } from "@/engine/inspection/planning/table-engine.ts" ;
+import type { LineProfiler, RowProfile      } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER, PYTHON_SYNTAX } from "@/engine/languages/python/core/03_profile.ts" ;
 
 const SYNTAX: CodeSyntax = {
 	lineComments  : ["//"]                                    ,

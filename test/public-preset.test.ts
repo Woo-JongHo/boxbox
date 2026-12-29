@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                              ;
+import      { afterEach, describe, expect, test } from "bun:test"                               ;
 import      {
               mkdirSync                       ,
               mkdtempSync                     ,
@@ -6,13 +6,13 @@ import      {
               rmSync                          ,
               symlinkSync                     ,
               writeFileSync                   ,
-                                                } from "node:fs"                               ;
-import      { tmpdir                            } from "node:os"                               ;
-import      { join                              } from "node:path"                             ;
+                                                } from "node:fs"                                ;
+import      { tmpdir                            } from "node:os"                                ;
+import      { join                              } from "node:path"                              ;
 
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"            ;
-import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"            ;
-import      { preparePublicPreset               } from "../development/tools/public-preset.ts" ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"    ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts" ;
+import      { preparePublicPreset               } from "../development/tools/public-preset.ts"  ;
 
 const roots: string[] = [];
 

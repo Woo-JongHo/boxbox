@@ -78,9 +78,9 @@ function tokenColumn(line: string, spec: TokenSpec): number | undefined {
 function leftAnchorError(line: string, spec: LeftAnchorSpec): string | undefined {
 	const openingIndex = tokenIndex(line, spec);
 	if (openingIndex === undefined)                           return undefined;
-	const contentStart = openingIndex + spec.token.length                                      ;
-	const closingIndex = line.indexOf(spec.closingToken, contentStart)                         ;
-	const content      = line.slice(contentStart, closingIndex < 0 ? undefined : closingIndex) ;
+	const contentStart = openingIndex + spec.token.length;
+	const closingIndex = line.indexOf(spec.closingToken, contentStart);
+	const content      = line.slice(contentStart, closingIndex < 0 ? undefined : closingIndex);
 	if (!content.trim()                                     ) return undefined;
 	if (!content.startsWith(" ")                            ) return "missing a single space after the opening boundary";
 	if (content.startsWith("  ") || content.startsWith("\t")) return "more than one space before the content";
@@ -145,8 +145,8 @@ for (const lineNumber of [...lineFilter].sort((left, right) => left - right)) {
 	const measurements = tokenSpecs.flatMap(spec => {
 		const column = tokenColumn(line, spec);
 		if (column === undefined) return [];
-		const label  = `${spec.token}${spec.occurrence === 1 ? "" : `#${spec.occurrence}`}` ;
-		const wanted = expected.get(label)                                                  ;
+		const label  = `${spec.token}${spec.occurrence === 1 ? "" : `#${spec.occurrence}`}`;
+		const wanted = expected.get(label);
 		if (wanted !== undefined && wanted !== column) failed = true;
 		return [`${label}=${column}${wanted !== undefined && wanted !== column ? `(!=${wanted})` : ""}`];
 	});
@@ -161,14 +161,14 @@ for (const lineNumber of [...lineFilter].sort((left, right) => left - right)) {
 	const centerMeasurements = centerCellSpecs.flatMap(spec => {
 		const content = cellContent(line, spec);
 		if (content === undefined || content.trim().length === 0) return [];
-		const expectedWidth = centerWidths.get(`${spec.token}#${spec.occurrence}`) ?? 0 ;
-		const value         = content.trim()                                            ;
-		const valueStart    = content.indexOf(value)                                    ;
-		const leftWidth     = displayWidth(content.slice(0, valueStart))                ;
-		const rightWidth    = displayWidth(content.slice(valueStart + value.length))    ;
-		const cellWidth     = displayWidth(content)                                     ;
-		const centered      = Math.abs(leftWidth - rightWidth) <= 1                     ;
-		const minimal       = cellWidth === expectedWidth                               ;
+		const expectedWidth = centerWidths.get(`${spec.token}#${spec.occurrence}`) ?? 0;
+		const value         = content.trim();
+		const valueStart    = content.indexOf(value);
+		const leftWidth     = displayWidth(content.slice(0, valueStart));
+		const rightWidth    = displayWidth(content.slice(valueStart + value.length));
+		const cellWidth     = displayWidth(content);
+		const centered      = Math.abs(leftWidth - rightWidth) <= 1;
+		const minimal       = cellWidth === expectedWidth;
 		if (!centered || !minimal) failed = true;
 		const label = `${spec.token}${spec.occurrence === 1 ? "" : `#${spec.occurrence}`}`;
 		return [`center(${label})=${centered && minimal ? "ok" : `fail:width=${cellWidth}/${expectedWidth},padding=${leftWidth}/${rightWidth}`}`];

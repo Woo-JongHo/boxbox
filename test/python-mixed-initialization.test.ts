@@ -1,14 +1,14 @@
-import      { expect, test           } from "bun:test"                                                ;
-import      { lookupKeyOf            } from "@/engine/inspection/tables/signature.ts"                 ;
-import      { alignSource            } from "@/engine/inspection/tables/table-engine.ts"              ;
-import      { changedLines           } from "@/engine/changes/preservation.ts"                        ;
+import      { expect, test           } from "bun:test"                                      ;
+import      { lookupKeyOf            } from "@/engine/inspection/grouping/signature.ts"     ;
+import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"  ;
+import      { changedLines           } from "@/engine/changes/preservation/preservation.ts" ;
 import      {
               documentResolver     ,
               evaluateApproval     ,
               loadApprovalRegistry
-                                     } from "@/engine/rules/registry.ts"                              ;
-import      { PYTHON_ALIGNER         } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
-import      { join                   } from "node:path"                                               ;
+                                     } from "@/engine/rules/registry/registry.ts"           ;
+import      { PYTHON_ALIGNER         } from "@/engine/languages/python/core/03_profile.ts"  ;
+import      { join                   } from "node:path"                                     ;
 
 const SOURCE = [
 	"def info():",

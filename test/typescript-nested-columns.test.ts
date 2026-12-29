@@ -1,13 +1,13 @@
-import      { expect, test            } from "bun:test"                                                  ;
+import      { expect, test            } from "bun:test"                                 ;
 import      {
               mkdtempSync           ,
               readFileSync          ,
               rmSync                ,
               writeFileSync
-                                      } from "node:fs"                                                   ;
-import      { tmpdir                  } from "node:os"                                                   ;
-import      { join                    } from "node:path"                                                 ;
-import      { planTypeScriptAlignment } from "@/engine/inspection/languages/typescript/core/12_align.ts" ;
+                                      } from "node:fs"                                  ;
+import      { tmpdir                  } from "node:os"                                  ;
+import      { join                    } from "node:path"                                ;
+import      { planTypeScriptAlignment } from "@/engine/languages/typescript/06_plan.ts" ;
 
 async function suggestions(lines: string[], kind = "nested-expression-columns") {
 	const root = mkdtempSync(join(tmpdir(), "nested-columns-")) ;
@@ -212,4 +212,18 @@ test("ignores ordinary JSX, attribute-only complexity and separate child rows", 
 		"</aside>;",
 	], "jsx-children-compressed");
 	expect(groups).toEqual([]);
+});
+
+test("long single-line callback blocks receive advice without edits", async () => {
+	const rows = [
+		'const timer = setTimeout(() => { signal.removeEventListener("abort", onAbort); resolvePendingOperation(); }, 50);',
+		"const short = () => { start(); end(); };",
+		'const literal = "fake callback () => { first(); second(); third(); }";',
+		"const expanded = () => {",
+		"  start();",
+		"  end();",
+		"};",
+	];
+	const findings = await suggestions(rows, "compressed-callback");
+	expect(findings.map(group => group.startLine)).toEqual([1]);
 });

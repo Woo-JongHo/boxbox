@@ -1,2 +1,2 @@
 #!/usr/bin/env bun
-import "@/engine/inspection/languages/python/tools/02_align-tables.ts";
+import "@/engine/languages/python/tools/02_align-tables.ts";

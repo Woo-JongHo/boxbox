@@ -14,9 +14,9 @@ import      {
 import      { tmpdir                            } from "node:os"                                 ;
 import      { join, resolve                     } from "node:path"                               ;
 
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"              ;
-import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"              ;
-import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts" ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"              ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"              ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts" ;
 
 const repository           = resolve(import.meta.dir, "..")                     ;
 const cli                  = resolve(repository, "product/packages/cli/cli.ts") ;

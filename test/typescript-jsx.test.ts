@@ -8,7 +8,7 @@ import      {
 import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
-const script = resolve(import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts");
+const script = resolve(import.meta.dir, "../product/engine/languages/typescript/tools/07_align-tables.ts");
 
 function format(rows: string[]) {
 	const root   = mkdtempSync(join(tmpdir(), "jsx-grid-"))                        ;

@@ -1,35 +1,23 @@
+import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
 import      {
-              afterEach               ,
-              describe                ,
-              expect                  ,
-              test
-                                        } from "bun:test"                                                               ;
-import      {
-              mkdtempSync             ,
-              readFileSync            ,
-              rmSync                  ,
+              mkdtempSync                     ,
+              readFileSync                    ,
+              rmSync                          ,
               writeFileSync
-                                        } from "node:fs"                                                                ;
-import      { tmpdir                    } from "node:os"                                                                ;
-import      {
-              join                    ,
-              relative                ,
-              resolve
-                                        } from "node:path"                                                              ;
+                                                } from "node:fs"                                                     ;
+import      { tmpdir                            } from "node:os"                                                     ;
+import      { join, relative, resolve           } from "node:path"                                                   ;
 
-import type {
-              ResultEnvelope          ,
-              ResultGroup
-                                        } from "@/engine/results/file-result.ts"                                        ;
-import      { displayWidth              } from "@/engine/inspection/tables/display-width.ts"                            ;
-import      { alignRows                 } from "@/engine/inspection/languages/typescript/core/12_align.ts"              ;
-import type { DetectedRow               } from "@/engine/inspection/languages/typescript/core/13_grid-kinds.ts"         ;
-import      { loadSourceFile            } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
-import      { preservesTokensWithBreaks } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
+import      { displayWidth                      } from "@/engine/inspection/measurement/display-width.ts"            ;
+import      { alignRows                         } from "@/engine/languages/typescript/core/12_align.ts"              ;
+import type { DetectedRow                       } from "@/engine/languages/typescript/core/13_grid-kinds.ts"         ;
+import      { loadSourceFile                    } from "@/engine/languages/typescript/core/15_load-source-file.ts"   ;
+import      { preservesTokensWithBreaks         } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
 
-const ROOT                  = resolve(import.meta.dir, "..")                                                           ;
-const SCRIPT                = resolve(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
-const workspaces : string[] = []                                                                                       ;
+const ROOT                  = resolve(import.meta.dir, "..");
+const SCRIPT                = resolve(ROOT, "product/engine/languages/typescript/tools/07_align-tables.ts");
+const workspaces : string[] = [];
 
 interface Aligned {
 	readonly before       : string                 ;
@@ -129,8 +117,8 @@ describe("TypeScript B-layout regions", () => {
 			"}",
 			"",
 		].join(newline);
-		const result = run(source)                                                              ;
-		const fields = result.text.split(newline).filter(line => line.startsWith("\treadonly")) ;
+		const result = run(source);
+		const fields = result.text.split(newline).filter(line => line.startsWith("\treadonly"));
 
 		expect(group(result, "documented-data-members").rows).toBe(3);
 		expect(axisNames(group(result, "documented-data-members"))).toEqual(["colon", "member-type", "semicolon"]);
@@ -177,8 +165,8 @@ describe("TypeScript B-layout regions", () => {
 			"}",
 			"",
 		].join("\n");
-		const result = run(source)                                                           ;
-		const fields = result.text.split("\n").filter(line => line.startsWith("\treadonly")) ;
+		const result = run(source);
+		const fields = result.text.split("\n").filter(line => line.startsWith("\treadonly"));
 
 		expect(group(result, "documented-data-members").rows                          ).toBe   (6                ) ;
 		expect(group(result, "documented-data-members").state                         ).toBe   ("PASS"           ) ;
@@ -206,9 +194,9 @@ describe("TypeScript B-layout regions", () => {
 			"}",
 			"",
 		].join("\n");
-		const result = run(source)                                                                               ;
-		const runs   = result.groups.filter(candidate => candidate.kind === "documented-data-members")           ;
-		const fields = result.text.split("\n").filter(line => /^\t(?:readonly |x |count |enabled )/u.test(line)) ;
+		const result = run(source);
+		const runs   = result.groups.filter(candidate => candidate.kind === "documented-data-members");
+		const fields = result.text.split("\n").filter(line => /^\t(?:readonly |x |count |enabled )/u.test(line));
 
 		expect(runs.map(candidate => candidate.rows)                                  ).toEqual     ([3, 3]            ) ;
 		expect(runs.map(candidate => candidate.state)                                 ).toEqual     (["PASS", "PASS"]  ) ;
@@ -252,10 +240,10 @@ describe("TypeScript B-layout regions", () => {
 			"}",
 			"",
 		].join("\n");
-		const result     = run(source)                                                                     ;
-		const documented = result.groups.filter(candidate => candidate.kind === "documented-data-members") ;
-		const ordinary   = result.groups.filter(candidate => candidate.kind === "interface-members"      ) ;
-		const fields     = result.text.split("\n").filter(line => line.startsWith("\treadonly"))           ;
+		const result     = run(source);
+		const documented = result.groups.filter(candidate => candidate.kind === "documented-data-members");
+		const ordinary   = result.groups.filter(candidate => candidate.kind === "interface-members"      );
+		const fields     = result.text.split("\n").filter(line => line.startsWith("\treadonly"));
 
 		expect(documented.map(candidate => candidate.rows)).toEqual     ([3]                   ) ;
 		expect(ordinary.map(candidate => candidate.rows)  ).toEqual     ([3]                   ) ;
@@ -528,9 +516,9 @@ describe("TypeScript B-layout regions", () => {
 			"};",
 			"",
 		].join("\n"));
-		const object  = group(result, "object-properties")                    ;
-		const lines   = result.text.split("\n")                               ;
-		const headers = lines.slice(2, 13).filter(line => line.includes(":")) ;
+		const object  = group(result, "object-properties");
+		const lines   = result.text.split("\n");
+		const headers = lines.slice(2, 13).filter(line => line.includes(":"));
 
 		expect(object.rows                                                                 ).toBe        (10                                                                                          ) ;
 		expect(result.groups.some(candidate => candidate.kind === "registration")          ).toBe        (false                                                                                       ) ;
@@ -822,9 +810,9 @@ describe("TypeScript B-layout regions", () => {
 			"}",
 			"",
 		].join("\n"));
-		const braced = group(result, "if-headers-braced")                                                                                                                   ;
-		const guards = group(result, "guard-statements")                                                                                                                    ;
-		const braces = result.text.split("\n").slice(2, 13).filter(line => line.trimStart().startsWith("if (")).map(line => displayWidth(line.slice(0, line.indexOf("{")))) ;
+		const braced = group(result, "if-headers-braced");
+		const guards = group(result, "guard-statements");
+		const braces = result.text.split("\n").slice(2, 13).filter(line => line.trimStart().startsWith("if (")).map(line => displayWidth(line.slice(0, line.indexOf("{"))));
 
 		expect(braced.rows                                          ).toBe        (5                                                      ) ;
 		expect(axisNames(braced)                                    ).toEqual     (["if-close-paren", "if-open-brace"]                    ) ;
@@ -928,9 +916,9 @@ describe("TypeScript B-layout regions", () => {
 		const inner = group(result, "declaration-call-expressions") ;
 		const lines = result.text.split("\n").slice(3, 5)           ;
 
-		expect(outer.rows      ).toBe   (8                       ) ;
-		expect(axisNames(outer)).toEqual(["equals", "semicolon"] ) ;
-		expect(inner.rows      ).toBe   (2                       ) ;
+		expect(outer.rows      ).toBe   (8                              ) ;
+		expect(axisNames(outer)).toEqual(["equals", "semicolon"]        ) ;
+		expect(inner.rows      ).toBe   (2                              ) ;
 		expect(axisNames(inner)).toEqual([
 			"call-open-paren",
 			"call-comma1",
@@ -969,9 +957,9 @@ describe("physical-line alignment conflicts", () => {
 		const target    = join       (workspace, "sample.ts"                ) ;
 		workspaces.push(workspace);
 		writeFileSync(target, "a   b\nc   d\n");
-		const loaded = await loadSourceFile(ROOT, relative(ROOT, target))                             ;
-		const node   = loaded.source                                                                  ;
-		const row    = (boundaries: DetectedRow["boundaries"]): DetectedRow => ({ node, boundaries }) ;
+		const loaded = await loadSourceFile(ROOT, relative(ROOT, target));
+		const node   = loaded.source;
+		const row    = (boundaries: DetectedRow["boundaries"]): DetectedRow => ({ node, boundaries });
 		const cycle = alignRows(loaded.source, [
 			row([{ axis: "a", from: 1, at: 4 }, { axis: "b", from: 5, at: 5, insert: true }]),
 			row([{ axis: "b", from: 7, at: 10 }, { axis: "a", from: 11, at: 11, insert: true }]),
@@ -1033,8 +1021,8 @@ describe("object binding declarations", () => {
 	});
 
 	test("suggests a shared left edge without rewriting indentation", () => {
-		const source = "const {\n  first,\n    longerName,\n  ...rest\n} = props;" ;
-		const result = run(source)                                                 ;
+		const source = "const {\n  first,\n    longerName,\n  ...rest\n} = props;";
+		const result = run(source);
 		expect(result.text).toBe(source);
 		expect(group(result, "object-binding-indentation")).toMatchObject({ state: "SUGGEST", edits: 0 });
 	});
@@ -1044,6 +1032,23 @@ describe("object binding declarations", () => {
 		expect(run(source).text).toBe(source);
 	});
 });
+
+test("a long logical comparison keeps each operator close to its own operands", () => {
+	const source = [
+		"function valid(item: any) {",
+		"\treturn item.ok                      === true",
+		"\t\t&& item.ready !== false",
+		"\t\t&& item.asserts.before?.has?.includes(requiredFinding) === true;",
+		"}",
+		"",
+	].join("\n");
+	const result = run(source);
+	expect(result.text                                   ).toContain("return   item.ok === true"          ) ;
+	expect(result.text                                   ).toContain("item.ready !== false"               ) ;
+	expect(result.text                                   ).toContain("includes(requiredFinding) === true;") ;
+	expect(group(result, "logical-chains").state         ).toBe     ("PASS"                               ) ;
+	expect(preservesTokensWithBreaks(source, result.text)).toBe     (true                                 ) ;
+}, 60_000);
 
 describe("logical predicate columns", () => {
 	test("shares both parentheses across negated field checks", () => {
@@ -1114,4 +1119,23 @@ describe("state tuple declarations", () => {
 		expect(result.text).toBe(rows);
 		expect(result.groups.some(item => item.kind === "state-tuple-declarations")).toBe(false);
 	});
+});
+
+test.each([19, 20])("declarations keep equals but compact semicolons at a width difference of %i", width => {
+	const value = "x".repeat(width + 1);
+	const result = run([
+		"const a = x                           ;",
+		"const longer = " + value + ";",
+		"",
+	].join("\n"));
+	const shortGap = width < 20 ? " ".repeat(width + 1) : "" ;
+	const longGap  = width < 20 ? " " : ""                   ;
+	expect(result.text).toBe("const a      = x" + shortGap + ";\nconst longer = " + value + longGap + ";\n");
+	expect(axisNames(group(result, "declaration-equals"))).toEqual(["equals", width < 20 ? "semicolon" : "compact-semicolon"]);
+});
+
+test("one conditional argument is not a nested call subgroup", () => {
+	const result = run("const a = x;\nconst b = lookup(flag ? longPropertyName : other);\n");
+	expect(axisNames(group(result, "declaration-equals"))).toEqual(["equals", "compact-semicolon"]);
+	expect(result.text).toContain("const a = x;");
 });

@@ -20,7 +20,7 @@ that earlier audit's coverage.
 | `boxbox format --file <file> --dry-run --json` | Five-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
 | `boxbox format --file <file> --json` | Five-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
 | `boxbox check` / `format` with repeated `--file` or `--directory` | Bounded multiple-file selection across supported languages | Per-file results and aggregate exit status; format is atomic per file | A project-wide transaction or per-group approval |
-| TypeScript `product/engine/inspection/languages/typescript/tools/07_align-tables.ts` and Python `product/engine/inspection/languages/python/tools/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
+| TypeScript `product/engine/languages/typescript/tools/07_align-tables.ts` and Python `product/engine/languages/python/tools/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
 
 The dated DOC1 audit reproduced an invalid no-table Python file that passed the old Check path; invalid TypeScript
 was not probed. READINESS1 closed that gap by running read-only syntax validation before inspection and returning a
@@ -51,17 +51,17 @@ context or axis combination. Python column sets are source-free representative v
 exact legacy axes, not family-wide approvals; display-only `semanticKind` and `sourceContext` do not change `table`/`pair`
 lookup identities. It does not read or create the target. Its response explicitly
 reports `verification: "not-run"` and `writeAuthorized: false`. See
-[authoring-guide.ts](../../product/engine/rules/authoring-guide.ts).
+[authoring-guide.ts](../../product/engine/rules/registry/authoring-guide.ts).
 
-The file inspector checks syntax and dispatches to each adapter's `inspect.ts`. TypeScript and Python keep
+The file inspector checks syntax and dispatches to each adapter's `03_detect.ts`. TypeScript and Python keep
 their import, early-return, and variable declaration or assignment detectors in
 syntax categories such as `imports/` and `control-flow/`. TypeScript reuses the AST from syntax validation
-and uses the same [check order](../../product/engine/inspection/languages/typescript/core/check-order.ts) for inspection,
+and uses the same [check order](../../product/engine/languages/typescript/core/check-order.ts) for inspection,
 alignment and measurement. Python shares one AST and token analysis among
 its detectors. The table utilities share display-width calculation, including tab stops.
 Each code adapter selects its own rows, groups, and syntax
-boundaries. JSON and YAML share a structured adapter, and CSS uses a declaration adapter. CLI and hook callers
-consume the shared result. See [inspect-file.ts](../../product/engine/inspection/inspect-file.ts).
+boundaries. JSON and YAML share a scalar mapping planner after separate parsing, and CSS uses a declaration adapter. CLI and hook callers
+consume the shared result. See [03_detect.ts](../../product/engine/pipeline/03_detect.ts).
 
 TypeScript uses AST container/kind information and TypeScript scanner preservation. Source Check also reports
 `import-declarations` for named imports in a section with matching terminator style. Blank lines and default or
@@ -69,7 +69,7 @@ namespace imports can share the section, while comments and intervening code sep
 for same-line spacing differences and `SUGGEST` when a compact list needs a vertical layout or inline type specifiers
 need a separate declaration. Sections requiring changes to existing multiline rows are deferred. Import findings
 enter the public read path as diagnostics. See
-[Import declarations](../../product/engine/inspection/languages/typescript/imports/declarations.ts).
+[Import declarations](../../product/engine/languages/typescript/imports/declarations.ts).
 
 Python prepares one document-local CPython `ast`/`tokenize` analysis before its profile feeds the shared line planner. Container ownership
 constrains rows, and formatted strings remain opaque original-source slices. AST UTF-8 byte columns and tokenizer
@@ -81,16 +81,16 @@ same physical line cannot displace the line-leading entry's AST owner. Bounded i
 `from ... import ...` and sibling inline `if condition: return value` rows; plain or multiline/parenthesized imports
 and guards with `else`, bare returns or additional statements remain unsupported. This structural AST analysis adds
 no compile-time or enclosing-function semantic validation, and detection does not grant write approval.
-JSON and YAML use a structured-document adapter. These adapters feed the same result lifecycle but retain separate
+JSON and YAML use independent adapters and a shared scalar mapping planner. These adapters feed the same result lifecycle but retain separate
 parsing, candidate extraction and preservation logic. They emit
-[ResultEnvelope](../../product/engine/results/file-result.ts).
+[ResultEnvelope](../../product/engine/contracts/file-result.ts).
 
 ### Current public write path
 
-[runFormatPipeline](../../product/engine/changes/apply.ts) performs the following sequence:
+[runFormatPipeline](../../product/engine/changes/writing/apply.ts) performs the following sequence:
 
 1. Resolve the real root and target; validate formatter settings; snapshot configuration/approval provenance.
-2. Enter [updateFileAtomically](../../product/engine/changes/write-file.ts), which creates a working copy and checks target identity.
+2. Enter [updateFileAtomically](../../product/engine/pipeline/09_apply.ts), which creates a working copy and checks target identity.
 3. Run the configured formatter on the copy if present; reject timeout, failure or executable drift.
 4. Assert syntactic acceptance of the formatter/standalone output.
 5. Inspect candidate groups and verify approval proof for every `PASS`/`FIXABLE` group; refuse if any group is
@@ -106,7 +106,7 @@ execution, and results retain completed writes and later errors. There is no pro
 writer. The atomic replacement helper does not make all databases transactional. See [storage.md](storage.md).
 
 `align` uses this pipeline with `alignmentOnly: true` and no formatter. The pipeline rejects a supplied formatter
-before execution. After the first cycle, [alignment-only.ts](../../product/engine/changes/alignment-only.ts) compares
+before execution. After the first cycle, [08_verify.ts](../../product/engine/pipeline/08_verify.ts) compares
 the original and proposed bytes: UTF-8 round-trip, physical line separators, BOM, indentation, trailing whitespace,
 non-whitespace content and language-specific token/protected-text preservation. A broader proposal is refused.
 Dry-run records changed lines as `{line, before, after}` before restoring the working copy. The second cycle and
@@ -143,7 +143,7 @@ inspection time. The receipt's checked-file count includes reused results.
 | YAML | Guarded structured adapter, YAML 1.2 core | `yaml@2.9.1` strict parse | Engine support; no default approved write rule |
 | CSS | PostCSS declaration adapter | PostCSS syntax diagnostics and horizontal gap preservation | Engine support; project approval required |
 
-Exact commands and diagnostic normalization are owned by [parse-check.ts](../../product/engine/changes/parse-check.ts).
+Exact commands and diagnostic normalization are owned by [parse-check.ts](../../product/engine/changes/preservation/parse-check.ts).
 Python syntax and diagnostic comparison send source over stdin to isolated CPython rather than creating temporary
 source files. This keeps Python source inspection (`check --source`) usable in a read-only host sandbox. Configured
 canonical Check and the format pipeline still stage candidates in temporary files and need working-copy write permission.
@@ -221,7 +221,7 @@ per source/range fingerprint about touched structural/unsupported findings; it n
 There are three different meanings of grammar validation:
 
 - **Source syntax:** language parser checks, with the limitations above.
-- **BoxBox grammar:** role/pattern IDs and surface mappings. [grammar-ids.ts](../../product/engine/inspection/tables/grammar-ids.ts)
+- **BoxBox grammar:** role/pattern IDs and surface mappings. [grammar-ids.ts](../../product/engine/inspection/grouping/grammar-ids.ts)
   is checked against [grammar.md](../../product/rules/references/grammar.md) by `test/surface.test.ts`; current base
   mappings cover TypeScript and Python. Role ambiguity is not a full semantic analysis.
 - **Stored data shape:** schema and approval validation, documented in [storage.md](storage.md).
@@ -257,3 +257,11 @@ bun test --timeout 60000 test/surface.test.ts test/recommended-preset.test.ts
 Tool-dependent skips must be reported as such. The above commands test current behavior; they do not prove
 exhaustive grammar coverage. Full CI installs the required toolchains and uses
 `BOXBOX_REQUIRE_PARSERS=1` to prevent silent parser omissions.
+
+### TypeScript declaration terminators
+
+When a declaration group has only an optional type column, assignments and semicolons, a spread of at least
+20 display columns from the equals sign to the initializer end keeps the equals column and attaches each
+semicolon to its expression. Literal-only value tables, vertical rows, possible nested call subgroups, trailing comments and retained inner
+columns keep their existing layout. The measurement command reports a separate target per row. The
+`compact-semicolon` axis has its own approval identity. A rule for `equals>semicolon` cannot authorize it.

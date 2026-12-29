@@ -20,7 +20,7 @@ import      { tmpdir          } from "node:os"     ;
 import      { join, resolve   } from "node:path"   ;
 
 const CLI             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;
-const FORMAT_FILE     = resolve(import.meta.dir, "../product/engine/changes/format-file.ts")                            ;
+const FORMAT_FILE     = resolve(import.meta.dir, "../product/engine/changes/writing/format-file.ts")                            ;
 const VERSION         = JSON.parse(readFileSync(resolve(import.meta.dir, "../package.json"), "utf8")).version as string ;
 const roots: string[] = []                                                                                              ;
 const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                                               ;
@@ -241,7 +241,7 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		const value  = fixture()                        ;
 		const target = join   (value.root, "sample.py") ;
 		writeFileSync(target, SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/changes/apply.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/changes/writing/apply.ts");
 		const driver = `
 import {mock} from "bun:test";
 import {writeFileSync} from "node:fs";

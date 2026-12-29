@@ -1,28 +1,24 @@
-import      { sessionExtensions } from "@/engine/inspection/session-extensions.ts"                              ;
-import      { createHash        } from "node:crypto"                                                            ;
+import      { sessionExtensions         } from "@/engine/inspection/context/session-extensions.ts"           ;
+import      { createHash                } from "node:crypto"                                                 ;
 import      {
-              closeSync       ,
-              lstatSync       ,
-              openSync        ,
-              readFileSync    ,
+              closeSync               ,
+              lstatSync               ,
+              openSync                ,
+              readFileSync            ,
               readSync
-                                } from "node:fs"                                                                ;
+                                        } from "node:fs"                                                     ;
 import      {
-              extname         ,
-              isAbsolute      ,
-              join            ,
-              relative        ,
-              resolve         ,
+              extname                 ,
+              isAbsolute              ,
+              join                    ,
+              relative                ,
+              resolve                 ,
               sep
-                                } from "node:path"                                                              ;
-import      {
-              CST             ,
-              Lexer           ,
-              parseDocument
-                                } from "yaml"                                                                   ;
-import type { Snapshot          } from "@/engine/workflow/guarded-run.ts"                                       ;
-import      { tokenStream       } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
-import      { spawnSync         } from "node:child_process"                                                     ;
+                                        } from "node:path"                                                   ;
+import      { CST, Lexer, parseDocument } from "yaml"                                                        ;
+import type { Snapshot                  } from "@/engine/workflow/guarded-run.ts"                            ;
+import      { tokenStream               } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { spawnSync                 } from "node:child_process"                                          ;
 
 export interface FileFootprint {
 	readonly h : string       ;
@@ -66,17 +62,22 @@ export interface FootprintComparison {
 	} | null;
 }
 
-const MAX_SOURCE_BYTES = 8 * 1024 * 1024                                                                                                            ;
-const HEX              = /^[a-f0-9]{64}$/u                                                                                                          ;
-const digest           = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex")                                       ;
-const object           = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value) ;
-const count            = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0                                 ;
+const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
+const HEX              = /^[a-f0-9]{64}$/u;
+const digest           = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex");
+const object           = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const count            = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0;
 
 const sourceParts = (file: string): string[] => sep === "\\" ? file.split(/[\\/]/u) : file.split("/");
 
 /** Validate a relative source name before using it as a path. */
 function sourceName(file: string): void {
-	if (!file || isAbsolute(file) || sep === "\\" && /^[A-Za-z]:/u.test(file) || sourceParts(file).some(part => part === ".." || part === "." || part === "")) {
+	if (
+	       !file
+	    ||  isAbsolute(file)
+	    ||  sep === "\\" && /^[A-Za-z]:/u.test(file)
+	    ||  sourceParts(file).some(part => part === ".." || part === "." || part === "")
+	) {
 		throw new Error("Invalid baseline source name");
 	}
 }
@@ -218,12 +219,12 @@ function footprint(root: string, file: string, expectedHash: string, pending: Ma
 	const path = regularSource(root, file);
 	if (!path) return null;
 	if (lstatSync(path).size > MAX_SOURCE_BYTES) {
-		const descriptor = openSync(path, "r")     ;
-		const hasher     = createHash("sha256")    ;
-		const buffer     = Buffer.alloc(64 * 1024) ;
-		let size         = 0                       ;
-		let lines        = 0                       ;
-		let last         = -1                      ;
+		const descriptor = openSync(path, "r");
+		const hasher     = createHash("sha256");
+		const buffer     = Buffer.alloc(64 * 1024);
+		let size         = 0;
+		let lines        = 0;
+		let last         = -1;
 		try {
 			for (;;) {
 				const bytes = readSync(descriptor, buffer, 0, buffer.length, null);
@@ -241,18 +242,18 @@ function footprint(root: string, file: string, expectedHash: string, pending: Ma
 	}
 	const bytes = readFileSync(path);
 	if (digest(bytes) !== expectedHash) throw new Error("Source changed during footprint capture");
-	const text      = bytes.toString("utf8")                                                                     ;
-	const validUtf8 = Buffer.from(text).equals(bytes)                                                            ;
-	const lines     = bytes.length === 0 ? 0 : (text.match(/\n/gu)?.length ?? 0) + (text.endsWith("\n") ? 0 : 1) ;
+	const text      = bytes.toString("utf8");
+	const validUtf8 = Buffer.from(text).equals(bytes);
+	const lines     = bytes.length === 0 ? 0 : (text.match(/\n/gu)?.length ?? 0) + (text.endsWith("\n") ? 0 : 1);
 	if (validUtf8 && extname(file).toLowerCase() === ".py") pending.set(file, text);
 	return { h: expectedHash, b: bytes.length, l: lines, s: validUtf8 ? protectedFingerprint(text, file) : null };
 }
 
 /** Extend a supplied hash snapshot without changing the shared Snapshot contract. */
 export function captureLifecycleBaseline(root: string, hashes: Snapshot, deadline = Infinity): LifecycleBaselineV2 {
-	const footprints: Record<string, FileFootprint> = {}                        ;
-	const pending                                   = new Map<string, string>() ;
-	let pendingBytes                                = 0                         ;
+	const footprints: Record<string, FileFootprint> = {};
+	const pending                                   = new Map<string, string>();
+	let pendingBytes                                = 0;
 	for (const [file, hash] of Object.entries(hashes)) {
 		if (Date.now() >= deadline) break;
 		sourceName(file);
@@ -276,8 +277,8 @@ export function decodeLifecycleBaseline(value: unknown): LifecycleBaseline {
 	if (!object(value)) throw new Error("Invalid lifecycle baseline");
 	const versioned = Object.hasOwn(value, "schemaVersion");
 	if (versioned && (value.schemaVersion !== 2 || !object(value.hashes) || !object(value.footprints))) throw new Error("Unsupported lifecycle baseline version or shape");
-	const source           = versioned ? value.hashes as Record<string, unknown> : value ;
-	const hashes: Snapshot = {}                                                          ;
+	const source           = versioned ? value.hashes as Record<string, unknown> : value;
+	const hashes: Snapshot = {};
 	for (const [file, hash] of Object.entries(source)) {
 		sourceName(file);
 		if (typeof hash !== "string" || !/^(?:symlink:)?[a-f0-9]{64}$/u.test(hash)) throw new Error("Invalid lifecycle baseline hash");
@@ -286,7 +287,15 @@ export function decodeLifecycleBaseline(value: unknown): LifecycleBaseline {
 	const footprints: Record<string, FileFootprint> = {};
 	for (const [file, entry] of Object.entries(versioned ? value.footprints as Record<string, unknown> : {})) {
 		sourceName(file);
-		if (!object(entry) || typeof entry.h !== "string" || !HEX.test(entry.h) || entry.h !== hashes[file] || !count(entry.b) || !count(entry.l) || !(entry.s === null || typeof entry.s === "string" && HEX.test(entry.s))) {
+		if (
+		       !object(entry)
+		    ||  typeof entry.h !== "string"
+		    || !HEX.test(entry.h)
+		    ||  entry.h        !== hashes[file]
+		    || !count(entry.b)
+		    || !count(entry.l)
+		    || !(entry.s === null || typeof entry.s === "string" && HEX.test(entry.s))
+		) {
 			throw new Error("Invalid lifecycle baseline footprint");
 		}
 		footprints[file] = { h: entry.h as string, b: entry.b, l: entry.l, s: entry.s as string | null };
@@ -299,12 +308,12 @@ export const baselineHashes = (value: unknown): Snapshot => decodeLifecycleBasel
 /** Compare observable footprints. Legacy baselines have no reconstructable before sizes. */
 export function compareBaselineFootprints(root: string, baseline: LifecycleBaseline, hashes: Snapshot, captured?: LifecycleBaselineV2): FootprintComparison {
 	if (baseline.schemaVersion === 1) return { available: false, files: [], totals: null };
-	const current = captured ?? captureLifecycleBaseline(root, hashes)                                                                                                ;
-	const files   = [...new Set([...Object.keys(baseline.hashes), ...Object.keys(hashes)])].filter(file => sessionExtensions.has(extname(file).toLowerCase())).sort() ;
+	const current = captured ?? captureLifecycleBaseline(root, hashes);
+	const files   = [...new Set([...Object.keys(baseline.hashes), ...Object.keys(hashes)])].filter(file => sessionExtensions.has(extname(file).toLowerCase())).sort();
 	const changes = files.map(file => {
-			const old  = baseline.footprints[file]        ;
-			const hash = hashes[file]                     ;
-			const now  = current.footprints[file] ?? null ;
+			const old  = baseline.footprints[file];
+			const hash = hashes[file];
+			const now  = current.footprints[file] ?? null;
 			const change: FileChangeFootprint["change"] =
 				!baseline.hashes[file] ? "added" : !hash ? "deleted" : baseline.hashes[file] === hash ? "unchanged"
 				: !old || !now || old.s === null || now.s === null ? "unknown" : old.s === now.s ? "horizontal-whitespace" : "content";

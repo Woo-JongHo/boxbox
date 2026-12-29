@@ -1,8 +1,8 @@
 import      { createHash                                    } from "node:crypto"                             ;
 import      { closeSync, openSync                           } from "node:fs"                                 ;
 import      { join                                          } from "node:path"                               ;
-import type { FileResult, ResultGroup                       } from "@/engine/results/file-result.ts"         ;
-import type { SyntaxValidation                              } from "@/engine/inspection/syntax.ts"           ;
+import type { FileResult, ResultGroup                       } from "@/engine/contracts/file-result.ts"         ;
+import type { SyntaxValidation                              } from "@/engine/pipeline/02_parse.ts"           ;
 import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"            ;
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
 import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;
@@ -48,8 +48,8 @@ function syntaxLabel(syntax: SyntaxValidation | undefined, isNew: boolean, range
 	}
 	if (syntax.status === "valid") return undefined;
 	if (syntax.status === "error") return "parser error";
-	const lines   = syntax.diagnostics.map   (value => /^(\d+):/u.exec(value)?.[1] ?? /\bline\s+(\d+)\b/iu.exec(value)?.[1]                ) ;
-	const touched = lines             .filter(line => line && ranges.some(({ start, end }) => Number(line) >= start && Number(line) <= end)) ;
+	const lines   = syntax.diagnostics.map(value => /^(\d+):/u.exec(value)?.[1] ?? /\bline\s+(\d+)\b/iu.exec(value)?.[1]                ) ;
+	const touched = lines.filter          (line => line && ranges.some(({ start, end }) => Number(line) >= start && Number(line) <= end)) ;
 	if (touched.length)            return `syntax error L${[...new Set(touched)].slice(0, 3).join(", L")}`;
 	return isNew ? "syntax error" : undefined;
 }
@@ -74,8 +74,8 @@ function sessionNotes(
 		if (!result.groups.some(group => group.state !== "PASS")) continue;
 		const ranges = changedRanges(file);
 
-		const syntax = ranges.length ? syntaxLabel(syntaxByFile.get(file), before[file] === undefined, ranges, result) : undefined ;
-		const rows   = result.groups.filter(group => findingsOnRows(group, ranges))                                                ;
+		const syntax = ranges.length ? syntaxLabel(syntaxByFile.get(file), before[file] === undefined, ranges, result) : undefined;
+		const rows   = result.groups.filter(group => findingsOnRows(group, ranges));
 		if (!syntax && !rows.length) continue;
 		const fingerprint = createHash("sha256").update(JSON.stringify([workflow, file, syntax, syntax ? after[file] : rows.map(row => [row.kind, row.semanticKind, row.state, row.startLine, row.endLine, row.reason])])).digest("hex");
 		if (claimMarker(join(directory, `note-${fingerprint}`))) notes.push({ file, syntax, rows });
@@ -104,12 +104,12 @@ function authoringStopFeedback(context: FeedbackContext): HookResponse {
 	if (context.record.mode !== "auto" || context.currentWorkflow() !== "author") return {};
 	const pending = context.record.checked.flatMap(({ file, result }) => {
 		if (result.language !== "python")                                         return [];
-		const ranges      = context.changedRanges(file)                                                                                     ;
-		const groups      = result.groups.filter(group => group.kind === "structure" && findingsOnRows(group, ranges))                      ;
-		const unsupported = result.unsupported?.filter(row => ranges.some(range => row.line >= range.start && row.line <= range.end)) ?? [] ;
+		const ranges      = context.changedRanges(file);
+		const groups      = result.groups.filter(group => group.kind === "structure" && findingsOnRows(group, ranges));
+		const unsupported = result.unsupported?.filter(row => ranges.some(range => row.line >= range.start && row.line <= range.end)) ?? [];
 		if (!groups.length && !unsupported.length)                                return [];
-		const scoped    = { ...result, groups, unsupported, summary: { ...result.summary, groups: groups.length, misaligned: 0, edits: 0, refused: 0, suggested: groups.length } } ;
-		const readiness = authoringReadiness(scoped, context.syntaxByFile.get(file)?.status ?? "valid")                                                                            ;
+		const scoped    = { ...result, groups, unsupported, summary: { ...result.summary, groups: groups.length, misaligned: 0, edits: 0, refused: 0, suggested: groups.length } };
+		const readiness = authoringReadiness(scoped, context.syntaxByFile.get(file)?.status ?? "valid");
 		return [{ file, readiness, ranges: groups.map(group => [group.startLine, group.endLine]), source: context.after[file] }];
 	});
 	if (!pending.length)                                                          return {};
@@ -167,8 +167,8 @@ function inspectionFeedback(context: FeedbackContext): string {
 	if (!record.files.length)                                                                         return "";
 	if (record.mode === "auto" && (context.currentWorkflow() === "quiet" || record.state !== "FAIL")) return "";
 
-	const files       = record.files.map(file => [file, after[file]])                                                 ;
-	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex") ;
+	const files       = record.files.map(file => [file, after[file]]);
+	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex");
 	if (!claimMarker(join(directory, `inspection-${fingerprint}`)))                                   return "";
 
 	return [
@@ -180,7 +180,16 @@ function inspectionFeedback(context: FeedbackContext): string {
 }
 
 export function sessionFeedback(context: FeedbackContext): HookResponse {
-	const { directory, mode, before, after, record, syntaxByFile, changedRanges, conversation } = context;
+	const {
+		directory     ,
+		mode          ,
+		before        ,
+		after         ,
+		record        ,
+		syntaxByFile  ,
+		changedRanges ,
+		conversation  ,
+	} = context;
 	const { mode: setting, checked, aligned } = record;
 	const showExample   = process.env.BOXBOX_SHOW_EXCERPTS === "1"                                                         ;
 	const authorExample = context.comparison?.actor === "agent"                ? comparisonNotice(context.comparison) : "" ;
@@ -188,10 +197,10 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		? [inspectionFeedback(context), authorExample].filter(Boolean).join("\n") : "";
 	const summary        = alignmentSummary(aligned)                                          ;
 	if (summary) {
-		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ")                            ;
-		const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)))           ;
-		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                           ;
-		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail ;
+		const files    = aligned.map(item => JSON.stringify(item.file)).join(", ");
+		const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
+		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`;
+		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail;
 		if (conversation && mode === "post") {
 			const evidence  = showExample && context.comparison ? " " + comparisonNotice(context.comparison) : ""                    ;
 			const remaining = record.state === "PASS" ? "" : " " + inspectionOutcome(record)                                         ;

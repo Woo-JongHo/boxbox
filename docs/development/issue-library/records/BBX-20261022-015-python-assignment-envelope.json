@@ -87,12 +87,12 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/python/core/03_profile.ts",
+      "path": "product/engine/languages/python/core/03_profile.ts",
       "note": "Scalar-call and ordinary assignment recognition."
     },
     {
       "kind": "code",
-      "path": "product/engine/inspection/tables/table-engine.ts",
+      "path": "product/engine/inspection/planning/table-engine.ts",
       "note": "Contiguous same-signature grouping and edit preservation."
     },
     {

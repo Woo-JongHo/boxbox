@@ -1,25 +1,22 @@
-import      { afterEach, describe, expect, test     } from "bun:test"                                                  ;
+import      { afterEach, describe, expect, test              } from "bun:test"                                       ;
 import      {
-              chmodSync                           ,
-              linkSync                            ,
-              lstatSync                           ,
-              mkdtempSync                         ,
-              readdirSync                         ,
-              readFileSync                        ,
-              rmSync                              ,
-              symlinkSync                         ,
-              writeFileSync                       ,
-                                                    } from "node:fs"                                                   ;
-import      { join, relative, resolve               } from "node:path"                                                 ;
+              chmodSync                                    ,
+              linkSync                                     ,
+              lstatSync                                    ,
+              mkdtempSync                                  ,
+              readdirSync                                  ,
+              readFileSync                                 ,
+              rmSync                                       ,
+              symlinkSync                                  ,
+              writeFileSync                                ,
+                                                             } from "node:fs"                                        ;
+import      { join, relative, resolve                        } from "node:path"                                      ;
 
-import      {
-              updateFileAtomically                ,
-              updateFileAtomicallySync
-                                                    } from "@/engine/changes/write-file.ts"                            ;
-import      { runStagedPasses, writeDiagnosedOutput } from "@/engine/inspection/languages/typescript/core/12_align.ts" ;
+import      { updateFileAtomically, updateFileAtomicallySync } from "@/engine/pipeline/09_apply.ts"                  ;
+import      { runStagedPasses, writeDiagnosedOutput          } from "@/engine/changes/writing/typescript-aligner.ts" ;
 
 const root                 = resolve(import.meta.dir, "..")                                                           ;
-const script               = resolve(root, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
+const script               = resolve(root, "product/engine/languages/typescript/tools/07_align-tables.ts") ;
 const workspaces: string[] = []                                                                                       ;
 
 function workspace(): string {

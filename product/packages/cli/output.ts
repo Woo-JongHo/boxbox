@@ -1,10 +1,10 @@
-import      { CommandError, messageOf } from "@/engine/workflow/file-request.ts"   ;
-import type { CheckReport             } from "@/engine/workflow/check.ts"          ;
-import type { formatFile              } from "@/engine/changes/format-file.ts"     ;
-import type { guideFile               } from "@/engine/workflow/guide.ts"          ;
-import type { SkippedAlignmentGroup   } from "@/engine/changes/selective-align.ts" ;
-import      { renderRecovery          } from "@/engine/results/recovery.ts"        ;
-import type { RecoveryReport          } from "@/engine/results/recovery.ts"        ;
+import      { CommandError, messageOf } from "@/engine/workflow/file-request.ts"           ;
+import type { CheckReport             } from "@/engine/workflow/check.ts"                  ;
+import type { formatFile              } from "@/engine/changes/writing/format-file.ts"     ;
+import type { guideFile               } from "@/engine/workflow/guide.ts"                  ;
+import type { SkippedAlignmentGroup   } from "@/engine/changes/writing/selective-align.ts" ;
+import      { renderRecovery          } from "@/engine/results/recovery.ts"                ;
+import type { RecoveryReport          } from "@/engine/results/recovery.ts"                ;
 
 interface CommandErrorEnvelope {
 	readonly schemaVersion : 1                                                                                                                                                  ;

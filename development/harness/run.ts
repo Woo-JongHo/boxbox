@@ -145,8 +145,8 @@ function runSelfAlign(): StageOutcome {
 	const files = SELF_ALIGN_ROOTS
 		.flatMap(prefix => listTypeScriptFiles(resolve(root, prefix)).map(relativeToRoot))
 		.sort()                                                                                  ;
-	const normalizeScript = resolve(root, "product/engine/inspection/languages/typescript/tools/00_normalize-imports.ts") ;
-	const alignScript     = resolve(root, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"     ) ;
+	const normalizeScript = resolve(root, "product/engine/languages/typescript/tools/00_normalize-imports.ts") ;
+	const alignScript     = resolve(root, "product/engine/languages/typescript/tools/07_align-tables.ts"     ) ;
 	const normalize       = spawn  (bun, [normalizeScript, ...files], 600_000                                           ) ;
 	const changed         = countOf(normalize.output, /changed=(\d+)/                                                   ) ;
 	const errors          = countOf(normalize.output, /errors=(\d+)/                                                    ) ;

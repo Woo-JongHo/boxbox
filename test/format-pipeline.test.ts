@@ -1,14 +1,20 @@
-import      { afterEach, describe, expect, test                          } from "bun:test"                     ;
-import      { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync } from "node:fs"                      ;
-import      { readFileSync, rmSync, symlinkSync, writeFileSync           } from "node:fs"                      ;
-import      { join                                                       } from "node:path"                    ;
+import      { afterEach, describe, expect, test                } from "bun:test"                               ;
+import      {
+              chmodSync                                      ,
+              existsSync                                     ,
+              mkdirSync                                      ,
+              mkdtempSync                                    ,
+              readdirSync
+                                                               } from "node:fs"                                ;
+import      { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                                ;
+import      { join                                             } from "node:path"                              ;
 
-import      { APPROVAL_VERSIONS, documentResolver                        } from "@/engine/rules/registry.ts"   ;
-import type { ApprovalRegistry                                           } from "@/engine/rules/registry.ts"   ;
-import      { contentHashOf, sectionHash                                 } from "@/engine/rules/examples.ts"   ;
-import type { Example                                                    } from "@/engine/rules/examples.ts"   ;
-import      { runFormatPipeline                                          } from "@/engine/changes/apply.ts"    ;
-import      { PipelineError                                              } from "@/engine/results/recovery.ts" ;
+import      { APPROVAL_VERSIONS, documentResolver              } from "@/engine/rules/registry/registry.ts"    ;
+import type { ApprovalRegistry                                 } from "@/engine/rules/registry/registry.ts"    ;
+import      { contentHashOf, sectionHash                       } from "@/engine/rules/conventions/examples.ts" ;
+import type { Example                                          } from "@/engine/rules/conventions/examples.ts" ;
+import      { runFormatPipeline                                } from "@/engine/changes/writing/apply.ts"      ;
+import      { PipelineError                                    } from "@/engine/results/recovery.ts"           ;
 
 const workspaces: string[] = [];
 

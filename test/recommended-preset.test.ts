@@ -19,20 +19,20 @@ import      {
               documentResolver      ,
               evaluateApproval      ,
               loadApprovalRegistry  ,
-                                      } from "@/engine/rules/registry.ts"                                             ;
-import      { contentHashOf           } from "@/engine/rules/examples.ts"                                             ;
-import      { runFormatPipeline       } from "@/engine/changes/apply.ts"                                              ;
+                                      } from "@/engine/rules/registry/registry.ts"                                             ;
+import      { contentHashOf           } from "@/engine/rules/conventions/examples.ts"                                             ;
+import      { runFormatPipeline       } from "@/engine/changes/writing/apply.ts"                                              ;
 import      {
               compareParse          ,
               syntaxDiagnostics
-                                      } from "@/engine/changes/parse-check.ts"                                        ;
-import      { changedLines            } from "@/engine/changes/preservation.ts"                                       ;
-import type { ResultEnvelope          } from "@/engine/results/file-result.ts"                                        ;
-import      { lookupKeyOf             } from "@/engine/inspection/tables/signature.ts"                                ;
-import      { alignSource             } from "@/engine/inspection/tables/table-engine.ts"                             ;
-import      { PYTHON_ALIGNER          } from "@/engine/inspection/languages/python/core/03_profile.ts"                ;
-import      { PythonSourceSyntaxError } from "@/engine/inspection/languages/python/core/07_string-ranges.ts"          ;
-import      { preservesTokens         } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+                                      } from "@/engine/changes/preservation/parse-check.ts"                                        ;
+import      { changedLines            } from "@/engine/changes/preservation/preservation.ts"                                       ;
+import type { ResultEnvelope          } from "@/engine/contracts/file-result.ts"                                        ;
+import      { lookupKeyOf             } from "@/engine/inspection/grouping/signature.ts"                                ;
+import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"                             ;
+import      { PYTHON_ALIGNER          } from "@/engine/languages/python/core/03_profile.ts"                ;
+import      { PythonSourceSyntaxError } from "@/engine/languages/python/core/07_string-ranges.ts"          ;
+import      { preservesTokens         } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
 import      { preparePublicPreset     } from "../development/tools/public-preset.ts"                                  ;
 
 const PRESET          = join(import.meta.dir, "../product/rules/presets/recommended")                                   ;
@@ -51,7 +51,7 @@ function registry(root = PRESET): ReturnType<typeof loadApprovalRegistry> {
 }
 
 function inspectTypeScript(root: string, file: string, write = false): ResultEnvelope {
-	const script = join         (import.meta.dir, "../product/engine/inspection/languages/typescript/tools/07_align-tables.ts"                                     ) ;
+	const script = join         (import.meta.dir, "../product/engine/languages/typescript/tools/07_align-tables.ts"                                     ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", file, "--json", ...(write ? ["--write"] : [])], { cwd: root, stdout: "pipe", stderr: "pipe" }) ;
 	if (run.exitCode !== 0 && run.exitCode !== 1) throw new Error(`TypeScript inspection failed: ${run.stderr.toString()}`);
 	return JSON.parse(run.stdout.toString()) as ResultEnvelope;

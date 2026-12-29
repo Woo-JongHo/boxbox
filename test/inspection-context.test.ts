@@ -1,7 +1,7 @@
-import      { spawnSync                    } from "node:child_process"                   ;
-import      { createRequire                } from "node:module"                          ;
-import      { fileURLToPath, pathToFileURL } from "node:url"                             ;
-import      { afterEach, expect, test      } from "bun:test"                             ;
+import      { spawnSync                    } from "node:child_process"                     ;
+import      { createRequire                } from "node:module"                            ;
+import      { fileURLToPath, pathToFileURL } from "node:url"                               ;
+import      { afterEach, expect, test      } from "bun:test"                               ;
 import      {
               mkdirSync                  ,
               mkdtempSync                ,
@@ -9,14 +9,14 @@ import      {
               rmSync                     ,
               symlinkSync                ,
               writeFileSync
-                                           } from "node:fs"                              ;
-import      { tmpdir                       } from "node:os"                              ;
-import      { join                         } from "node:path"                            ;
+                                           } from "node:fs"                                ;
+import      { tmpdir                       } from "node:os"                                ;
+import      { join                         } from "node:path"                              ;
 
-import      { inspectionRuntimeIdentity    } from "@/engine/inspection/cache/context.ts" ;
-import type { InspectionIdentityInputs     } from "@/engine/inspection/cache/context.ts" ;
+import      { inspectionRuntimeIdentity    } from "@/engine/inspection/context/context.ts" ;
+import type { InspectionIdentityInputs     } from "@/engine/inspection/context/context.ts" ;
 
-import      { ruleData                     } from "@/engine/rules/data-paths.ts"         ;
+import      { ruleData                     } from "@/engine/rules/data-paths.ts"           ;
 
 const roots: string[] = [];
 
@@ -27,8 +27,8 @@ afterEach(() => {
 function fixture(source: boolean): { readonly root: string; readonly inputs: InspectionIdentityInputs } {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-identity-"));
 	roots.push(root);
-	for (const directory of ["inspection/cache", "rules", "typescript", "yaml"]) mkdirSync(join(root, directory), { recursive: true });
-	const engineModule = join(root, source ? "inspection/cache/context.ts" : "cli.js");
+	for (const directory of ["inspection/context", "rules", "typescript", "yaml"]) mkdirSync(join(root, directory), { recursive: true });
+	const engineModule = join(root, source ? "inspection/context/context.ts" : "cli.js");
 	writeFileSync(engineModule, "same engine version");
 	writeFileSync(join(root, "rules/rule.json"), "same rule");
 	writeFileSync(join(root, "typescript/package.json"), '{"version":"7.0.2"}');
@@ -160,7 +160,7 @@ test("a standalone Node bundle computes default identity without an external YAM
 	const require    = createRequire(import.meta.url                                                        ) ;
 	const typescript = fileURLToPath(new URL(".", pathToFileURL(require.resolve("typescript/package.json")))) ;
 	symlinkSync(typescript, join(root, "node_modules/typescript"), "junction");
-	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/cache/context.ts", import.meta.url))                                          ;
+	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/context/context.ts", import.meta.url))                                          ;
 	const module     = join(root, "dist/identity.mjs")                                                                                                   ;
 	const built      = await Bun.build({ entrypoints: [entrypoint], outdir: join(root, "dist"), naming: "identity.mjs", target: "node", format: "esm" }) ;
 	expect(built.success).toBe(true);

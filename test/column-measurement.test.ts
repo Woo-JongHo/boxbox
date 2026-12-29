@@ -1,4 +1,4 @@
-import      { afterEach, expect, test } from "bun:test"                                                ;
+import      { afterEach, expect, test } from "bun:test"                                         ;
 import      {
               chmodSync             ,
               mkdirSync             ,
@@ -6,22 +6,22 @@ import      {
               readFileSync          ,
               rmSync                ,
               writeFileSync
-                                      } from "node:fs"                                                 ;
-import      { tmpdir                  } from "node:os"                                                 ;
-import      { join, resolve           } from "node:path"                                               ;
-import      { alignSource             } from "@/engine/inspection/tables/table-engine.ts"              ;
-import      { PYTHON_ALIGNER          } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
-import      { displayWidthAt          } from "@/engine/inspection/tables/display-width.ts"             ;
+                                      } from "node:fs"                                          ;
+import      { tmpdir                  } from "node:os"                                          ;
+import      { join, resolve           } from "node:path"                                        ;
+import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"     ;
+import      { PYTHON_ALIGNER          } from "@/engine/languages/python/core/03_profile.ts"     ;
+import      { displayWidthAt          } from "@/engine/inspection/measurement/display-width.ts" ;
 
-const root                 = resolve(import.meta.dir, "..") ;
-const workspaces: string[] = []                             ;
+const root                 = resolve(import.meta.dir, "..");
+const workspaces: string[] = [];
 afterEach(() => { for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true }); });
 function invoke(language: "typescript" | "python", source: string, args: string[] = []): { result: any; exit: number | null; after: string } {
 	const workspace = mkdtempSync(join(tmpdir(), "boxbox-measure-"));
 	workspaces.push(workspace);
 	const file = join(workspace, language === "python" ? "sample.py" : "sample.ts");
 	writeFileSync(file, source);
-	const script = join         (root, "product/engine/inspection/languages", language, "tools", language === "typescript" ? "05_measure-columns.ts" : "01_measure-columns.ts") ;
+	const script = join         (root, "product/engine/languages", language, "tools", language === "typescript" ? "05_measure-columns.ts" : "01_measure-columns.ts") ;
 	const run    = Bun.spawnSync(["bun", script, "--file", file.split("/").at(-1)!, "--json", ...args], { cwd: workspace, stdout: "pipe", stderr: "pipe" }                    ) ;
 	return { result: JSON.parse(run.stdout.toString()), exit: run.exitCode, after: readFileSync(file, "utf8") };
 }
@@ -60,9 +60,9 @@ test("Python uses the selected planner, reports pairs and never writes", () => {
 	expect(equal.points.map((point: any) => point.currentColumn)).toEqual([1, 6, 1]);
 	expect(equal.points.map((point: any) => point.targetColumn)).toEqual([7, 7, 7]);
 
-	let observed       = false                                                                                                  ;
-	const before       = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false })                                      ;
-	const withObserver = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false, observe: () => { observed = true; } }) ;
+	let observed       = false;
+	const before       = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false });
+	const withObserver = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false, observe: () => { observed = true; } });
 	expect(withObserver).toEqual(before);
 	expect(observed).toBe(true);
 });
@@ -106,7 +106,7 @@ test("TypeScript reports a non-declaration pair as unmeasurable", () => {
 });
 
 test("unsupported file extensions return one in text and JSON modes", () => {
-	const script = join(root, "product/engine/inspection/languages/python/tools/01_measure-columns.ts");
+	const script = join(root, "product/engine/languages/python/tools/01_measure-columns.ts");
 	for (const args of [["--file", "sample.txt"], ["--file", "sample.txt", "--json"]]) {
 		const result = Bun.spawnSync(["bun", script, ...args], { cwd: root, stdout: "pipe", stderr: "pipe" });
 		expect(result.exitCode).toBe(1);
@@ -120,7 +120,7 @@ test("missing Python fails closed without changing the target", () => {
 	const source = "a=1\nlonger=2\nthird=3\n"   ;
 	const file   = join(workspace, "sample.py") ;
 	writeFileSync(file, source);
-	const script = join         (root, "product/engine/inspection/languages/python/tools/01_measure-columns.ts"                                                                           ) ;
+	const script = join         (root, "product/engine/languages/python/tools/01_measure-columns.ts"                                                                           ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", "sample.py", "--json"], { cwd: workspace, env: { ...process.env, PATH: workspace }, stdout: "pipe", stderr: "pipe" }) ;
 	expect(run.exitCode                           ).toBe(2      ) ;
 	expect(JSON.parse(run.stdout.toString()).state).toBe("ERROR") ;
@@ -140,7 +140,7 @@ test("an external edit during Python analysis is retained and refused", () => {
 	writeFileSync(file, source);
 	writeFileSync(fake, '#!/bin/sh\n"$REAL_PYTHON" "$@" > "$PYTHON_OUTPUT"\nprintf "external = 9\\n" > "$TARGET"\n/bin/cat "$PYTHON_OUTPUT"\n');
 	chmodSync(fake, 0o755);
-	const script = join         (root, "product/engine/inspection/languages/python/tools/01_measure-columns.ts"                                                                                                                                                                ) ;
+	const script = join         (root, "product/engine/languages/python/tools/01_measure-columns.ts"                                                                                                                                                                ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", "sample.py", "--json"], { cwd: workspace, env: { ...process.env, PATH: binaryDir, REAL_PYTHON: python!, PYTHON_OUTPUT: join(workspace, "analysis.json"), TARGET: file }, stdout: "pipe", stderr: "pipe" }) ;
 	expect(run.exitCode                           ).toBe(2               ) ;
 	expect(JSON.parse(run.stdout.toString()).state).toBe("ERROR"         ) ;
@@ -229,4 +229,16 @@ test("mixed member calls measure only shared columns and still report spacing ed
 
 	const spaced = source.replace("composer.read", "composer  .read");
 	expect(invoke("typescript", spaced).result.groups[0].state).toBe("MISMATCH");
+});
+
+test("compact declaration terminators report each row's target after equals shifts", () => {
+	const source = "const a = x   ;\nconst longer = xxxxxxxxxxxxxxxxxxxxx;\n";
+	const { result, after } = invoke("typescript", source);
+	const compact = result.groups[0].axes.find((axis: any) => axis.axis === "compact-semicolon");
+	expect(result.state).toBe("MISMATCH");
+	expect(compact.points).toMatchObject([
+		{ currentColumn: 14, targetColumn: 16 },
+		{ currentColumn: 36, targetColumn: 36 },
+	]);
+	expect(after).toBe(source);
 });

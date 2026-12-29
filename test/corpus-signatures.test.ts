@@ -1,7 +1,7 @@
-import      { describe, expect, test                  } from "bun:test"                                                ;
-import      { alignSource                             } from "@/engine/inspection/tables/table-engine.ts"              ;
-import      { PYTHON_ALIGNER                          } from "@/engine/inspection/languages/python/core/03_profile.ts" ;
-import      { indentDepth, normalizeAxis, signatureOf } from "@/engine/inspection/tables/signature.ts"                 ;
+import      { describe, expect, test                  } from "bun:test"                                     ;
+import      { alignSource                             } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER                          } from "@/engine/languages/python/core/03_profile.ts" ;
+import      { indentDepth, normalizeAxis, signatureOf } from "@/engine/inspection/grouping/signature.ts"    ;
 
 describe("pattern signature", () => {
 	test("axis ids lose their column, fold digit runs and generalize callees", () => {

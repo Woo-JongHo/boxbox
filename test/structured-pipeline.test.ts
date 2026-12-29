@@ -1,4 +1,4 @@
-import      { afterEach, expect, test             } from "bun:test"                                                    ;
+import      { afterEach, expect, test             } from "bun:test"                                   ;
 import      {
               existsSync                        ,
               mkdirSync                         ,
@@ -7,16 +7,16 @@ import      {
               readdirSync                       ,
               rmSync                            ,
               writeFileSync
-                                                  } from "node:fs"                                                     ;
-import      { tmpdir                              } from "node:os"                                                     ;
-import      { join                                } from "node:path"                                                   ;
+                                                  } from "node:fs"                                    ;
+import      { tmpdir                              } from "node:os"                                    ;
+import      { join                                } from "node:path"                                  ;
 
-import      { APPROVAL_VERSIONS, documentResolver } from "@/engine/rules/registry.ts"                                  ;
-import type { ApprovalRegistry                    } from "@/engine/rules/registry.ts"                                  ;
-import      { contentHashOf, sectionHash          } from "@/engine/rules/examples.ts"                                  ;
-import type { Example                             } from "@/engine/rules/examples.ts"                                  ;
-import      { runFormatPipeline                   } from "@/engine/changes/apply.ts"                                   ;
-import type { StructuredLanguage                  } from "@/engine/inspection/languages/structured/mappings/layout.ts" ;
+import      { APPROVAL_VERSIONS, documentResolver } from "@/engine/rules/registry/registry.ts"        ;
+import type { ApprovalRegistry                    } from "@/engine/rules/registry/registry.ts"        ;
+import      { contentHashOf, sectionHash          } from "@/engine/rules/conventions/examples.ts"     ;
+import type { Example                             } from "@/engine/rules/conventions/examples.ts"     ;
+import      { runFormatPipeline                   } from "@/engine/changes/writing/apply.ts"          ;
+import type { StructuredLanguage                  } from "@/engine/inspection/planning/structured.ts" ;
 
 const roots: string[] = [];
 

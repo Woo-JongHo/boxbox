@@ -1,29 +1,21 @@
+import      { describe, expect, test             } from "bun:test"                                                    ;
 import      {
-              describe                   ,
-              expect                     ,
-              test
-                                           } from "bun:test"                                                               ;
+              horizontalWhitespaceRanges       ,
+              preservesTokens                  ,
+              preservesTokensWithBreaks        ,
+              tokenStream                      ,
+                                                 } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { loadSourceFile                     } from "@/engine/languages/typescript/core/15_load-source-file.ts"   ;
+import      { assertAlignmentOnly                } from "@/engine/pipeline/08_verify.ts"                              ;
+import      { SyntaxKind                         } from "typescript/unstable/ast"                                     ;
+import      { createHash                         } from "node:crypto"                                                 ;
+import      { mkdtempSync, rmSync, writeFileSync } from "node:fs"                                                     ;
+import      { tmpdir                             } from "node:os"                                                     ;
+import      { join                               } from "node:path"                                                   ;
 import      {
-              horizontalWhitespaceRanges ,
-              preservesTokens            ,
-              preservesTokensWithBreaks  ,
-              tokenStream                ,
-                                           } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
-import      { loadSourceFile               } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
-import      { assertAlignmentOnly          } from "@/engine/changes/alignment-only.ts"                                     ;
-import      { SyntaxKind                   } from "typescript/unstable/ast"                                                ;
-import      { createHash                   } from "node:crypto"                                                            ;
-import      {
-              mkdtempSync                ,
-              rmSync                     ,
-              writeFileSync
-                                           } from "node:fs"                                                                ;
-import      { tmpdir                       } from "node:os"                                                                ;
-import      { join                         } from "node:path"                                                              ;
-import      {
-              captureLifecycleBaseline   ,
+              captureLifecycleBaseline         ,
               compareBaselineFootprints
-                                           } from "@/engine/workflow/session/baseline-hashes.ts"                           ;
+                                                 } from "@/engine/workflow/session/baseline-hashes.ts"                ;
 
 describe("TypeScript ambiguous slash refusal", () => {
 	const ambiguous = [
@@ -322,7 +314,7 @@ describe("parser-confirmed TypeScript slash roles", () => {
 
 		const parsed = await parserSnapshot(before);
 
-		const current  = before .replace( "result =", "result  =" ) ;
+		const current  = before.replace ( "result =", "result  =" ) ;
 		const extended = current.replace("result  =", "result   =") ;
 
 		expect(() => tokenStream(current, parsed)).toThrow("ambiguous slash");

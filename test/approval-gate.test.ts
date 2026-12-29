@@ -1,28 +1,29 @@
-import      { afterEach, describe, expect, test                       } from "bun:test"                                ;
+import      { afterEach, describe, expect, test } from "bun:test"                                  ;
 import      {
-              mkdirSync                                             ,
-              mkdtempSync                                           ,
-              rmSync                                                ,
-              symlinkSync                                           ,
+              mkdirSync                       ,
+              mkdtempSync                     ,
+              rmSync                          ,
+              symlinkSync                     ,
               writeFileSync
-                                                                      } from "node:fs"                                 ;
-import      { join                                                    } from "node:path"                               ;
+                                                } from "node:fs"                                   ;
+import      { join                              } from "node:path"                                 ;
 
 import      {
-              APPROVAL_VERSIONS                                     ,
-              documentResolver                                      ,
-              documentSnapshot                                      ,
-              evaluateApproval                                      ,
-              evaluateDetected                                      ,
-              loadApprovalRegistry                                  ,
-              type ApprovalRegistry                                 ,
-                                                                      } from "@/engine/rules/registry.ts"              ;
-import      { sectionHash, contentHashOf, type Decision, type Example } from "@/engine/rules/examples.ts"              ;
-import      { type LoadedConvention                                   } from "@/engine/rules/conventions.ts"           ;
-import      { lookupKeyOf                                             } from "@/engine/inspection/tables/signature.ts" ;
+              APPROVAL_VERSIONS               ,
+              documentResolver                ,
+              documentSnapshot                ,
+              evaluateApproval                ,
+              evaluateDetected                ,
+              loadApprovalRegistry
+                                                } from "@/engine/rules/registry/registry.ts"       ;
+import type { ApprovalRegistry                  } from "@/engine/rules/registry/registry.ts"       ;
+import      { sectionHash, contentHashOf        } from "@/engine/rules/conventions/examples.ts"    ;
+import type { Decision, Example                 } from "@/engine/rules/conventions/examples.ts"    ;
+import type { LoadedConvention                  } from "@/engine/rules/conventions/conventions.ts" ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts" ;
 
-const KEY                  = lookupKeyOf("typescript", "SourceFile", "declaration-equals", ["equals", "semicolon"]) ;
-const workspaces: string[] = []                                                                                     ;
+const KEY                  = lookupKeyOf("typescript", "SourceFile", "declaration-equals", ["equals", "semicolon"]);
+const workspaces: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(import.meta.dir, "approval-gate-"));
@@ -74,10 +75,10 @@ afterEach(() => {
 
 describe("approval write gate", () => {
 	test("proof snapshots retain one operation's document while a fresh operation observes edits", () => {
-		const root     = workspace()                     ;
-		const ref      = "docs/rules.md#Table alignment" ;
-		const captured = documentSnapshot(root)          ;
-		const before   = captured(ref)                   ;
+		const root     = workspace();
+		const ref      = "docs/rules.md#Table alignment";
+		const captured = documentSnapshot(root);
+		const before   = captured(ref);
 
 		writeFileSync(join(root, "docs/rules.md"), "# Rules\n\n## Table alignment\nChanged proof\n");
 
@@ -87,10 +88,10 @@ describe("approval write gate", () => {
 	});
 
 	test("proof snapshots keep convention layers separate and never cache a failed resolution", () => {
-		const project  = workspace()                           ;
-		const preset   = workspace()                           ;
-		const ref      = "docs/rules.md#Table alignment"       ;
-		const captured = documentSnapshot({ project, preset }) ;
+		const project  = workspace();
+		const preset   = workspace();
+		const ref      = "docs/rules.md#Table alignment";
+		const captured = documentSnapshot({ project, preset });
 
 		writeFileSync(join(project, "docs/rules.md"), "# Rules\n\n## Table alignment\nProject proof\n");
 		writeFileSync(join(preset, "docs/rules.md"), "# Rules\n\n## Table alignment\nPreset proof\n");
@@ -135,6 +136,16 @@ describe("approval write gate", () => {
 		expect(evaluated?.result.writable).toBe(true)                           ;
 	});
 
+	test("ordinary semicolon approval cannot authorize compact declaration terminators", () => {
+		const root = workspace();
+		const [compact] = evaluateDetected(registry(root), [{
+			language: "typescript", context: "SourceFile", kind: "declaration-equals",
+			axes: ["equals=12", "compact-semicolon"], file: "src/original.ts",
+		}], documentResolver(root));
+		expect(compact?.result.status).toBe("unknown");
+		expect(compact?.result.writable).toBe(false);
+	});
+
 	for (const [status, expected] of [["candidate", "unknown"], ["rejected", "rejected"]] as const) {
 		test(`a ${status} convention refuses writing`, () => {
 			const root   = workspace       ()                                                                                                              ;
@@ -174,12 +185,12 @@ describe("approval write gate", () => {
 	});
 
 	test("blocks when any of positive, counterexample, both links, content hash or rule relevance is missing", () => {
-		const root      = workspace()                                                                  ;
-		const resolver  = documentResolver(root)                                                       ;
-		const noCounter = new Map([["ts-rule-positive", example("ts-rule-positive", "after-better")]]) ;
-		const stale     = example("ts-rule-positive", "after-better", { contentHash: "sha256:stale" }) ;
-		const unrelated = example("ts-rule-positive", "after-better", { rules: ["other"] })            ;
-		const noReceipt = example("ts-rule-positive", "after-better", { approvedBy: "" })              ;
+		const root      = workspace();
+		const resolver  = documentResolver(root);
+		const noCounter = new Map([["ts-rule-positive", example("ts-rule-positive", "after-better")]]);
+		const stale     = example("ts-rule-positive", "after-better", { contentHash: "sha256:stale" });
+		const unrelated = example("ts-rule-positive", "after-better", { rules: ["other"] });
+		const noReceipt = example("ts-rule-positive", "after-better", { approvedBy: "" });
 
 		expect(evaluateApproval(registry(root, { examples: noCounter }), { key: KEY, file: "a.ts" }, resolver).reasons                                                                                   ).toContain("relevant counterexample is missing"                                   ) ;
 		expect(evaluateApproval(registry(root, { examples: new Map([[stale.id, stale], ["ts-rule-counter", example("ts-rule-counter", "bad")]]) }), { key: KEY, file: "a.ts" }, resolver).reasons        ).toContain("example content hash is stale: ts-rule-positive"                      ) ;

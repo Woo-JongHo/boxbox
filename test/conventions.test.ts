@@ -1,23 +1,23 @@
-import      { describe, expect, test  } from "bun:test"                                ;
-import      { spawnSync               } from "node:child_process"                      ;
+import      { describe, expect, test } from "bun:test"                                  ;
+import      { spawnSync              } from "node:child_process"                        ;
 import      {
-              mkdirSync             ,
-              mkdtempSync           ,
-              readFileSync          ,
-              writeFileSync         ,
-                                      } from "node:fs"                                 ;
-import      { tmpdir                  } from "node:os"                                 ;
-import      { join                    } from "node:path"                               ;
+              mkdirSync            ,
+              mkdtempSync          ,
+              readFileSync         ,
+              writeFileSync        ,
+                                     } from "node:fs"                                   ;
+import      { tmpdir                 } from "node:os"                                   ;
+import      { join                   } from "node:path"                                 ;
 import      {
-              globToRegExp          ,
-              indexConventions      ,
-              lookup                ,
-              parseConventions      ,
-              validateConvention    ,
-              type LoadedConvention ,
-                                      } from "@/engine/rules/conventions.ts"           ;
-import      { buildReport             } from "@/engine/results/report.ts"              ;
-import      { lookupKeyOf             } from "@/engine/inspection/tables/signature.ts" ;
+              globToRegExp         ,
+              indexConventions     ,
+              lookup               ,
+              parseConventions     ,
+              validateConvention
+                                     } from "@/engine/rules/conventions/conventions.ts" ;
+import type { LoadedConvention       } from "@/engine/rules/conventions/conventions.ts" ;
+import      { buildReport            } from "@/engine/pipeline/10_report.ts"            ;
+import      { lookupKeyOf            } from "@/engine/inspection/grouping/signature.ts" ;
 
 const ROOT = join       (import.meta.dir, ".."                                                     ) ;
 const KEY  = lookupKeyOf("typescript", "Block", "declaration-equals", ["equals=12", "semicolon=40"]) ;

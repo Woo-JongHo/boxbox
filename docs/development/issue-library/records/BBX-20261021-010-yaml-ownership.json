@@ -58,7 +58,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/structured/mappings/layout.ts",
+      "path": "product/engine/inspection/planning/structured.ts",
       "note": "Candidate ownership and preservation."
     },
     {

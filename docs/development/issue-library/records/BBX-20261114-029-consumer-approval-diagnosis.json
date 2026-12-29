@@ -62,7 +62,7 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/rules/registry.ts",
+      "path": "product/engine/rules/registry/registry.ts",
       "note": "Resolves exact key/file scope and complete project/user/preset proof."
     },
     {

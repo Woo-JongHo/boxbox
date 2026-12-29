@@ -9,9 +9,9 @@ import      {
                                          } from "node:fs"                         ;
 import      { tmpdir                     } from "node:os"                         ;
 import      { join, resolve              } from "node:path"                       ;
-import      { alignApprovedHook          } from "@/engine/changes/format-file.ts" ;
-import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"      ;
-import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"      ;
+import      { alignApprovedHook          } from "@/engine/changes/writing/format-file.ts" ;
+import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"      ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"      ;
 
 const roots: string[] = []                                                                                              ;
 const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;

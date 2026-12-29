@@ -21,7 +21,7 @@ import      {
               lockDirectory         ,
               snapshot              ,
                                       } from "@/engine/workflow/guarded-run.ts" ;
-import      { acquireProcessLock      } from "@/engine/changes/process-lock.ts" ;
+import      { acquireProcessLock      } from "@/engine/changes/safety/process-lock.ts" ;
 
 const roots: string[] = []                                                                                                                                                                                                                                       ;
 const root            = () => { const path = mkdtempSync(join(tmpdir(), "boxbox-guard-")); roots.push(path); return path; }                                                                                                                                      ;

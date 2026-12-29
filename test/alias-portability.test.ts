@@ -46,7 +46,7 @@ test("a copied development skill resolves product aliases and both language tool
 		'import { version } from "typescript";',
 		'import { parse } from "yaml";',
 		'import postcss from "postcss";',
-		'import { displayWidth } from "@/engine/inspection/tables/display-width.ts";',
+		'import { displayWidth } from "@/engine/inspection/measurement/display-width.ts";',
 		'console.log(JSON.stringify({ version, width: displayWidth("가a"), yaml: parse("ready: true").ready, css: postcss.parse("a { color: red }").type }));', // cjk-test-data
 	].join("\n") + "\n");
 	const alias = Bun.spawnSync(["bun", join(skill, "engine/alias-portability-probe.ts")], { cwd: home });
@@ -57,14 +57,14 @@ test("a copied development skill resolves product aliases and both language tool
 	const project = workspace();
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");
-	for (const directory of ["engine/inspection/languages/typescript/tools", "engine/typescript"]) {
+	for (const directory of ["engine/languages/typescript/tools", "engine/typescript"]) {
 		const engine = Bun.spawnSync(["bun", join(skill, directory, "02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
 		expect(engine.exitCode).toBe(0);
 		expect(engine.stdout.toString()).toContain("grid-regions file=sample.ts");
 	}
 
 	writeFileSync(join(project, "sample.py"), "alpha = 1\nbeta = 2\n");
-	for (const directory of ["engine/inspection/languages/python/tools", "engine/python"]) {
+	for (const directory of ["engine/languages/python/tools", "engine/python"]) {
 		const engine = Bun.spawnSync(["bun", join(skill, directory, "00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
 		expect(engine.exitCode).toBe(0);
 		expect(engine.stdout.toString()).toContain("group-regions file=sample.py");

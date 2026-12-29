@@ -5,9 +5,14 @@ import type {
                                    } from "@/engine/results/receipts.ts" ;
 
 export function summarizeInspection(
-	event: string, setting: Mode, tool: string | undefined, files: readonly string[],
-	checked: LifecycleReceiptV2["checked"], unsupported: readonly string[], deleted: readonly string[],
-	aligned: LifecycleReceiptV2["aligned"]
+	event       : string                        ,
+	setting     : Mode                          ,
+	tool        : string | undefined            ,
+	files       : readonly string[]             ,
+	checked     : LifecycleReceiptV2["checked"] ,
+	unsupported : readonly string[]             ,
+	deleted     : readonly string[]             ,
+	aligned     : LifecycleReceiptV2["aligned"]
 ): LifecycleReceiptV2 {
 	const failed = checked.some(item => item.result.summary.misaligned || item.result.summary.refused);
 

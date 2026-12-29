@@ -14,9 +14,9 @@ import      { join, resolve                     } from "node:path"              
 import      { spawnSync                         } from "node:child_process"                      ;
 import      { createHash                        } from "node:crypto"                             ;
 
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry.ts"              ;
-import      { contentHashOf, sectionHash        } from "@/engine/rules/examples.ts"              ;
-import      { lookupKeyOf                       } from "@/engine/inspection/tables/signature.ts" ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"              ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"              ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts" ;
 
 const root                  = resolve(import.meta.dir, "..") ;
 const workspaces : string[] = []                             ;

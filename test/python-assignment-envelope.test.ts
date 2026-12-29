@@ -7,22 +7,22 @@ import      {
                                          } from "node:fs"                                                             ;
 import      { tmpdir                     } from "node:os"                                                             ;
 import      { join                       } from "node:path"                                                           ;
-import      { assignmentEnvelopes        } from "@/engine/inspection/languages/python/core/04_assignment-envelope.ts" ;
-import      { changedLines               } from "@/engine/changes/preservation.ts"                                    ;
-import      { assertAlignmentOnly        } from "@/engine/changes/alignment-only.ts"                                  ;
+import      { assignmentEnvelopes        } from "@/engine/languages/python/core/04_assignment-envelope.ts" ;
+import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"                                    ;
+import      { assertAlignmentOnly        } from "@/engine/pipeline/08_verify.ts"                                  ;
 import      {
               APPROVAL_VERSIONS        ,
               documentResolver         ,
               evaluateApproval         ,
               loadApprovalRegistry     ,
-                                         } from "@/engine/rules/registry.ts"                                          ;
-import type { ApprovalRegistry           } from "@/engine/rules/registry.ts"                                          ;
-import type { Example                    } from "@/engine/rules/examples.ts"                                          ;
-import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"                                          ;
-import      { lookupKeyOf                } from "@/engine/inspection/tables/signature.ts"                             ;
-import      { runFormatPipeline          } from "@/engine/changes/apply.ts"                                           ;
-import      { alignSource                } from "@/engine/inspection/tables/table-engine.ts"                          ;
-import      { PYTHON_ALIGNER             } from "@/engine/inspection/languages/python/core/03_profile.ts"             ;
+                                         } from "@/engine/rules/registry/registry.ts"                                          ;
+import type { ApprovalRegistry           } from "@/engine/rules/registry/registry.ts"                                          ;
+import type { Example                    } from "@/engine/rules/conventions/examples.ts"                                          ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"                                          ;
+import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"                             ;
+import      { runFormatPipeline          } from "@/engine/changes/writing/apply.ts"                                           ;
+import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"                          ;
+import      { PYTHON_ALIGNER             } from "@/engine/languages/python/core/03_profile.ts"             ;
 
 const PRESET = join(import.meta.dir, "../product/rules/presets/recommended");
 

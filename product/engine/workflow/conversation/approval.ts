@@ -1,7 +1,15 @@
-import { createHash, randomUUID } from "node:crypto";
+import      { createHash, randomUUID } from "node:crypto" ;
 
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import      {
+              lstatSync            ,
+              mkdirSync            ,
+              readFileSync         ,
+              renameSync           ,
+              rmdirSync            ,
+              unlinkSync           ,
+              writeFileSync
+                                     } from "node:fs"     ;
+import      { join                   } from "node:path"   ;
 
 export interface ApprovalPreview {
 	readonly projectRoot         : string                                                                        ;
@@ -105,7 +113,12 @@ export function consumeApproval(directory: string, correlation: string, digest: 
 		if (!status?.isFile() || status.nlink !== 1 || status.size > 65_536) throw new Error("No active BoxBox approval request");
 		const record = JSON.parse(readFileSync(path, "utf8")) as Partial<PendingApproval> | null;
 		if (!record || record.correlation !== correlation || record.digest !== digest) throw new Error("Approval does not match the active request");
-		if (typeof record.expiresAt !== "number" || typeof record.project !== "string" || typeof record.file !== "string" || typeof record.key !== "string") throw new Error("Invalid pending approval");
+		if (
+		       typeof record.expiresAt !== "number"
+		    || typeof record.project   !== "string"
+		    || typeof record.file      !== "string"
+		    || typeof record.key       !== "string"
+		) throw new Error("Invalid pending approval");
 		unlinkSync(path);
 		if (Date.now() >= record.expiresAt) throw new Error("Approval request expired");
 

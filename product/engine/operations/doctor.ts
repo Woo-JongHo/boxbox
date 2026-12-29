@@ -1,10 +1,10 @@
-import      { spawnSync                          } from "node:child_process"                         ;
-import      { detectFormatters, formatterWarning } from "@/engine/operations/formatter-detection.ts" ;
-import      { resolveFormatterExecutable         } from "@/engine/changes/formatter.ts"              ;
-import      { resolveConfig                      } from "@/engine/operations/config.ts"              ;
-import type { PublicLanguage                     } from "@/engine/operations/config.ts"              ;
-import      { messageOf                          } from "@/engine/workflow/file-request.ts"          ;
-import      { approvalContext                    } from "@/engine/rules/approval-context.ts"         ;
+import      { spawnSync                          } from "node:child_process"                          ;
+import      { detectFormatters, formatterWarning } from "@/engine/operations/formatter-detection.ts"  ;
+import      { resolveFormatterExecutable         } from "@/engine/changes/writing/formatter.ts"       ;
+import      { resolveConfig                      } from "@/engine/operations/config.ts"               ;
+import type { PublicLanguage                     } from "@/engine/operations/config.ts"               ;
+import      { messageOf                          } from "@/engine/workflow/file-request.ts"           ;
+import      { approvalContext                    } from "@/engine/rules/approval/approval-context.ts" ;
 
 export function doctorReport(root: string) {
 	const nodeParts = process.versions.node.split(".").map(Number) ;
@@ -31,7 +31,7 @@ export function doctorReport(root: string) {
 	try {
 		const resolved   = resolveConfig        (root                                ) ;
 		const project    = resolved.sources.find(source => source.layer === "project") ;
-		const formatters = Object          .keys(resolved.effective.formatters       ) ;
+		const formatters = Object.keys          (resolved.effective.formatters       ) ;
 		config = {
 			ok          : true                 ,
 			detail      :
@@ -46,8 +46,8 @@ export function doctorReport(root: string) {
 	}
 	let approval: { ok: boolean; detail: string };
 	try {
-		const context  = approvalContext(root)                                                              ;
-		const approved = context.registry.conventions.filter(record => record.status === "approved").length ;
+		const context  = approvalContext(root);
+		const approved = context.registry.conventions.filter(record => record.status === "approved").length;
 		approval = approved > 0
 			? {
 				ok: true,
@@ -57,9 +57,9 @@ export function doctorReport(root: string) {
 	} catch (error) {
 		approval = { ok: false, detail: messageOf(error) };
 	}
-	const detectedFormatters = detectFormatters(root)                                                                                                                                                   ;
-	const warnings           = detectedFormatters.map(formatterWarning)                                                                                                                                 ;
-	let formatter            = { ok: true, detail: detectedFormatters.length > 0 ? "standalone alignment; no formatter configured in BoxBox" : "standalone alignment; no external formatter required" } ;
+	const detectedFormatters = detectFormatters(root);
+	const warnings           = detectedFormatters.map(formatterWarning);
+	let formatter            = { ok: true, detail: detectedFormatters.length > 0 ? "standalone alignment; no formatter configured in BoxBox" : "standalone alignment; no external formatter required" };
 	try {
 		const formatters = Object.entries(resolveConfig(root).effective.formatters);
 		for (const [, configured] of formatters) resolveFormatterExecutable(configured.command, root);
@@ -75,10 +75,10 @@ export function doctorReport(root: string) {
 		"Align and Guide take one file. Check and Format also accept multiple files or a directory.",
 		"CLI checks do not verify native hook delivery. If Codex reports changed plugin contents, review BoxBox in /hooks and start a fresh session."
 	] ;
-	const pythonRequired   = config.languages?.includes("python") ?? true           ;
-	const runtimeUsable    = node.ok && config.ok && (!pythonRequired || python.ok) ;
-	const formatConfigured = runtimeUsable && approval.ok && formatter.ok           ;
-	const ok               = runtimeUsable                                          ;
+	const pythonRequired   = config.languages?.includes("python") ?? true;
+	const runtimeUsable    = node.ok && config.ok && (!pythonRequired || python.ok);
+	const formatConfigured = runtimeUsable && approval.ok && formatter.ok;
+	const ok               = runtimeUsable;
 	const result = {
 		schemaVersion : 1        ,
 		tool          : "boxbox" ,

@@ -68,7 +68,7 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/typescript/core/15_load-source-file.ts",
+      "path": "product/engine/languages/typescript/core/15_load-source-file.ts",
       "note": "Creates and closes a TypeScript API server for each source load."
     },
     {

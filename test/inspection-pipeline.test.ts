@@ -1,18 +1,16 @@
-import      { afterEach, expect, test } from "bun:test"                        ;
+import      { plansFor, applyPlans       } from "@/engine/pipeline/06_plan.ts"                          ;
+import      { afterEach, expect, test    } from "bun:test"                                              ;
 import      {
-              mkdtempSync           ,
-              readFileSync          ,
-              rmSync                ,
+              mkdtempSync              ,
+              readFileSync             ,
+              rmSync                   ,
               writeFileSync
-                                      } from "node:fs"                         ;
-import      { tmpdir                  } from "node:os"                         ;
-import      { join, resolve           } from "node:path"                       ;
-import      {
-              renderSection          ,
-              tableImport
-                                      } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
-import type { FileResult              } from "@/engine/results/file-result.ts" ;
-import type { TableImport             } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
+                                         } from "node:fs"                                               ;
+import      { tmpdir                     } from "node:os"                                               ;
+import      { join, resolve              } from "node:path"                                             ;
+import      { renderSection, tableImport } from "@/engine/languages/typescript/imports/declarations.ts" ;
+import type { FileResult                 } from "@/engine/contracts/file-result.ts"                     ;
+import type { TableImport                } from "@/engine/languages/typescript/imports/declarations.ts" ;
 
 const cli             = resolve(import.meta.dir, "../product/packages/cli/entry.ts") ;
 const roots: string[] = []                                                           ;
@@ -317,8 +315,20 @@ test.each([
 	["table.json", "json", "mapping", '{\n  "a": 1,\n  "longer": 2,\n  "mid": 3\n}\n'],
 	["table.yaml", "yaml", "mapping", "a: 1\nlonger: 2\nmid: 3\n"],
 	["table.css", "css", "css-declaration", "a {\n  color: red;\n  width: 1px;\n  background: green;\n}\n"],
-] as const)("the public source Check returns a structured alignment diagnosis for %s", (file, language, kind, source) => {
-	const checked = inspect(workspace(), file, source);
+] as const)("the public source Check returns a structured alignment diagnosis for %s", async (file, language, kind, source) => {
+	const root    = workspace()                                      ;
+	const checked = inspect(root, file, source)                      ;
+	const path    = join(root, file)                                 ;
+	const plans   = await plansFor({ root, language }, path, source) ;
+
+	expect(plans.map(plan => plan.group.kind)).toEqual([kind]);
+	expect(readFileSync(path, "utf8")).toBe(source);
+	const candidate = applyPlans(source, plans);
+	expect(candidate).not.toBe(source);
+	writeFileSync(path, candidate);
+	const second = await plansFor({ root, language }, path, candidate);
+	expect(second.map(plan => plan.group.state)).toEqual(["PASS"]);
+	expect(applyPlans(candidate, second)).toBe(candidate);
 
 	expect(checked.status              ).toBe(1                ) ;
 	expect(checked.report.syntax.status).toBe("valid"          ) ;

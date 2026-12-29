@@ -5,8 +5,8 @@ import      {
               readFileSync  ,
               writeFileSync
                               } from "node:fs"                         ;
-import type { FileResult      } from "@/engine/results/file-result.ts" ;
-import { isAssignmentCoverage } from "@/engine/results/file-result.ts";
+import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
+import { isAssignmentCoverage } from "@/engine/contracts/file-result.ts";
 import      { isMode          } from "@/engine/operations/mode.ts"     ;
 import type { Mode            } from "@/engine/operations/mode.ts"     ;
 

@@ -1,13 +1,13 @@
-import      { lstatSync, opendirSync, realpathSync  } from "node:fs"                       ;
-import      { extname, join, relative, resolve, sep } from "node:path"                     ;
+import      { lstatSync, opendirSync, realpathSync  } from "node:fs"                             ;
+import      { extname, join, relative, resolve, sep } from "node:path"                           ;
 
-import      { escapesRoot                           } from "@/engine/rules/registry.ts"    ;
-import      { runFormatPipeline                     } from "@/engine/changes/apply.ts"     ;
-import type { FormatPipelineOptions                 } from "@/engine/changes/apply.ts"     ;
-import type { EffectiveConfig, PublicLanguage       } from "@/engine/operations/config.ts" ;
+import      { escapesRoot                           } from "@/engine/rules/registry/registry.ts" ;
+import      { runFormatPipeline                     } from "@/engine/changes/writing/apply.ts"   ;
+import type { FormatPipelineOptions                 } from "@/engine/changes/writing/apply.ts"   ;
+import type { EffectiveConfig, PublicLanguage       } from "@/engine/operations/config.ts"       ;
 
-import      { errorRecovery                         } from "@/engine/results/recovery.ts"  ;
-import type { RecoveryReport                        } from "@/engine/results/recovery.ts"  ;
+import      { errorRecovery                         } from "@/engine/results/recovery.ts"        ;
+import type { RecoveryReport                        } from "@/engine/results/recovery.ts"        ;
 
 export type ProjectExitCode = 0 | 1 | 2;
 
@@ -140,10 +140,10 @@ export function selectProjectTargets(givenRoot: string, inputs: readonly string[
 
 /** Run files sequentially. Every format is atomic for one file; later failures never hide earlier completed results. */
 export async function runProjectCommand(options: ProjectCommandOptions): Promise<ProjectCommandResult> {
-	const targets                       = selectProjectTargets(options.root, options.inputs) ;
-	const root                          = realpathSync(resolve(options.root))                ;
-	const results : ProjectFileResult[] = []                                                 ;
-	let exitCode  : ProjectExitCode     = 0                                                  ;
+	const targets                       = selectProjectTargets(options.root, options.inputs);
+	const root                          = realpathSync(resolve(options.root));
+	const results : ProjectFileResult[] = [];
+	let exitCode  : ProjectExitCode     = 0;
 	for (const target of targets) {
 		try {
 			const absolute = checkedPath(root, target.file);

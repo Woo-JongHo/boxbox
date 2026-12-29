@@ -47,10 +47,10 @@ rule-proof evaluation and public-distribution policy are three separate validati
 | Development harness | `development/harness/evidence/runs.jsonl` and `latest.json` | Append history, minimal read validation, atomic latest-file replacement | History and latest are separate writes, not one transaction |
 
 Owners: [config.ts](../../product/engine/operations/config.ts),
-[registry.ts](../../product/engine/rules/registry.ts),
-[conventions.ts](../../product/engine/rules/conventions.ts), [examples.ts](../../product/engine/rules/examples.ts),
+[registry.ts](../../product/engine/rules/registry/registry.ts),
+[conventions.ts](../../product/engine/rules/conventions/conventions.ts), [examples.ts](../../product/engine/rules/conventions/examples.ts),
 [public-preset.ts](../../development/tools/public-preset.ts),
-[shape observer](../../product/engine/inspection/languages/typescript/tools/10_observe-shapes.ts),
+[shape observer](../../product/engine/languages/typescript/tools/10_observe-shapes.ts),
 [session lifecycle](../../product/engine/workflow/session/),
 [receipts.ts](../../product/engine/results/receipts.ts),
 [monitor](../../product/engine/operations/monitor/report.ts), [baseline codec](../../product/engine/workflow/session/baseline-hashes.ts),

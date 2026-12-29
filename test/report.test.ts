@@ -1,23 +1,23 @@
-import      { describe, expect, test                  } from "bun:test"                                    ;
-import      { spawnSync                               } from "node:child_process"                          ;
+import      { describe, expect, test                  } from "bun:test"                                         ;
+import      { spawnSync                               } from "node:child_process"                               ;
 import      {
               chmodSync                             ,
               mkdtempSync                           ,
               readFileSync                          ,
               rmSync                                ,
               writeFileSync
-                                                      } from "node:fs"                                     ;
-import      { tmpdir                                  } from "node:os"                                     ;
-import      { join                                    } from "node:path"                                   ;
-import      { displayWidth                            } from "@/engine/inspection/tables/display-width.ts" ;
-import      { loadConventions                         } from "@/engine/rules/conventions.ts"               ;
+                                                      } from "node:fs"                                          ;
+import      { tmpdir                                  } from "node:os"                                          ;
+import      { join                                    } from "node:path"                                        ;
+import      { displayWidth                            } from "@/engine/inspection/measurement/display-width.ts" ;
+import      { loadConventions                         } from "@/engine/rules/conventions/conventions.ts"        ;
 import      {
               buildReport                           ,
               compareAlarms                         ,
               DEFAULT_LIMITS                        ,
               renderReport
-                                                      } from "@/engine/results/report.ts"                  ;
-import type { FileResult, ResultEnvelope, ResultGroup } from "@/engine/results/file-result.ts"             ;
+                                                      } from "@/engine/pipeline/10_report.ts"                   ;
+import type { FileResult, ResultEnvelope, ResultGroup } from "@/engine/contracts/file-result.ts"                ;
 
 const ROOT = join(import.meta.dir, "..");
 
@@ -129,7 +129,7 @@ describe("check report — alarms", () => {
 	test("A12 surfaces missing or malformed Python tokenizer failures", () => {
 		const root = mkdtempSync(join(tmpdir(), "boxbox-a12-parser-"));
 		try {
-			const module  = join(ROOT, "product/engine/results/report.ts")                                                                                                                                                                         ;
+			const module  = join(ROOT, "product/engine/pipeline/10_report.ts")                                                                                                                                                                     ;
 			const source  = 'value=f"{1}"\nreturn value ;'                                                                                                                                                                                         ;
 			const result  = fileResult([], "not-run", "python")                                                                                                                                                                                    ;
 			const program = `import { buildReport } from ${JSON.stringify(module)}; try { buildReport({ result: ${JSON.stringify(result)}, text: ${JSON.stringify(source)} }); } catch (error) { console.error(error.message); process.exit(7); }` ;
@@ -201,6 +201,14 @@ describe("check report — alarms", () => {
 		expect(ids(report)).toContain("A7");
 	});
 
+	test("A7 counts code gaps, excluding spaces inside literals, comments and indentation", () => {
+		const result = fileResult([group({ startLine: 1, endLine: 3 })])                                        ;
+		const gap    = " ".repeat(80)                                                                           ;
+		const source = text('const a = "' + gap + '";', "const b = 2; // " + gap + "end", gap + "const c = 3;") ;
+		expect(ids(buildReport({ result, text: source }))).not.toContain("A7");
+		expect(ids(buildReport({ result, text: source.replace("b =", "b" + gap + "=") }))).toContain("A7");
+	});
+
 	test("a clean table without alarms", () => {
 		const report = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3 })]), text: text("const a   = 1;", "const bb  = 2;", "const ccc = 3;") }) ;
 
@@ -263,7 +271,7 @@ describe("check report — exact noncontiguous row membership", () => {
 		try {
 			writeFileSync(join(root, "sample.ts"), `${lines.join("\n")}\n`);
 
-			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
+			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/languages/typescript/tools/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
 			const result = JSON.parse(run.stdout) as ResultEnvelope                                                                                                                                               ;
 			const groups = result.results[0]!.groups                                                                                                                                                              ;
 			const guards = groups.filter(entry => entry.kind === "return-guards")                                                                                                                                 ;

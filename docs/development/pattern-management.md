@@ -159,12 +159,12 @@ rebuild/validation behavior before claiming a SQLite index adds value.
 
 ## Change points
 
-Current sources: [signature.ts](../../product/engine/inspection/tables/signature.ts) owns normalized keys;
-[13_grid-kinds.ts](../../product/engine/inspection/languages/typescript/core/13_grid-kinds.ts) and
-[Python profile](../../product/engine/inspection/languages/python/core/03_profile.ts) own supported structures;
-[conventions.ts](../../product/engine/rules/conventions.ts) and
-[registry.ts](../../product/engine/rules/registry.ts) own selection and proof;
-[authoring-guide.ts](../../product/engine/rules/authoring-guide.ts) consumes approved guidance.
+Current sources: [signature.ts](../../product/engine/inspection/grouping/signature.ts) owns normalized keys;
+[13_grid-kinds.ts](../../product/engine/languages/typescript/core/13_grid-kinds.ts) and
+[Python profile](../../product/engine/languages/python/core/03_profile.ts) own supported structures;
+[conventions.ts](../../product/engine/rules/conventions/conventions.ts) and
+[registry.ts](../../product/engine/rules/registry/registry.ts) own selection and proof;
+[authoring-guide.ts](../../product/engine/rules/registry/authoring-guide.ts) consumes approved guidance.
 
 The first policy experiment uses an existing approved rule without widening its accepted shapes. Guard returns,
 heterogeneous calls, nested members and structured documents provide separate counterpressure on the design;

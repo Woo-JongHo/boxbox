@@ -1,4 +1,4 @@
-import      { afterEach, expect, test    } from "bun:test"                           ;
+import      { afterEach, expect, test    } from "bun:test"                                    ;
 import      {
               chmodSync                ,
               existsSync               ,
@@ -9,14 +9,14 @@ import      {
               readdirSync              ,
               rmSync                   ,
               writeFileSync
-                                         } from "node:fs"                            ;
-import      { tmpdir                     } from "node:os"                            ;
-import      { join                       } from "node:path"                          ;
+                                         } from "node:fs"                                     ;
+import      { tmpdir                     } from "node:os"                                     ;
+import      { join                       } from "node:path"                                   ;
 
-import      { preparedPipelineContext    } from "@/engine/rules/approval-context.ts" ;
-import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry.ts"         ;
-import      { contentHashOf, sectionHash } from "@/engine/rules/examples.ts"         ;
-import      { runFormatPipeline          } from "@/engine/changes/apply.ts"          ;
+import      { preparedPipelineContext    } from "@/engine/rules/approval/approval-context.ts" ;
+import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"         ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"      ;
+import      { runFormatPipeline          } from "@/engine/changes/writing/apply.ts"           ;
 
 const roots: string[] = []                                                             ;
 const SOURCE          = "a=1\nlonger=22\nmid=333\n"                                    ;

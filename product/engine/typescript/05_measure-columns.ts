@@ -1,2 +1,2 @@
 #!/usr/bin/env bun
-import "@/engine/inspection/languages/typescript/tools/05_measure-columns.ts";
+import "@/engine/languages/typescript/tools/05_measure-columns.ts";

@@ -18,7 +18,7 @@ import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
 const CLI              = resolve(import.meta.dir, "../product/packages/cli/cli.ts")              ;
-const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval-context.ts") ;
+const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval/approval-context.ts") ;
 const roots: string[]  = []                                                                      ;
 const SOURCE           = "a=1\nlonger=22\nmid=333\n"                                             ;
 
@@ -332,7 +332,7 @@ describe("public project commands", () => {
 		const root   = workspace()     ;
 		const marker = configure(root) ;
 		writeFileSync(join(root, "src/a.py"), SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/changes/apply.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/changes/writing/apply.ts");
 		const driver = `
 import { preparedPipelineContext } from ${JSON.stringify(APPROVAL_CONTEXT)};
 import { runFormatPipeline } from ${JSON.stringify(pipeline)};

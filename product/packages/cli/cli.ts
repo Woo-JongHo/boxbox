@@ -12,13 +12,13 @@ import      {
               conversationApprovalChoice  ,
               setSessionWorkflow
                                             } from "@/engine/workflow/conversation/request.ts"                       ;
-import      { alignApprovedHook, formatFile } from "@/engine/changes/format-file.ts"            ;
+import      { alignApprovedHook, formatFile } from "@/engine/changes/writing/format-file.ts"            ;
 import      {
               alignmentRequest            ,
               nativeApprovalChoice        ,
               nativeApprovalRequest
-                                            } from "@/engine/changes/preview.ts"                                     ;
-import      { ruleApprovalHandlers          } from "@/engine/changes/rule-approval.ts"                               ;
+                                            } from "@/engine/changes/writing/preview.ts"                                     ;
+import      { ruleApprovalHandlers          } from "@/engine/rules/approval/rule-approval.ts"                               ;
 import      {
               assertRoot                  ,
               insideRoot                  ,
@@ -46,7 +46,7 @@ import      {
               detectFormatters            ,
               formatterWarning
                                             } from "@/engine/operations/formatter-detection.ts"                      ;
-import type { FormatPipelineResult          } from "@/engine/changes/apply.ts"                                       ;
+import type { FormatPipelineResult          } from "@/engine/changes/writing/apply.ts"                                       ;
 import      {
               approvalDelivery            ,
               registerApproval
@@ -61,7 +61,7 @@ import      {
               resolveConfig
                                             } from "@/engine/operations/config.ts"                                   ;
 import type { PublicLanguage                } from "@/engine/operations/config.ts"                                   ;
-import      { PYTHON_AXIS_NOTES             } from "@/engine/inspection/languages/python/core/08_kind-vocabulary.ts" ;
+import      { PYTHON_AXIS_NOTES             } from "@/engine/languages/python/core/08_kind-vocabulary.ts" ;
 import      { guardedRun, guardStatus       } from "@/engine/workflow/guarded-run.ts"                                ;
 
 export const CLI_VERSION = "0.3.0";

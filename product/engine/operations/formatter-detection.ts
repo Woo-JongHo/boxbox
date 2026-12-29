@@ -58,10 +58,14 @@ const COMMAND_WRAPPERS = new Set(["uv", "uvx", "run", "exec", "npx", "bunx", "pn
 
 /** Splits simple shell commands, honoring quotes, escapes, line continuations, `#` comments and command separators. */
 function shellCommands(command: string): readonly (readonly string[])[] {
-	const commands : string[][] = [[]]                                                                                   ;
-	let word       : string | undefined                                                                                  ;
-	let quote      : string | undefined                                                                                  ;
-	const endWord               = (): void => { if (word !== undefined) commands.at(-1)!.push(word); word = undefined; } ;
+	const commands : string[][] = [[]]  ;
+	let word       : string | undefined ;
+	let quote      : string | undefined ;
+
+	const endWord = (): void => {
+		if (word !== undefined) commands.at(-1)!.push(word);
+		word = undefined;
+	};
 	for (let index = 0; index < command.length; index += 1) {
 		const char = command[index]!;
 		if (char === "\\" && quote !== "'") {
@@ -96,8 +100,8 @@ function shellCommands(command: string): readonly (readonly string[])[] {
 }
 
 function invocationFormatters(words: readonly string[]): readonly (readonly [FormatterName, boolean])[] {
-	const found: (readonly [FormatterName, boolean])[] = []                                                                                                   ;
-	const start                                        = words.findIndex(word => !word.startsWith("-") && !word.includes("=") && !COMMAND_WRAPPERS.has(word)) ;
+	const found: (readonly [FormatterName, boolean])[] = [];
+	const start                                        = words.findIndex(word => !word.startsWith("-") && !word.includes("=") && !COMMAND_WRAPPERS.has(word));
 	if (start < 0) return found;
 	const tool  = basename(words[start]!).replace(/\.exe$/iu, "")       ;
 	const check = words.includes("--check") || words.includes("--diff") ;
@@ -134,12 +138,15 @@ function hookFormatters(text: string): readonly (readonly [FormatterName, boolea
 	}
 	const repos = (document as { readonly repos?: unknown } | null)?.repos;
 	if (!Array.isArray(repos)) return [];
-	const hooks = repos.flatMap(repo => { const list = (repo as { readonly hooks?: unknown } | null)?.hooks; return Array.isArray(list) ? list as unknown[] : []; });
+	const hooks = repos.flatMap(repo => {
+		const list = (repo as { readonly hooks?: unknown } | null)?.hooks;
+		return Array.isArray(list) ? list as unknown[] : [];
+	});
 	return hooks.flatMap(hook => {
-		const fields  = (hook ?? {}) as { readonly id?: unknown; readonly entry?: unknown; readonly args?: unknown } ;
-		const args    = stringsOf(fields.args)                                                                       ;
-		const command = [...stringsOf(fields.entry), ...args].join(" ")                                              ;
-		const named   = typeof fields.id === "string" && !fields.entry ? HOOK_IDS.get(fields.id) : undefined         ;
+		const fields  = (hook ?? {}) as { readonly id?: unknown; readonly entry?: unknown; readonly args?: unknown };
+		const args    = stringsOf(fields.args);
+		const command = [...stringsOf(fields.entry), ...args].join(" ");
+		const named   = typeof fields.id === "string" && !fields.entry ? HOOK_IDS.get(fields.id) : undefined;
 		if (named) return [[named, !args.includes("--check") && !args.includes("--diff")] as const];
 		return commandFormatters(command);
 	});
@@ -147,10 +154,10 @@ function hookFormatters(text: string): readonly (readonly [FormatterName, boolea
 
 function packageFormatters(text: string): { readonly invoked: readonly (readonly [FormatterName, boolean])[]; readonly prettierSetUp: boolean } {
 	try {
-		const manifest = JSON.parse(text) as Record<string, unknown>                                                                                         ;
-		const scripts  = typeof manifest.scripts === "object" && manifest.scripts !== null ? Object.values(manifest.scripts) : []                            ;
-		const invoked  = scripts.filter((script): script is string => typeof script === "string").flatMap(commandFormatters)                                 ;
-		const depends  = [manifest.dependencies, manifest.devDependencies].some(group => typeof group === "object" && group !== null && "prettier" in group) ;
+		const manifest = JSON.parse(text) as Record<string, unknown>;
+		const scripts  = typeof manifest.scripts === "object" && manifest.scripts !== null ? Object.values(manifest.scripts) : [];
+		const invoked  = scripts.filter((script): script is string => typeof script === "string").flatMap(commandFormatters);
+		const depends  = [manifest.dependencies, manifest.devDependencies].some(group => typeof group === "object" && group !== null && "prettier" in group);
 		return { invoked, prettierSetUp: manifest.prettier !== undefined || depends };
 	} catch {
 		return { invoked: [], prettierSetUp: false };
@@ -177,8 +184,8 @@ function tomlTables(text: string): ReadonlySet<string> {
 			if (text.startsWith(delimiter, index)) index += delimiter.length;
 			lineFree = false;
 		} else if (char === "[" && lineFree) {
-			const lineEnd = text.indexOf("\n", index)                                                                            ;
-			const header  = /^\[([^[\]]+)\]\s*(?:#.*)?$/u.exec(text.slice(index, lineEnd < 0 ? text.length : lineEnd).trimEnd()) ;
+			const lineEnd = text.indexOf("\n", index);
+			const header  = /^\[([^[\]]+)\]\s*(?:#.*)?$/u.exec(text.slice(index, lineEnd < 0 ? text.length : lineEnd).trimEnd());
 			if (header) tables.add(header[1]!.trim());
 			lineFree = false;
 			index += 1;
@@ -198,7 +205,8 @@ export function detectFormatters(root: string): readonly DetectedFormatter[] {
 	try {
 		const found = new Map<FormatterName, DetectedFormatter>();
 		const add   = (name: FormatterName, evidence: string, certainty: DetectedFormatter["certainty"]): void => {
-			if (certainty === "runs" ? found.get(name)?.certainty !== "runs" : !found.has(name)) found.set(name, { name, evidence, certainty });
+			const replace = certainty === "runs" ? found.get(name)?.certainty !== "runs" : !found.has(name);
+			if (replace) found.set(name, { name, evidence, certainty });
 		};
 		const addAll = (entries: readonly (readonly [FormatterName, boolean])[], evidence: string): void => {
 			for (const [name, writes] of entries) add(name, evidence, writes ? "runs" : "possible");
@@ -207,8 +215,8 @@ export function detectFormatters(root: string): readonly DetectedFormatter[] {
 		const hooks = rootFile(root, ".pre-commit-config.yaml");
 		if (hooks !== undefined) addAll(hookFormatters(hooks), ".pre-commit-config.yaml");
 
-		const manifest = rootFile(root, "package.json")                                   ;
-		const packaged = manifest === undefined ? undefined : packageFormatters(manifest) ;
+		const manifest = rootFile(root, "package.json");
+		const packaged = manifest === undefined ? undefined : packageFormatters(manifest);
 		if (packaged) addAll(packaged.invoked, "package.json");
 		if (packaged?.prettierSetUp) add("prettier", "package.json", "possible");
 

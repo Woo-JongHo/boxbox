@@ -27,16 +27,16 @@ import      {
               observeInspection             ,
               readInspectionCache           ,
               writeInspectionCache
-                                              } from "@/engine/inspection/cache/inspection-cache.ts"                        ;
-import type { FileResult                      } from "@/engine/results/file-result.ts"                                      ;
-import      { runTypeScriptAlign              } from "@/engine/inspection/languages/typescript/core/12_align.ts"            ;
+                                              } from "@/engine/inspection/context/inspection-cache.ts"                        ;
+import type { FileResult                      } from "@/engine/contracts/file-result.ts"                                      ;
+import      { runTypeScriptAlign              } from "@/engine/changes/writing/typescript-aligner.ts"            ;
 import      {
               loadSourceFile                ,
               syntacticDiagnostics
-                                              } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
+                                              } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
 
 const roots: string[] = []                                                                                                  ;
-const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/cache/inspection-cache.ts")).href ;
+const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/context/inspection-cache.ts")).href ;
 const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href                       ;
 
 function workspace(): string {
@@ -306,9 +306,9 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lifecycleHook } from ${JSON.stringify(hookModule)};
 import { inspectionFileSystem } from ${JSON.stringify(cacheModule)};
-import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "engine/inspection/languages/typescript/core/15_load-source-file.ts")).href)};
-import { runTypeScriptAlign } from ${JSON.stringify(pathToFileURL(join(base, "engine/inspection/languages/typescript/core/12_align.ts")).href)};
-import { alignApprovedHook } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/format-file.ts")).href)};
+import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "engine/languages/typescript/core/15_load-source-file.ts")).href)};
+import { runTypeScriptAlign } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/writing/typescript-aligner.ts")).href)};
+import { alignApprovedHook } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/writing/format-file.ts")).href)};
 const root = process.argv[1];
 await lifecycleHook([process.argv[2], "--root", root], async (_root, file) => {
  appendFileSync(join(root, ".boxbox/count"), file + "\\n");

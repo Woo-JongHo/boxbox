@@ -11,10 +11,10 @@ import      { installShim                                       } from "@/engine
  * otherwise, a snooze after "no", and a single switch to turn it off. The prompt names the command the way oh-my-pi's
  * notice does; the user runs `! update boxbox` themselves, and the agent never asks or installs.
  */
-export const REPOSITORY      = "https://github.com/Woo-JongHo/boxbox" ;
-export const CHECK_PERIOD_MS = 24 * 60 * 60 * 1000                    ;
-export const PROBE_TIMEOUT   = 3_000                                  ;
-const        SNOOZE_DAYS     = 7                                      ;
+export const REPOSITORY      = "https://github.com/Woo-JongHo/boxbox";
+export const CHECK_PERIOD_MS = 24 * 60 * 60 * 1000;
+export const PROBE_TIMEOUT   = 3_000;
+const        SNOOZE_DAYS     = 7;
 /** Public releases are updated by rerunning the npm installer; source updates remain an explicit developer path. */
 export const UPDATE_COMMAND  = "npx boxbox-plugin"                    ;
 
@@ -49,7 +49,7 @@ export interface UpdateStatus {
 const cachePath = (): string => join(stateDirectory(), "update.json");
 
 /** The remote tag probe produces plain release versions, never prereleases or arbitrary cached text. */
-const releaseVersion = (value: unknown): value is string =>   typeof value                                                   === "string"
+const releaseVersion = (value: unknown): value is string =>   typeof value === "string"
 	                                                       && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u.exec(value)?.[0] === value
 	                                                       && value.split(".").every(part => Number.isSafeInteger(Number(part)));
 
@@ -107,13 +107,13 @@ export const updateCheckEnabled = (): boolean => !["0", "off", "false"].includes
 
 /** Uses the cached answer inside the check period; probes only when it is stale or `force` is set. */
 export function checkForUpdate(current: string, options: { readonly now?: number; readonly force?: boolean; readonly probe?: () => string | undefined } = {}): UpdateStatus {
-	const now            = options.now   ?? Date.now()                                                                           ;
-	const probe          = options.probe ?? probeLatest                                                                          ;
-	const cache          = readUpdateCache()                                                                                     ;
-	const checkedAt      = Date.parse(cache.checkedAt ?? "")                                                                     ;
-	const stale          = options.force || !Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt >= CHECK_PERIOD_MS ;
-	let   latest         = cache.latest                                                                                          ;
-	let   probeSucceeded = true                                                                                                  ;
+	const now            = options.now   ?? Date.now();
+	const probe          = options.probe ?? probeLatest;
+	const cache          = readUpdateCache();
+	const checkedAt      = Date.parse(cache.checkedAt ?? "");
+	const stale          = options.force || !Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt >= CHECK_PERIOD_MS;
+	let   latest         = cache.latest;
+	let   probeSucceeded = true;
 	if (stale) {
 		const found = probe();
 		// A failed probe is silent and still counts as a check, so an offline machine does not retry every session.
@@ -161,10 +161,10 @@ interface Step {
 function run(step: Step, execute: typeof spawnSync): string {
 	// npm and npx are .cmd shims on Windows and need a shell; their arguments are fixed flags or a safe archive basename. The shell
 	// gets one command string, because Node deprecates passing an argument list together with `shell`.
-	const shell   = process.platform === "win32" && /^(npm|npx)$/u.test(step.command)                                                            ;
-	const quoted  = step.args.map(value => /[\s"]/u.test(value) ? `"${value}"` : value)                                                          ;
-	const options = { cwd: step.cwd, env: step.env, encoding: "utf8" as const, windowsHide: true, maxBuffer: 64 * 1024 * 1024 }                  ;
-	const result  = shell ? execute([step.command, ...quoted].join(" "), { ...options, shell }) : execute(step.command, [...step.args], options) ;
+	const shell   = process.platform === "win32" && /^(npm|npx)$/u.test(step.command);
+	const quoted  = step.args.map(value => /[\s"]/u.test(value) ? `"${value}"` : value);
+	const options = { cwd: step.cwd, env: step.env, encoding: "utf8" as const, windowsHide: true, maxBuffer: 64 * 1024 * 1024 };
+	const result  = shell ? execute([step.command, ...quoted].join(" "), { ...options, shell }) : execute(step.command, [...step.args], options);
 	if (result.status !== 0) throw new Error(`${step.label} failed: ${(result.stderr || result.stdout || result.error?.message || "").trim().split("\n").slice(-5).join(" | ")}`);
 
 	return result.stdout;
@@ -184,8 +184,8 @@ class Progress {
 	}
 
 	run<T>(phase: string, label: string, action: () => T): T {
-		const start = Date.now()                                                                                                                                              ;
-		const row   = (mark: string, count: number): string => `${this.bar()}  ${count}/${this.total}  ${paint(phase.padEnd(PHASE_WIDTH), "bold", "cyan")}  ${mark} ${label}` ;
+		const start = Date.now();
+		const row   = (mark: string, count: number): string => `${this.bar()}  ${count}/${this.total}  ${paint(phase.padEnd(PHASE_WIDTH), "bold", "cyan")}  ${mark} ${label}`;
 		try {
 			const result = action();
 			this.done += 1;
@@ -203,27 +203,27 @@ class Progress {
 	}
 
 	private bar(): string {
-		const width  = 20                                         ;
-		const filled = Math.round(width * this.done / this.total) ;
+		const width  = 20;
+		const filled = Math.round(width * this.done / this.total);
 		return `[${paint("█".repeat(filled), "green")}${paint("░".repeat(width - filled), "dim")}]`;
 	}
 }
 
-const seconds     = (ms: number): string => `${(ms / 1000).toFixed(1)}s` ;
-const PHASE_WIDTH = "DOWNLOADING".length                                 ;
-const NOTE_WIDTH  = 76                                                   ;
+const seconds     = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
+const PHASE_WIDTH = "DOWNLOADING".length;
+const NOTE_WIDTH  = 76;
 
 /**
  * A short form of the CHANGELOG section for `version`, or of `[Unreleased]` before that section is cut: each `###`
  * heading and the first `limit` bullets, one line each. Wrapped bullet lines are joined before shortening.
  */
 export function patchNotes(changelog: string, version: string, limit = 3): string[] {
-	const lines = changelog.split(/\r?\n/u)                                                          ;
-	const find  = (name: string): number => lines.findIndex(line => line.startsWith(`## [${name}]`)) ;
-	const start = find(version) >= 0 ? find(version) : find("Unreleased")                            ;
+	const lines = changelog.split(/\r?\n/u);
+	const find  = (name: string): number => lines.findIndex(line => line.startsWith(`## [${name}]`));
+	const start = find(version) >= 0 ? find(version) : find("Unreleased");
 	if (start < 0) return [];
-	const length                                           = lines.slice(start + 1).findIndex(line => line.startsWith("## [")) ;
-	const groups: { heading: string; bullets: string[] }[] = []                                                                ;
+	const length                                           = lines.slice(start + 1).findIndex(line => line.startsWith("## ["));
+	const groups: { heading: string; bullets: string[] }[] = [];
 	for (const line of lines.slice(start + 1, length === -1 ? undefined : start + 1 + length)) {
 		const group = groups.at(-1);
 		if (line.startsWith("### ")) groups.push({ heading: line.slice(4).trim(), bullets: [] });
@@ -279,12 +279,18 @@ function assertSource(source: string): string {
 
 /** `boxbox update [--check] [--snooze [days]] [--source <checkout>] [--host claude|codex] [--json]` */
 export function runUpdate(args: readonly string[], current: string, execute: typeof spawnSync = spawnSync): number {
-	const json  = args.includes("--json")                                                                                                                                                ;
-	const value = (flag: string): string | undefined => { const at = args.indexOf(flag); return at >= 0 ? args[at + 1] : undefined; }                                                    ;
-	const emit  = (output: Record<string, unknown>, text: string): void => console.log(json ? JSON.stringify({ schemaVersion: 1, tool: "boxbox", command: "update", ...output }) : text) ;
+	const json = args.includes("--json");
+
+	const value = (flag: string): string | undefined => {
+		const at = args.indexOf(flag);
+		return at >= 0 ? args[at + 1] : undefined;
+	};
+	const emit = (output: Record<string, unknown>, text: string): void => {
+		console.log(json ? JSON.stringify({ schemaVersion: 1, tool: "boxbox", command: "update", ...output }) : text);
+	};
 	if (args.includes("--snooze")) {
-		const days  = Number(value("--snooze") ?? SNOOZE_DAYS)                                                                   ;
-		const until = new Date(Date.now() + (Number.isFinite(days) && days > 0 ? days : SNOOZE_DAYS) * 86_400_000).toISOString() ;
+		const days  = Number(value("--snooze") ?? SNOOZE_DAYS);
+		const until = new Date(Date.now() + (Number.isFinite(days) && days > 0 ? days : SNOOZE_DAYS) * 86_400_000).toISOString();
 		writeUpdateCache({ snoozedUntil: until });
 		emit({ ok: true, snoozedUntil: until }, `boxbox update: snoozed until ${until}`);
 		return 0;
@@ -302,8 +308,8 @@ export function runUpdate(args: readonly string[], current: string, execute: typ
 	}
 	const source = value("--source");
 	if (!source) throw new Error(`Public updates use \`${UPDATE_COMMAND}\`; development checkout updates require --source <absolute boxbox checkout>.`);
-	const root = assertSource(source)                                                                                           ;
-	const host = value("--host") ?? (process.env.CLAUDE_PLUGIN_DATA ? "claude" : process.env.PLUGIN_DATA ? "codex" : undefined) ;
+	const root = assertSource(source);
+	const host = value("--host") ?? (process.env.CLAUDE_PLUGIN_DATA ? "claude" : process.env.PLUGIN_DATA ? "codex" : undefined);
 	if (!host || !["claude", "codex"].includes(host)) throw new Error("--host must be claude or codex when the installed host environment is unavailable");
 	// A checkout on a local branch without upstream (development) is installed as it is; otherwise fast-forward first.
 	const upstream = execute("git", ["rev-parse", "--abbrev-ref", "@{upstream}"], { cwd: root, encoding: "utf8", windowsHide: true }).status === 0;
@@ -312,8 +318,8 @@ export function runUpdate(args: readonly string[], current: string, execute: typ
 		{                 phase: "PREPARING"  , label: "bun install"   , command: "bun", args: ["install", "--frozen-lockfile"] , cwd: root },
 		{                 phase: "BUILDING"   , label: "pack installer", command: "bun", args: ["run", "pack:installer"]        , cwd: root },
 	];
-	const progress = json ? undefined : new Progress(steps.length + 3)                                                                 ;
-	const stage    = <T>(phase: string, label: string, action: () => T): T => progress ? progress.run(phase, label, action) : action() ;
+	const progress = json ? undefined : new Progress(steps.length + 3);
+	const stage    = <T>(phase: string, label: string, action: () => T): T => progress ? progress.run(phase, label, action) : action();
 
 	progress?.header(current);
 
@@ -326,8 +332,8 @@ export function runUpdate(args: readonly string[], current: string, execute: typ
 	const filename = basename(archive);
 	if (!/^[a-z0-9][a-z0-9._+-]*\.tgz$/u.test(filename)) throw new Error("pack installer reported an unsafe archive filename");
 	// Keep the source path out of cmd.exe's command string: npm resolves this safe relative package from its explicit cwd.
-	const installDirectory = dirname(archive)                                                             ;
-	const packageArgument  = process.platform === "win32" ? `./${filename}` : pathToFileURL(archive).href ;
+	const installDirectory = dirname(archive);
+	const packageArgument  = process.platform === "win32" ? `./${filename}` : pathToFileURL(archive).href;
 	const install = {
 		label   : `install for ${host}`                                                        ,
 		command : "npm"                                                                        ,
@@ -348,8 +354,8 @@ export function runUpdate(args: readonly string[], current: string, execute: typ
 	stage("VERIFYING", `v${target}`, verify);
 	writeUpdateCache({ snoozedUntil: new Date(0).toISOString() });
 
-	const shim  = stage("FINISHING", "status line shim", installShim)                                                                ;
-	const notes = existsSync(join(root, "CHANGELOG.md")) ? patchNotes(readFileSync(join(root, "CHANGELOG.md"), "utf8"), target) : [] ;
+	const shim  = stage("FINISHING", "status line shim", installShim);
+	const notes = existsSync(join(root, "CHANGELOG.md")) ? patchNotes(readFileSync(join(root, "CHANGELOG.md"), "utf8"), target) : [];
 
 	progress?.footer(target, host === "claude" ? "Claude Code" : "Codex", notes);
 

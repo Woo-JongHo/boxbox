@@ -73,7 +73,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/rules/examples.ts",
+      "path": "product/engine/rules/conventions/examples.ts",
       "note": "Example interface."
     },
     {

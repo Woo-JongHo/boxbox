@@ -1,27 +1,22 @@
+import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
 import      {
-              afterEach             ,
-              describe              ,
-              expect                ,
-              test
-                                      } from "bun:test"                                                               ;
-import      {
-              mkdirSync             ,
-              mkdtempSync           ,
-              readFileSync          ,
-              rmSync                ,
+              mkdirSync                       ,
+              mkdtempSync                     ,
+              readFileSync                    ,
+              rmSync                          ,
               writeFileSync
-                                      } from "node:fs"                                                                ;
-import      { join, relative, resolve } from "node:path"                                                              ;
-import      { preservesTokens         } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
+                                                } from "node:fs"                                                     ;
+import      { join, relative, resolve           } from "node:path"                                                   ;
+import      { preservesTokens                   } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
 
-const root                 = resolve(import.meta.dir, "..")                                                           ;
-const script               = resolve(root, "product/engine/inspection/languages/typescript/tools/07_align-tables.ts") ;
-const workspaces: string[] = []                                                                                       ;
+const root                 = resolve(import.meta.dir, "..");
+const script               = resolve(root, "product/engine/languages/typescript/tools/07_align-tables.ts");
+const workspaces: string[] = [];
 mkdirSync(join(root, ".boxbox"), { recursive: true });
 
 /** Every test here spawns the aligner, which starts a TypeScript 7 server — a busy machine can push one invocation past Bun's 5 s default. */
-const CLI_TIMEOUT = 60_000                                                              ;
-const slowTest    = (name: string, fn: () => void): void => test(name, fn, CLI_TIMEOUT) ;
+const CLI_TIMEOUT = 60_000;
+const slowTest    = (name: string, fn: () => void): void => test(name, fn, CLI_TIMEOUT);
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
@@ -98,9 +93,9 @@ describe("typescript literal array row alignment", () => {
 
 			writeFileSync(target, before);
 
-			const result = Bun.spawnSync(["bun", script, "--file", relative(root, target), "--write"], { cwd: root, stderr: "pipe", stdout: "pipe" }) ;
-			const after  = readFileSync(target, "utf8")                                                                                               ;
-			const rows   = after.split("\n").slice(1, 4)                                                                                              ;
+			const result = Bun.spawnSync(["bun", script, "--file", relative(root, target), "--write"], { cwd: root, stderr: "pipe", stdout: "pipe" });
+			const after  = readFileSync(target, "utf8");
+			const rows   = after.split("\n").slice(1, 4);
 
 			expect(result.exitCode                                  ).toBe     (0                               ) ;
 			expect(result.stdout.toString()                         ).toContain("literal-array-rows"            ) ;
@@ -310,8 +305,8 @@ describe("typescript declaration vertical form", () => {
 			'const wide = lone(greatlyWiderSingleArgumentText);',
 			'const slim = lone(short);',
 		])).toEqual([
-			'const wide = lone(greatlyWiderSingleArgumentText) ;',
-			'const slim = lone(short)                          ;',
+			'const wide = lone(greatlyWiderSingleArgumentText);',
+			'const slim = lone(short);',
 		]);
 		const once = alignLines([
 			'const open = charTokenAt(source, skipTrivia(source.text, node.expression.getEnd()));',
@@ -469,8 +464,8 @@ describe("typescript list layer", () => {
 			'const widths = ["tiny", "a-very-much-longer-element-string"];',
 			'const others = ["ok", "fine"];',
 		])).toEqual([
-			'const widths = ["tiny", "a-very-much-longer-element-string"] ;',
-			'const others = ["ok", "fine"]                                ;',
+			'const widths = ["tiny", "a-very-much-longer-element-string"];',
+			'const others = ["ok", "fine"];',
 		]);
 	});
 

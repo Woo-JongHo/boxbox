@@ -36,7 +36,13 @@ export function projectForFile(root: string, file: string): FileTargetScope {
 	const absolute = projectPath(root, file);
 	for (let directory = dirname(absolute); ; directory = dirname(directory)) {
 		const path = relative(root, directory);
-		if (path === "" || path === ".." || path.startsWith(`..${sep}`) || isAbsolute(path) || directory === dirname(directory)) return { root, file };
+		if (
+		       path      === ""
+		    || path      === ".."
+		    || path.startsWith(`..${sep}`)
+		    || isAbsolute(path)
+		    || directory === dirname(directory)
+		) return { root, file };
 		const marker = lstatSync(join(directory, ".boxbox"), { throwIfNoEntry: false });
 		if (marker?.isDirectory() && !lstatSync(directory).isSymbolicLink()) {
 			const physical = relative(realpathSync(root), realpathSync(directory));

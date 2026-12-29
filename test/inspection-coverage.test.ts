@@ -1,16 +1,16 @@
-import      { expect, test    } from "bun:test"                        ;
+import      { expect, test    } from "bun:test"                          ;
 import      {
               mkdtempSync   ,
               readFileSync  ,
               realpathSync  ,
               rmSync        ,
               writeFileSync
-                              } from "node:fs"                         ;
-import      { tmpdir          } from "node:os"                         ;
-import      { join            } from "node:path"                       ;
-import      { fileURLToPath   } from "node:url"                        ;
+                              } from "node:fs"                           ;
+import      { tmpdir          } from "node:os"                           ;
+import      { join            } from "node:path"                         ;
+import      { fileURLToPath   } from "node:url"                          ;
 
-import type { FileResult      } from "@/engine/results/file-result.ts" ;
+import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
 
 interface CatalogCase {
 	readonly id       : string                                    ;

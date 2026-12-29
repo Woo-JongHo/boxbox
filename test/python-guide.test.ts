@@ -1,4 +1,4 @@
-import      { afterEach, expect, test } from "bun:test"                   ;
+import      { afterEach, expect, test } from "bun:test"                       ;
 import      {
               existsSync            ,
               mkdirSync             ,
@@ -6,10 +6,10 @@ import      {
               readFileSync          ,
               rmSync                ,
               writeFileSync
-                                      } from "node:fs"                    ;
-import      { tmpdir                  } from "node:os"                    ;
-import      { join, resolve           } from "node:path"                  ;
-import      { buildReport             } from "@/engine/results/report.ts" ;
+                                      } from "node:fs"                        ;
+import      { tmpdir                  } from "node:os"                        ;
+import      { join, resolve           } from "node:path"                      ;
+import      { buildReport             } from "@/engine/pipeline/10_report.ts" ;
 
 const repository      = resolve(import.meta.dir, "..")                  ;
 const cli             = join(repository, "product/packages/cli/cli.ts") ;

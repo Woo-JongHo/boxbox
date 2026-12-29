@@ -1,12 +1,12 @@
-import      { describe, expect, test               } from "bun:test"                      ;
+import      { describe, expect, test               } from "bun:test"                                  ;
 
-import      { parseConventions, validateConvention } from "@/engine/rules/conventions.ts" ;
+import      { parseConventions, validateConvention } from "@/engine/rules/conventions/conventions.ts" ;
 import      {
               contentHashOf                      ,
               parseRecords                       ,
               validateDecision                   ,
               validateExample                    ,
-                                                   } from "@/engine/rules/examples.ts"    ;
+                                                   } from "@/engine/rules/conventions/examples.ts"    ;
 
 const convention = {
 	schemaVersion : 1                                                              ,

@@ -40,7 +40,7 @@ failures and reported no remaining mandatory finding. That review did not exerci
 - WSL Ubuntu 24.04, Bun 1.4.4: seven Python suites passed 135 tests, zero failures, 712 assertions.
 - Existing Windows shebang-based process mocks fail before this change; POSIX coverage was checked in WSL.
 - The initial numbered-core placement failed the layout contract; the module was moved to
-  `product/engine/inspection/languages/python/declarations/outer-layout.ts` without changing its implementation.
+  `product/engine/languages/python/declarations/outer-layout.ts` without changing its implementation.
 - The first complete isolated Linux run had 1,451 passes and 44 failures. Its strict lifecycle reader rejected
   `assignmentCoverage`; other failures included missing npm offline cache and an unsupported system Node 18.
   The receipt and inspection-cache boundaries now validate the optional exact partition. Both receipt versions

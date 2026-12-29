@@ -1,41 +1,38 @@
-import      { inspectFile               } from "@/engine/inspection/inspect-file.ts"                              ;
-import      { sep                       } from "node:path"                                                        ;
-import      { evaluateDetected          } from "@/engine/rules/registry.ts"                                       ;
+import      { inspectFile                              } from "@/engine/pipeline/03_detect.ts"                        ;
+import      { sep                                      } from "node:path"                                             ;
+import      { evaluateDetected                         } from "@/engine/rules/registry/registry.ts"                   ;
 import      {
-              detectFormatters        ,
-              formatterAffects        ,
-              formatterConfigured     ,
+              detectFormatters                       ,
+              formatterAffects                       ,
+              formatterConfigured                    ,
               formatterWarning
-                                        } from "@/engine/operations/formatter-detection.ts"                       ;
-import      { runFormatPipeline         } from "@/engine/changes/apply.ts"                                        ;
-import type { FormatPipelineResult      } from "@/engine/changes/apply.ts"                                        ;
-import      { runProjectCommand         } from "@/engine/workflow/project-files.ts"                               ;
-import type { ProjectExitCode           } from "@/engine/workflow/project-files.ts"                               ;
-import      { axisExpectation, baseAxis } from "@/engine/inspection/tables/axis-expectations.ts"                  ;
-import      { validateSyntax            } from "@/engine/inspection/syntax.ts"                                    ;
-import type { SyntaxValidation          } from "@/engine/inspection/syntax.ts"                                    ;
-import      { resolveConfig             } from "@/engine/operations/config.ts"                                    ;
-import type { FileResult                } from "@/engine/results/file-result.ts"                                  ;
-import      { PYTHON_AXIS_NOTES         } from "@/engine/inspection/languages/python/core/08_kind-vocabulary.ts"  ;
-import      { normalizeAxis             } from "@/engine/inspection/tables/signature.ts"                          ;
-import      { TYPE_SCRIPT_IMPORT_AXES   } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
-import      { AXIS_NOTES                } from "@/engine/inspection/languages/typescript/core/13_grid-kinds.ts"   ;
+                                                       } from "@/engine/operations/formatter-detection.ts"            ;
+import      { runFormatPipeline                        } from "@/engine/changes/writing/apply.ts"                     ;
+import type { FormatPipelineResult                     } from "@/engine/changes/writing/apply.ts"                     ;
+import      { runProjectCommand                        } from "@/engine/workflow/project-files.ts"                    ;
+import type { ProjectExitCode                          } from "@/engine/workflow/project-files.ts"                    ;
+import      { axisExpectation, baseAxis                } from "@/engine/inspection/measurement/axis-expectations.ts"  ;
+import      { validateSyntax                           } from "@/engine/pipeline/02_parse.ts"                         ;
+import type { SyntaxValidation                         } from "@/engine/pipeline/02_parse.ts"                         ;
+import      { resolveConfig                            } from "@/engine/operations/config.ts"                         ;
+import type { FileResult                               } from "@/engine/contracts/file-result.ts"                     ;
+import      { PYTHON_AXIS_NOTES                        } from "@/engine/languages/python/core/08_kind-vocabulary.ts"  ;
+import      { normalizeAxis                            } from "@/engine/inspection/grouping/signature.ts"             ;
+import      { TYPE_SCRIPT_IMPORT_AXES                  } from "@/engine/languages/typescript/imports/declarations.ts" ;
+import      { AXIS_NOTES                               } from "@/engine/languages/typescript/core/13_grid-kinds.ts"   ;
 import      {
-              PipelineError           ,
-              approvalRecovery        ,
-              errorRecovery           ,
-              mergeRecovery           ,
-              operationRecovery       ,
+              PipelineError                          ,
+              approvalRecovery                       ,
+              errorRecovery                          ,
+              mergeRecovery                          ,
+              operationRecovery                      ,
               resultRecovery
-                                        } from "@/engine/results/recovery.ts"                                     ;
-import type { RecoveryReport            } from "@/engine/results/recovery.ts"                                     ;
-import type { FileWorkflowRequest       } from "@/engine/workflow/file-request.ts"                                ;
-import      { authoringReadiness        } from "@/engine/results/authoring-readiness.ts"                          ;
-import      { CommandError, messageOf   } from "@/engine/workflow/file-request.ts"                                ;
-import      {
-              approvalContext         ,
-              preparedPipelineContext
-                                        } from "@/engine/rules/approval-context.ts"                               ;
+                                                       } from "@/engine/results/recovery.ts"                          ;
+import type { RecoveryReport                           } from "@/engine/results/recovery.ts"                          ;
+import type { FileWorkflowRequest                      } from "@/engine/workflow/file-request.ts"                     ;
+import      { authoringReadiness                       } from "@/engine/results/authoring-readiness.ts"               ;
+import      { CommandError, messageOf                  } from "@/engine/workflow/file-request.ts"                     ;
+import      { approvalContext, preparedPipelineContext } from "@/engine/rules/approval/approval-context.ts"           ;
 
 function alignmentNext(syntax: SyntaxValidation, result: FileResult, total: number, approved: number): string {
 	if (syntax.status === "invalid") return "Fix the reported syntax errors and rerun source Check.";
@@ -52,9 +49,9 @@ function alignmentNext(syntax: SyntaxValidation, result: FileResult, total: numb
 }
 
 function formatReadiness(parsed: FileWorkflowRequest, root: string, result: FileResult, syntax: SyntaxValidation) {
-	const mode          = resolveConfig(root).effective.formatters[parsed.language] ? "formatter" : "standalone" ;
-	const eligible      = result.groups.filter(group => group.state === "PASS" || group.state === "FIXABLE")     ;
-	const fixableGroups = eligible.filter(group => group.state === "FIXABLE").length                             ;
+	const mode          = resolveConfig(root).effective.formatters[parsed.language] ? "formatter" : "standalone";
+	const eligible      = result.groups.filter(group => group.state === "PASS" || group.state === "FIXABLE");
+	const fixableGroups = eligible.filter(group => group.state === "FIXABLE").length;
 	try {
 		const context = approvalContext(root);
 		const groups = evaluateDetected(
@@ -149,15 +146,15 @@ async function inspectCheck(parsed: FileWorkflowRequest, root: string) {
 	const coverage = syntax.status !== "valid" ? "not-inspected"
 		: result.unsupported?.length ? "limited"
 		: result.groups.length ? "groups-detected" : "no-groups-detected";
-	const readiness                 = formatReadiness(parsed, root, result, syntax)                                                                                                                                                                                              ;
-	const vocabulary                = parsed.language === "typescript" ? { ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES } : parsed.language === "python" ? PYTHON_AXIS_NOTES : undefined                                                                                            ;
-	const known                     = vocabulary ? new Set(Object.keys(vocabulary).map(baseAxis)) : undefined                                                                                                                                                                    ;
-	const expectedGroups            = parsed.language === "python" ? result.groups.map(group => ({ ...group, axes: group.axes.map(normalizeAxis) })) : result.groups                                                                                                             ;
-	const requestedAxes             = parsed.language === "python" ? parsed.expectAxes.map(normalizeAxis) : parsed.expectAxes                                                                                                                                                    ;
-	const expectation               = parsed.expectAxes.length ? axisExpectation(expectedGroups, requestedAxes, known) : undefined                                                                                                                                               ;
-	const authoring                 = parsed.language === "python" ? authoringReadiness(result, syntax.status, expectation) : undefined                                                                                                                                          ;
-	const report                    = { schemaVersion: 1 as const, tool: "boxbox" as const, results: [result], syntax, coverage, formatReadiness: readiness, ...(expectation ? { axisExpectation: expectation } : {}), ...(authoring ? { authoringReadiness: authoring } : {}) } ;
-	const exitCode: ProjectExitCode = syntax.status !== "valid" || result.summary.refused > 0 ? 2 : result.summary.misaligned > 0 || parsed.authoring && authoring?.status !== "checked" ? 1 : 0                                                                                 ;
+	const readiness                 = formatReadiness(parsed, root, result, syntax);
+	const vocabulary                = parsed.language === "typescript" ? { ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES } : parsed.language === "python" ? PYTHON_AXIS_NOTES : undefined;
+	const known                     = vocabulary ? new Set(Object.keys(vocabulary).map(baseAxis)) : undefined;
+	const expectedGroups            = parsed.language === "python" ? result.groups.map(group => ({ ...group, axes: group.axes.map(normalizeAxis) })) : result.groups;
+	const requestedAxes             = parsed.language === "python" ? parsed.expectAxes.map(normalizeAxis) : parsed.expectAxes;
+	const expectation               = parsed.expectAxes.length ? axisExpectation(expectedGroups, requestedAxes, known) : undefined;
+	const authoring                 = parsed.language === "python" ? authoringReadiness(result, syntax.status, expectation) : undefined;
+	const report                    = { schemaVersion: 1 as const, tool: "boxbox" as const, results: [result], syntax, coverage, formatReadiness: readiness, ...(expectation ? { axisExpectation: expectation } : {}), ...(authoring ? { authoringReadiness: authoring } : {}) };
+	const exitCode: ProjectExitCode = syntax.status !== "valid" || result.summary.refused > 0 ? 2 : result.summary.misaligned > 0 || parsed.authoring && authoring?.status !== "checked" ? 1 : 0;
 	return { report, exitCode };
 }
 
@@ -183,13 +180,13 @@ export async function checkReport(parsed: FileWorkflowRequest, root: string): Pr
 	const source    = await inspectCheck(parsed, root)             ;
 	if (parsed.sourceOnly)                       return { report: { ...source.report, basis: "source" }, exitCode: source.exitCode };
 
-	const config    = resolveConfig(root)                          ;
-	const formatter = config.effective.formatters[parsed.language] ;
+	const config    = resolveConfig(root);
+	const formatter = config.effective.formatters[parsed.language];
 	if (!formatter)                              return source;
 	if (source.report.syntax.status !== "valid") return { report: canonicalReport(source, null, `syntax ${source.report.syntax.status}`, source.report.formatReadiness.recovery), exitCode: 2 };
 	try {
-		const context = preparedPipelineContext(root, config.fingerprint)                                                                    ;
-		const result  = await runFormatPipeline({ ...context, root, file: parsed.file, language: parsed.language, formatter, dryRun: true }) ;
+		const context = preparedPipelineContext(root, config.fingerprint);
+		const result  = await runFormatPipeline({ ...context, root, file: parsed.file, language: parsed.language, formatter, dryRun: true });
 		return { report: canonicalReport(source, result, null), exitCode: result.canonicalChanged ? 1 : 0 };
 	} catch (error) {
 		return { report: canonicalReport(source, null, messageOf(error), errorRecovery(parsed.file, error)), exitCode: 2 };
@@ -199,15 +196,21 @@ export async function checkReport(parsed: FileWorkflowRequest, root: string): Pr
 export async function projectCommandReport(files: readonly FileWorkflowRequest[], command: "check" | "format", root: string) {
 	const config = resolveConfig(root);
 	for (const file of files) if (!config.effective.languages.includes(file.language)) throw new CommandError("LANGUAGE_DISABLED", `${file.language} is not enabled by the effective configuration`);
-	const selected = new Map(files.map(file => [file.file.split(sep).join("/"), file])) ;
-	const sources  = new Map<string, SourceCheck>()                                     ;
+	const selected = new Map(files.map(file => [file.file.split(sep).join("/"), file]));
+	const sources  = new Map<string, SourceCheck>();
+	const { sourceOnly, dryRun } = files[0]!;
+	const formatters = sourceOnly ? {} : config.effective.formatters;
 	const computed = await runProjectCommand({
-		root, command, inputs: files.map(file => file.file), formatters: files[0]!.sourceOnly ? {} : config.effective.formatters, dryRun: files[0]!.dryRun,
-		inspect: async target => {
+		root                                           ,
+		command                                        ,
+		inputs          : files.map(file => file.file) ,
+		formatters                                     ,
+		dryRun                                         ,
+		inspect         : async target => {
 			const source = await inspectCheck(selected.get(target.file)!, root);
-			return { result: files[0]!.sourceOnly ? { ...source.report, basis: "source" } : source.report, exitCode: source.exitCode };
+			return { result: sourceOnly ? { ...source.report, basis: "source" } : source.report, exitCode: source.exitCode };
 		},
-		pipelineContext: async target => {
+		pipelineContext : async target => {
 			const parsed  = selected.get(target.file)!                        ;
 			const context = preparedPipelineContext(root, config.fingerprint) ;
 			let syntax: SyntaxValidation                                      ;
@@ -224,8 +227,8 @@ export async function projectCommandReport(files: readonly FileWorkflowRequest[]
 		const source = sources.get(entry.file);
 		return source ? { ...entry, result: canonicalReport(source, entry.result as FormatPipelineResult | null, entry.error, entry.recovery) } : entry;
 	});
-	const warnings = command === "format" ? detectFormatters(root).filter(formatter => files.some(file => formatterAffects(formatter, file.language) && !formatterConfigured(formatter, config.effective.formatters[file.language]))).map(formatterWarning) : [] ;
-	const output   = { schemaVersion: 1, tool: "boxbox", ok: computed.exitCode === 0, dryRun: command === "check" || files[0]!.dryRun, ...computed, results, warnings }                                                                                          ;
+	const warnings = command === "format" ? detectFormatters(root).filter(formatter => files.some(file => formatterAffects(formatter, file.language) && !formatterConfigured(formatter, config.effective.formatters[file.language]))).map(formatterWarning) : [];
+	const output   = { schemaVersion: 1, tool: "boxbox", ok: computed.exitCode === 0, dryRun: command === "check" || files[0]!.dryRun, ...computed, results, warnings };
 
 	return output;
 }

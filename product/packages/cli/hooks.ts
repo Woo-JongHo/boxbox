@@ -1,18 +1,18 @@
 import      {
-              existsSync         ,
-              mkdirSync          ,
-              readFileSync       ,
+              existsSync           ,
+              mkdirSync            ,
+              readFileSync         ,
               writeFileSync
-                                   } from "node:fs"                                         ;
-import      { isAbsolute, join     } from "node:path"                                       ;
+                                     } from "node:fs"                                           ;
+import      { isAbsolute, join       } from "node:path"                                         ;
 
-import      { prepareConnection    } from "@/engine/connection/ready.ts"                    ;
-import      { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts";
-import      { runSessionEvent      } from "@/engine/workflow/session/events.ts"             ;
-import type { Inspection           } from "@/engine/inspection/cache/session-inspection.ts" ;
-import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts"             ;
+import      { prepareConnection      } from "@/engine/workflow/connection/ready.ts"             ;
+import      { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts"              ;
+import      { runSessionEvent        } from "@/engine/workflow/session/events.ts"               ;
+import type { Inspection             } from "@/engine/inspection/context/session-inspection.ts" ;
+import type { LifecycleHookOptions   } from "@/engine/workflow/session/events.ts"               ;
 
-import type { SessionInput         } from "@/engine/workflow/session/state.ts"              ;
+import type { SessionInput           } from "@/engine/workflow/session/state.ts"                ;
 
 function readSessionInput(): SessionInput {
 	const input = JSON.parse(readFileSync(0, "utf8"));

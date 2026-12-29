@@ -7,7 +7,7 @@ import      {
 import      { tmpdir          } from "node:os"                       ;
 import      { join            } from "node:path"                     ;
 
-import      { validateSyntax  } from "@/engine/inspection/syntax.ts" ;
+import      { validateSyntax  } from "@/engine/pipeline/02_parse.ts" ;
 
 test("TypeScript parser failures are errors rather than invalid syntax", async () => {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-syntax-"));

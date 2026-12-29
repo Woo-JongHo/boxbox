@@ -1,4 +1,4 @@
-import type { ResultGroup } from "@/engine/results/file-result.ts";
+import type { ResultGroup } from "@/engine/contracts/file-result.ts";
 
 export interface Comparison {
 	readonly actor     : "BoxBox" | "agent" ;

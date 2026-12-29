@@ -12,15 +12,15 @@ import      { tmpdir                     } from "node:os"                       
 import      { dirname, join              } from "node:path"                                                            ;
 
 import      { API                        } from "typescript/unstable/async"                                            ;
-import      { validateSyntax             } from "@/engine/inspection/syntax.ts"                                        ;
+import      { validateSyntax             } from "@/engine/pipeline/02_parse.ts"                                        ;
 import      {
               parserFileSystem         ,
               loadSourceFile           ,
               syntacticDiagnostics     ,
               withTypeScriptInspection
-                                         } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
+                                         } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
 
-import { typescriptExecutable } from "@/engine/inspection/cache/context.ts";
+import { typescriptExecutable } from "@/engine/inspection/context/context.ts";
 
 test("parser library reads preserve native text, virtual overrides and missing files", () => {
 	const library = join(dirname(typescriptExecutable()), "lib.dom.d.ts")               ;

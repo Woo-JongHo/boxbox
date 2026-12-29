@@ -1,15 +1,15 @@
-import      { lstatSync, readFileSync, realpathSync } from "node:fs"                       ;
-import      { isAbsolute, relative, resolve         } from "node:path"                     ;
+import      { lstatSync, readFileSync, realpathSync } from "node:fs"                                   ;
+import      { isAbsolute, relative, resolve         } from "node:path"                                 ;
 
-import      { parseConventions                      } from "@/engine/rules/conventions.ts" ;
-import      { APPROVAL_VERSIONS                     } from "@/engine/rules/registry.ts"    ;
+import      { parseConventions                      } from "@/engine/rules/conventions/conventions.ts" ;
+import      { APPROVAL_VERSIONS                     } from "@/engine/rules/registry/registry.ts"       ;
 import      {
               parseRecords                        ,
               sectionHash                         ,
               validateDecision                    ,
               validateExample                     ,
-                                                    } from "@/engine/rules/examples.ts"    ;
-import type { Decision, Example                     } from "@/engine/rules/examples.ts"    ;
+                                                    } from "@/engine/rules/conventions/examples.ts"    ;
+import type { Decision, Example                     } from "@/engine/rules/conventions/examples.ts"    ;
 
 export interface PublicPresetFile {
 	readonly path : string ;

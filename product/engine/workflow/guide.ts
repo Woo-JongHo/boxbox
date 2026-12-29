@@ -1,17 +1,17 @@
-import      { inspectFile            } from "@/engine/inspection/inspect-file.ts"                            ;
-import      { evaluateDetected       } from "@/engine/rules/registry.ts"                                     ;
+import      { inspectFile            } from "@/engine/pipeline/03_detect.ts"                            ;
+import      { evaluateDetected       } from "@/engine/rules/registry/registry.ts"                                     ;
 import      {
               authoringGuide       ,
               columnSetGuide       ,
               cssColumnSetGuide    ,
               pythonColumnSetGuide
-                                     } from "@/engine/rules/authoring-guide.ts"                              ;
+                                     } from "@/engine/rules/registry/authoring-guide.ts"                              ;
 import      { resolveConfig          } from "@/engine/operations/config.ts"                                  ;
-import      { AXIS_NOTES, KIND_AXES  } from "@/engine/inspection/languages/typescript/core/13_grid-kinds.ts" ;
-import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
+import      { AXIS_NOTES, KIND_AXES  } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
+import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/languages/typescript/imports/declarations.ts" ;
 import type { FileWorkflowRequest    } from "@/engine/workflow/file-request.ts"                              ;
 import      { CommandError           } from "@/engine/workflow/file-request.ts"                              ;
-import      { approvalContext        } from "@/engine/rules/approval-context.ts"                             ;
+import      { approvalContext        } from "@/engine/rules/approval/approval-context.ts"                             ;
 
 export async function guideFile(parsed: FileWorkflowRequest, root: string) {
 	const config = resolveConfig(root).effective;

@@ -2,11 +2,11 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { nativeApprovalChoice, nativeApprovalRequest } from "@/engine/changes/preview.ts";
-import { ruleApprovalHandlers } from "@/engine/changes/rule-approval.ts";
-import { approvalContext } from "@/engine/rules/approval-context.ts";
-import { authoringGuide } from "@/engine/rules/authoring-guide.ts";
-import { evaluateApproval } from "@/engine/rules/registry.ts";
+import { nativeApprovalChoice, nativeApprovalRequest } from "@/engine/changes/writing/preview.ts";
+import { ruleApprovalHandlers } from "@/engine/rules/approval/rule-approval.ts";
+import { approvalContext } from "@/engine/rules/approval/approval-context.ts";
+import { authoringGuide } from "@/engine/rules/registry/authoring-guide.ts";
+import { evaluateApproval } from "@/engine/rules/registry/registry.ts";
 
 const KEY             = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"           ;
 const FILE            = "pilot.ts"                                                                       ;

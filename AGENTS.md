@@ -46,18 +46,19 @@ Supported languages:
 
 - **TypeScript** — AST + LSP tooling (TypeScript 7), ordered table checks in `core/check-order.ts`.
 - **Python** — CPython `ast`/`tokenize` source analysis feeds the shared line engine and Python profile (string/comment masking + row-slot rules). The grouping, measurement and alignment tools use the same Python analysis and planner. Line-engine profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22; the public scope remains TypeScript, Python, JSON, YAML and CSS.
-- **JSON and YAML** — strict document validation and bounded scalar-mapping candidates in `product/engine/inspection/languages/structured`; source ranges, unsupported reasons and horizontal-only preservation feed the same public approval/write pipeline. Public preset approval is separate from adapter support.
-- **CSS** — PostCSS parsing feeds bounded declaration groups in `product/engine/inspection/languages/css`; ordinary properties and descriptors are candidates, while comments, blank lines, mixed indentation, multiline declarations and nested nodes split groups. Custom properties stay unchanged and are reported as unsupported; CSS-in-JS and preprocessor files are outside `.css` discovery. CSS write approval requires a complete applicable project rule.
+- **JSON and YAML** — strict document validation and bounded scalar-mapping candidates in `product/engine/languages/json` and `product/engine/languages/yaml`; source ranges, unsupported reasons and horizontal-only preservation feed the same public approval/write pipeline. Public preset approval is separate from adapter support.
+- **CSS** — PostCSS parsing feeds bounded declaration groups in `product/engine/languages/css`; ordinary properties and descriptors are candidates, while comments, blank lines, mixed indentation, multiline declarations and nested nodes split groups. Custom properties stay unchanged and are reported as unsupported; CSS-in-JS and preprocessor files are outside `.css` discovery. CSS write approval requires a complete applicable project rule.
 
 ## Structure map
 
 ```text
 product/                         canonical product sources
   engine/                        runtime roles and development tool entry points
-    connection/                  SessionStart readiness and startup feedback
+    contracts/                   shared language, file result, mapping and plan contracts
+    pipeline/                    numbered steps 01 through 10 and adapter registry
+    languages/                   TypeScript, Python, JSON, YAML and CSS
     workflow/                    requests, session state and events, target selection and file commands
-    inspection/                  file inspection, table measurement, cache and language adapters
-      languages/                 TypeScript, Python, structured JSON/YAML and CSS
+    inspection/                  context, grouping, measurement and planning
     results/                     findings, feedback, recovery and receipts
     changes/                     preview, approved alignment, formatter and guarded file replacement
     operations/                  project setup, diagnostics, modes, updates, monitoring and statusline
@@ -93,13 +94,13 @@ dist/                            generated engine packages and npm installer; gi
 
 ## How the pieces fit
 
-- **Single source.** Edit CLI and host hook transport in `product/packages/cli`, SessionStart readiness in `product/engine/connection`, session state in `product/engine/workflow/session`, analysis in `product/engine/inspection`, outcomes in `product/engine/results`, and source changes in `product/engine/changes`. Keep rule logic in `product/engine/rules`, rule data in `product/rules`, and plugin templates in `product/plugin`. `bun run sync:plugin` regenerates the complete `plugin/` payload. The marketplaces keep their `./plugin` discovery path. See [layout.md](docs/development/layout.md) for the dependency and generation contracts.
+- **Single source.** Edit CLI and host hook transport in `product/packages/cli`, SessionStart readiness in `product/engine/workflow/connection`, session state in `product/engine/workflow/session`, analysis in `product/engine/inspection`, outcomes in `product/engine/results`, and source changes in `product/engine/changes`. Keep rule logic in `product/engine/rules`, rule data in `product/rules`, and plugin templates in `product/plugin`. `bun run sync:plugin` regenerates the complete `plugin/` payload. The marketplaces keep their `./plugin` discovery path. See [layout.md](docs/development/layout.md) for the dependency and generation contracts.
 - **There are two release artifacts.** The engine CLI package (`development/tools/build-cli-artifact.ts` → `product/packages/cli` → `dist/boxbox-<version>.tgz`) and the thin agent plugin (`plugin/`: `SKILL.md`, read-only inspector, manifests, hook adapter) share one set of engine and rule data. The public CLI bundle does not include the raw write runners or auxiliary writers (`docs/development/release-contract.md`).
 - **Host adapters are thin.** Only discovery location and manifest differ per host (see `docs/development/agent-portability.md`).
 - **Model and effort.** `product/models.json` is the only place a model or effort for the plugin's agent roles is written; `bun run sync:plugin` stamps the Claude and Codex agent definitions from it (`development/tools/model-assignments.ts`). Never hand-edit those fields, and never assign the `author` role. Values are `unevaluated-default` until an evaluation selects them ([proposal](docs/development/proposals/2026-10-22-model-effort-assignment.md)).
 - **Roles.** Language tool IDs identify files within their adapter. See `docs/development/layout.md` for module placement. The read-only inspector investigates one product file; the main agent authors and verifies product changes within the current authorized task. Parallel workers must have disjoint ownership.
 - **Subagent briefing.** Spawn prompts follow `docs/development/subagent-brief.md`: the task, owned and excluded paths, acceptance commands and the few applicable facts are written into the brief. A worker reads only cited sections of `plan.md` or `status.md` when historical context or the harness table is needed. The brief states the current authorized task. General read and re-run discipline lives in the global coding guidelines.
-- **Adding a language** (needs a scope decision first; the public scope is five languages): create `product/engine/inspection/languages/<lang>/core/NN_profile.ts` exporting a `LineProfiler`, then add language tools with unique per-folder numeric IDs, add `test/fixtures/<lang>/{tables,tables.aligned,tricky}.*`, add `test/<lang>-align.test.ts` using `lang-harness.ts`, then update the language list in manifests, `SKILL.md` and `plugin-contract.test.ts`.
+- **Adding a language** (needs a scope decision first; the public scope is five languages): implement the 03_detect.ts and 06_plan.ts adapter contract under product/engine/languages/<lang>/ and register it in pipeline/languages.ts, then add language tools with unique per-folder numeric IDs, add `test/fixtures/<lang>/{tables,tables.aligned,tricky}.*`, add `test/<lang>-align.test.ts` using `lang-harness.ts`, then update the language list in manifests, `SKILL.md` and `plugin-contract.test.ts`.
 - **Adding a TypeScript table kind:** put the detector in its language category and register it in `core/check-order.ts`. Define its axes in `rules/base/typescript-layout.json`, update implemented-kind validation in `14_layout-policy.ts`, and add fixtures and tests. Only declaration grouping gap/minimum-row policy is currently data-executed; row boundary extraction stays code-owned.
 
 ## Verification budget

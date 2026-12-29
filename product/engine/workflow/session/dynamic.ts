@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { createHash } from "node:crypto";
-import { acquireProcessLock } from "@/engine/changes/process-lock.ts";
+import { acquireProcessLock } from "@/engine/changes/safety/process-lock.ts";
 import { approvalReply } from "@/engine/workflow/conversation/approval.ts";
 import { resolveMode } from "@/engine/operations/mode.ts";
 import { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/guarded-run.ts";
@@ -14,7 +14,7 @@ import type { SessionInput } from "@/engine/workflow/session/state.ts";
 import { authoringGuideScope, resolveToolScopes } from "@/engine/workflow/session/scope.ts";
 import { runSessionEvent } from "@/engine/workflow/session/events.ts";
 import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts";
-import type { Inspection } from "@/engine/inspection/cache/session-inspection.ts";
+import type { Inspection } from "@/engine/inspection/context/session-inspection.ts";
 import type { HookResponse } from "@/engine/results/feedback.ts";
 
 /** A null watch covers an identified project; otherwise only explicit paths are watched, including absent files. */

@@ -92,7 +92,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/python/declarations/outer-layout.ts",
+      "path": "product/engine/languages/python/declarations/outer-layout.ts",
       "note": "Source evidence, projection and census owner."
     },
     {

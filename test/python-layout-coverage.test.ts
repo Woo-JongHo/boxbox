@@ -1,15 +1,15 @@
-import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { alignSource } from "@/engine/inspection/tables/table-engine.ts";
-import { PYTHON_ALIGNER } from "@/engine/inspection/languages/python/core/03_profile.ts";
-import { inspectPythonFile } from "@/engine/inspection/languages/python/inspect.ts";
-import { assertAlignmentOnly } from "@/engine/changes/alignment-only.ts";
-import { checkReport } from "@/engine/workflow/check.ts";
-import { runFormatPipeline } from "@/engine/changes/apply.ts";
-import { documentResolver, loadApprovalRegistry } from "@/engine/rules/registry.ts";
-import { buildReport } from "@/engine/results/report.ts";
+import      { expect, test                                     } from "bun:test"                                     ;
+import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"                                      ;
+import      { tmpdir                                           } from "node:os"                                      ;
+import      { join                                             } from "node:path"                                    ;
+import      { alignSource                                      } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER                                   } from "@/engine/languages/python/core/03_profile.ts" ;
+import      { inspectPythonFile                                } from "@/engine/languages/python/03_detect.ts"       ;
+import      { assertAlignmentOnly                              } from "@/engine/pipeline/08_verify.ts"               ;
+import      { checkReport                                      } from "@/engine/workflow/check.ts"                   ;
+import      { runFormatPipeline                                } from "@/engine/changes/writing/apply.ts"            ;
+import      { documentResolver, loadApprovalRegistry           } from "@/engine/rules/registry/registry.ts"          ;
+import      { buildReport                                      } from "@/engine/pipeline/10_report.ts"               ;
 
 const align = (source: string) => alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 

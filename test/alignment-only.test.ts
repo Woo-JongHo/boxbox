@@ -11,20 +11,20 @@ import      {
 import      { join                    } from "node:path"                                                               ;
 import      { tmpdir                  } from "node:os"                                                                 ;
 
-import      { assertAlignmentOnly     } from "@/engine/changes/alignment-only.ts"                                      ;
+import      { assertAlignmentOnly     } from "@/engine/pipeline/08_verify.ts"                                      ;
 import      {
               APPROVAL_VERSIONS     ,
               documentResolver      ,
               loadApprovalRegistry
-                                      } from "@/engine/rules/registry.ts"                                              ;
-import type { ApprovalRegistry        } from "@/engine/rules/registry.ts"                                              ;
+                                      } from "@/engine/rules/registry/registry.ts"                                              ;
+import type { ApprovalRegistry        } from "@/engine/rules/registry/registry.ts"                                              ;
 import      {
               contentHashOf         ,
               sectionHash
-                                      } from "@/engine/rules/examples.ts"                                              ;
-import type { Example                 } from "@/engine/rules/examples.ts"                                              ;
-import      { runFormatPipeline       } from "@/engine/changes/apply.ts"                                               ;
-import      { compareTypeScriptLayout } from "@/engine/inspection/languages/typescript/core/17_layout-preservation.ts" ;
+                                      } from "@/engine/rules/conventions/examples.ts"                                              ;
+import type { Example                 } from "@/engine/rules/conventions/examples.ts"                                              ;
+import      { runFormatPipeline       } from "@/engine/changes/writing/apply.ts"                                               ;
+import      { compareTypeScriptLayout } from "@/engine/languages/typescript/core/17_layout-preservation.ts" ;
 
 const roots: string[] = []                                                            ;
 const preset          = join(import.meta.dir, "../product/rules/presets/recommended") ;
@@ -256,8 +256,8 @@ test("real vertical candidates are refused by Align and remain unapproved after 
 	const registry = approvedTypeScriptRegistry(options.root, key, "**/*.ts")                                                                                            ;
 	// Isolate TypeScript server state, as separate CLI invocations do.
 	const script = `
-		import { runFormatPipeline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/changes/apply.ts"))};
-		import { documentResolver } from ${JSON.stringify(join(import.meta.dir, "../product/engine/rules/registry.ts"))};
+		import { runFormatPipeline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/changes/writing/apply.ts"))};
+		import { documentResolver } from ${JSON.stringify(join(import.meta.dir, "../product/engine/rules/registry/registry.ts"))};
 		const options = JSON.parse(process.argv[1]);
 		options.registry.examples = new Map(options.registry.examples);
 		options.registry.decisions = new Map(options.registry.decisions);

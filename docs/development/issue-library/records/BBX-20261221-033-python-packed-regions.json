@@ -68,12 +68,12 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/python/control-flow/structural-layout.ts",
+      "path": "product/engine/languages/python/control-flow/structural-layout.ts",
       "note": "Original-coordinate packed owners, lists and paragraph candidates."
     },
     {
       "kind": "code",
-      "path": "product/engine/inspection/languages/python/declarations/outer-layout.ts",
+      "path": "product/engine/languages/python/declarations/outer-layout.ts",
       "note": "Keyword-call diagnostics and unchanged exact outer-approval identity."
     },
     {

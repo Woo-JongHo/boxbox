@@ -72,7 +72,7 @@ insufficient because development candidates can retain the same version.
 
 ## Write surface inventory
 
-Language tool paths below are relative to `product/engine/inspection/languages/`. The guarded public write pipeline lives in `product/engine/changes/`.
+Language tool paths below are relative to `product/engine/languages/`. The guarded public write pipeline lives in `product/engine/changes/`.
 
 | Current entry point | Current role | Public release handling |
 |---|---|---|

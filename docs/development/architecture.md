@@ -56,17 +56,43 @@ is configured. Align and Format share the guarded working-copy pipeline.
 | Module | Responsibility | Canonical source |
 | --- | --- | --- |
 | CLI | Command arguments, hook input/output, stdout and exit codes | [cli.ts](../../product/packages/cli/cli.ts), [hooks.ts](../../product/packages/cli/hooks.ts) |
-| Connection | SessionStart feedback and optional update notice | [ready.ts](../../product/engine/connection/ready.ts) |
+| Connection | SessionStart feedback and optional update notice | [ready.ts](../../product/engine/workflow/connection/ready.ts) |
 | Workflow | Requests, targets, session changes, Check, Guide and approval replies | [workflow/](../../product/engine/workflow/) |
-| Inspection | Syntax, comparable rows, column measurements, cache validity and language adapters | [inspection/](../../product/engine/inspection/) |
-| Changes | Preview, approved groups, formatter execution, preservation, fixed point and replacement | [changes/](../../product/engine/changes/) |
+| Pipeline | Numbered processing steps and the [language registry](../../product/engine/pipeline/languages.ts) | [pipeline/](../../product/engine/pipeline/) |
+| Contracts | Language adapter, file result, edit plan and parsed mapping types | [contracts/](../../product/engine/contracts/) |
+| Languages | Separate TypeScript, Python, JSON, YAML and CSS adapters | [languages/](../../product/engine/languages/) |
+| Inspection | Context, grouping, measurement and planning | [inspection/](../../product/engine/inspection/) |
+| Changes | Safety, preservation checks and writing | [changes/](../../product/engine/changes/) |
 | Results | Summaries, changed-row feedback, recovery and receipts | [results/](../../product/engine/results/) |
 | Operations | Initialization, diagnostics, mode, updates, monitor and statusline | [operations/](../../product/engine/operations/) |
-| Rule evaluation | Registry, approval proof and guide construction | [rules/](../../product/engine/rules/) |
+| Rule evaluation | Registry, approval proof and conventions | [rules/](../../product/engine/rules/) |
 | Data | Surface forms, references and approved preset | [product/rules/](../../product/rules/) |
 | Advisory pattern catalog | Nine-family design inventory and rebuildable development SQLite index; never runtime approval | [patterns/catalog.json](../../product/rules/patterns/catalog.json), [pattern-catalog.ts](../../development/tools/pattern-catalog.ts) |
 | Distribution | Host templates, launcher and installer | [product/plugin/](../../product/plugin/), [product/installer/](../../product/installer/) |
 | Development | Corpus learning, builds, tests and release evidence | [development/](../../development/) |
+
+## Reading the engine
+
+Step numbers identify responsibilities. Source Check runs syntax validation and detection. Align uses the same
+language registry to plan edits. Format checks the working copy after the configured formatter, including a
+second pass to prove stability. Development tools keep their historical command numbers.
+
+| Step | Owner |
+| --- | --- |
+| 01 Load | Target containment and strict UTF-8 reads |
+| 02 Parse | Syntax diagnostics with explicit invalid and tool-error outcomes |
+| 03 Detect | Each language owns its read-only detection entry point |
+| 04 Group | Exact row ownership and overlap checks. Language code forms the groups |
+| 05 Measure | Column measurement contract and diagnostic output. Adapters compute widths while analyzing rows |
+| 06 Plan | Group edits in source order, reject overlaps and build the candidate in memory |
+| 07 Approve | Whole-file approval and proof requirements. Selective alignment evaluates each group separately |
+| 08 Verify | Preservation, approved bytes, fixed point and provenance |
+| 09 Apply | Exclusive lock, staged update, identity check and atomic replacement |
+| 10 Report | Diagnostic alarms and baseline comparison |
+
+Inspection modules cannot import writers or development tools. The layout check enforces this direct dependency rule.
+Language-specific steps share their pipeline number only where they need a separate implementation.
+The inspection pipeline tests compare detection and planning for all five languages, including a second pass.
 
 ## Data and invariants
 

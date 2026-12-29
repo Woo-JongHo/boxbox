@@ -1,2 +1,2 @@
 #!/usr/bin/env bun
-import "@/engine/inspection/languages/python/tools/00_group-regions.ts";
+import "@/engine/languages/python/tools/00_group-regions.ts";

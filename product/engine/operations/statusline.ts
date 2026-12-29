@@ -1,11 +1,15 @@
-import      { spawnSync                        } from "node:child_process"                          ;
-import      { readFileSync                     } from "node:fs"                                     ;
-import      { isAbsolute                       } from "node:path"                                   ;
-import      { installShim                      } from "@/engine/operations/statusline-shim.ts"      ;
-import      { displayWidth                     } from "@/engine/inspection/tables/display-width.ts" ;
-import      { colorEnabled                     } from "@/engine/operations/mode.ts"                 ;
-import      { resolveMode, type Mode           } from "@/engine/operations/mode.ts"                 ;
-import      { compareVersions, readUpdateCache } from "@/engine/operations/update.ts"               ;
+import      { spawnSync         } from "node:child_process"                               ;
+import      { readFileSync      } from "node:fs"                                          ;
+import      { isAbsolute        } from "node:path"                                        ;
+import      { installShim       } from "@/engine/operations/statusline-shim.ts"           ;
+import      { displayWidth      } from "@/engine/inspection/measurement/display-width.ts" ;
+import      { colorEnabled      } from "@/engine/operations/mode.ts"                      ;
+import      { resolveMode       } from "@/engine/operations/mode.ts"                      ;
+import type { Mode              } from "@/engine/operations/mode.ts"                      ;
+import      {
+              compareVersions ,
+              readUpdateCache
+                                } from "@/engine/operations/update.ts"                    ;
 
 export { SHIM, shimPath, installShim } from "@/engine/operations/statusline-shim.ts";
 
@@ -43,8 +47,8 @@ export const CODEX_STATUSLINE_RESOURCE = {
 } as const;
 
 export function segment(mode: Mode, current: string, latest: string | undefined, color: boolean): string {
-	const arrow = latest !== undefined && compareVersions(latest, current) > 0 ? " ↑" : "" ;
-	const text  = `▣ BB·${mode.toUpperCase()}${arrow}`                                     ;
+	const arrow = latest !== undefined && compareVersions(latest, current) > 0 ? " ↑" : "";
+	const text  = `▣ BB·${mode.toUpperCase()}${arrow}`;
 
 	return color ? `${COLORS[mode]}${text}${RESET}` : text;
 }
@@ -61,17 +65,17 @@ const record = (value: unknown): Record<string, unknown> | undefined => value &&
 
 /** Render the native Codex status-line resource from the displayed thread snapshot, using local state only. */
 export function codexStatuslineResource(metadata: unknown, current: string): object {
-	const state     = record(metadata)?.["com.openai/codex-statusline-state"] ;
-	const thread    = record(state)?.thread                                   ;
-	const workspace = record(thread)?.workspace                               ;
-	const cwd       = record(workspace)?.cwd                                  ;
+	const state     = record(metadata)?.["com.openai/codex-statusline-state"];
+	const thread    = record(state)?.thread;
+	const workspace = record(thread)?.workspace;
+	const cwd       = record(workspace)?.cwd;
 
 	if (typeof cwd !== "string" || !isAbsolute(cwd)) return statuslineText("▣ BB·UNAVAILABLE", "yellow");
 
-	const model   = record(record(thread)?.model)?.display_name                           ;
-	const context = record(record(record(thread)?.usage)?.context)?.used_percentage       ;
-	const limits  = record(record(state)?.account)?.rate_limits                           ;
-	const parts   = [segment(resolveMode(cwd), current, readUpdateCache().latest, false)] ;
+	const model   = record(record(thread)?.model)?.display_name;
+	const context = record(record(record(thread)?.usage)?.context)?.used_percentage;
+	const limits  = record(record(state)?.account)?.rate_limits;
+	const parts   = [segment(resolveMode(cwd), current, readUpdateCache().latest, false)];
 
 	if (typeof model === "string") {
 		const name = model.replace(/[\x00-\x1f\x7f]/gu, " ").trim();
@@ -88,7 +92,13 @@ export function codexStatuslineResource(metadata: unknown, current: string): obj
 			const minutes = window?.window_minutes ;
 			const used    = window?.used_percent   ;
 
-			if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes <= 0 || typeof used !== "number" || !Number.isFinite(used)) continue;
+			if (
+			        typeof minutes !== "number"
+			    || !Number.isFinite(minutes)
+			    ||  minutes <= 0
+			    ||  typeof used    !== "number"
+			    || !Number.isFinite(used)
+			) continue;
 
 			parts.push(`${minutes / 60}h ${Math.round(used)}% used`);
 		}
@@ -113,7 +123,12 @@ const visible = (text: string): number => displayWidth(text.replaceAll(/\x1b\[[0
  * Without a usable width (or with `--left`) it falls back to `left │ mine`. The result never exceeds one row.
  */
 export function compose(theirs: string, mine: string, columns: number | undefined, left = false): string {
-	if (left || columns === undefined || !Number.isFinite(columns) || columns <= 0) return theirs ? `${theirs} │ ${mine}` : mine;
+	if (
+	        left
+	    ||  columns === undefined
+	    || !Number.isFinite(columns)
+	    ||  columns <= 0
+	) return theirs ? `${theirs} │ ${mine}` : mine;
 
 	const gap = columns - RIGHT_MARGIN - visible(theirs) - visible(mine);
 	if (gap < 1) return theirs ? `${theirs} ${mine}` : mine;
@@ -145,19 +160,19 @@ export function runStatusline(args: readonly string[], current: string): number 
 		const dir   = value.workspace?.current_dir ?? value.cwd ;
 		if (typeof dir === "string" && isAbsolute(dir)) cwd = dir;
 	} catch { /* a malformed host payload still gets the global mode */ }
-	const color   = !args.includes("--no-color") && colorEnabled()                                      ;
-	const mine    = segment(resolveMode(cwd), current, readUpdateCache().latest, color)                 ;
-	const at      = args.indexOf("--wrap")                                                              ;
-	const wrap    = at >= 0 ? args[at + 1] : undefined                                                  ;
-	const columns = process.env.COLUMNS ? Number(process.env.COLUMNS) : undefined                       ;
-	const layout  = (theirs: string): string => compose(theirs, mine, columns, args.includes("--left")) ;
+	const color   = !args.includes("--no-color") && colorEnabled();
+	const mine    = segment(resolveMode(cwd), current, readUpdateCache().latest, color);
+	const at      = args.indexOf("--wrap");
+	const wrap    = at >= 0 ? args[at + 1] : undefined;
+	const columns = process.env.COLUMNS ? Number(process.env.COLUMNS) : undefined;
+	const layout  = (theirs: string): string => compose(theirs, mine, columns, args.includes("--left"));
 	if (!wrap) { process.stdout.write(layout("")); return 0; }
 	// Claude Code runs status-line commands with bash (Git Bash on Windows), so the wrapped command is bash syntax;
 	// cmd.exe is only the fallback when no bash is on PATH.
-	const options = { input, encoding: "utf8" as const, timeout: 5_000, windowsHide: true } ;
-	const bash    = spawnSync("bash", ["-c", wrap], options)                                ;
-	const result  = bash.error ? spawnSync(wrap, { ...options, shell: true }) : bash        ;
-	const theirs  = result.status === 0 ? firstLine(result.stdout) : ""                     ;
+	const options = { input, encoding: "utf8" as const, timeout: 5_000, windowsHide: true };
+	const bash    = spawnSync("bash", ["-c", wrap], options);
+	const result  = bash.error ? spawnSync(wrap, { ...options, shell: true }) : bash;
+	const theirs  = result.status === 0 ? firstLine(result.stdout) : "";
 	process.stdout.write(layout(theirs));
 
 	return 0;

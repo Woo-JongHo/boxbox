@@ -106,9 +106,9 @@ export function initializeUserDatabase(): UserDatabaseInitialization {
 	const root        = userDataRoot   ()     ;
 	const createdRoot = prepareUserRoot(true) ;
 	const files       = USER_DATABASE_FILES.map(entry => {
-		const path     = join(root, entry.filename) ;
-		let created    = false                      ;
-		const existing = lstatIfPresent(path)       ;
+		const path     = join(root, entry.filename);
+		let created    = false;
+		const existing = lstatIfPresent(path);
 		if (existing) assertUserDatabaseFile(path);
 		else {
 			try {

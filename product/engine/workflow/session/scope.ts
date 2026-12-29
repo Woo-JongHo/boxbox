@@ -2,7 +2,7 @@ import { claudeLauncherArgs, isReadOnlyShell, literalShellParts, literalWords, t
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
-import { sessionExtensions } from "@/engine/inspection/session-extensions.ts";
+import { sessionExtensions } from "@/engine/inspection/context/session-extensions.ts";
 
 /** Resolve the physical parent of a not-yet-created file without walking any directory contents. */
 function physicalPath(path: string): string {

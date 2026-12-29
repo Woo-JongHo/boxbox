@@ -36,7 +36,7 @@ The verdict principle is the same as in `development/tools/eval.ts`: judge by th
 parses metrics from its output and records them. If one stage fails, the rest still run to the end and everything is recorded,
 and the exit code is 0 only for a complete run where everything is ok.
 
-The self-align tools run from `product/engine/inspection/languages/typescript/tools/`.
+The self-align tools run from `product/engine/languages/typescript/tools/`.
 
 ## Preconditions (warming the npm cache)
 
