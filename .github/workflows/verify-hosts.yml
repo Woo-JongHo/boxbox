@@ -65,6 +65,7 @@ jobs:
       - run: npm install --prefix "${{ runner.temp }}/boxbox-pty" --no-audit --no-fund node-pty@1.1.0
       - if: runner.os == 'macOS'
         run: chmod u+x "$RUNNER_TEMP"/boxbox-pty/node_modules/node-pty/prebuilds/darwin-*/spawn-helper
+      - run: npm pack boxbox-plugin@0.2.14 --ignore-scripts --silent
       - run: node development/tools/verify-installed-hosts.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

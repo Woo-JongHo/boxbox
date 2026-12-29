@@ -1,11 +1,12 @@
 // Use a fresh profile and local fixture responses. Trust only the five reviewed BoxBox commands.
 import { verifyCodex } from "./verify-codex-edit.mjs";
+import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { copyFileSync, realpathSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, relative } from "node:path";
 import { verifyCandidate } from "./release-smoke.mjs";
 import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
 
@@ -136,6 +137,42 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 	} finally { server.close();server.closeAllConnections(); }
 }
 await verifyCodex({root,env,codex,run,launcher,report,save,metadata});
+const prior=resolve("boxbox-plugin-0.2.14.tgz");
+assert.equal(createHash("sha256").update(readFileSync(prior)).digest("hex"),"7ecfb4e00f66d4aefb8b19ea38b655a054374d91edf58f84fafae6d15716146c");
+const fresh=join(root,"upgrade");
+mkdirSync(fresh);
+for(const key of ["HOME","USERPROFILE","CODEX_HOME","CLAUDE_CONFIG_DIR","XDG_CONFIG_HOME","XDG_DATA_HOME","XDG_CACHE_HOME","LOCALAPPDATA","APPDATA"]){
+	env[key]=join(fresh,relative(root,env[key]));
+	mkdirSync(env[key],{recursive:true});
+}
+const invoke=(host,...args)=>run(host.executable,[...host.args,...args],fresh);
+const selector="boxbox@boxbox-plugins";
+async function verifyVersions(version){
+	const codexRow=JSON.parse(await invoke(codex,"plugin","list","--json")).installed.find(p=>p.pluginId===selector);
+	const claudeRow=JSON.parse(await invoke(claude,"plugin","list","--json")).find(p=>p.id===selector);
+	for(const row of [codexRow,claudeRow]){
+		if(!version) assert.equal(row,undefined);
+		else assert(row?.enabled && row.version===version,"Version mismatch: "+JSON.stringify(row));
+	}
+}
+async function installArchive(path,version){
+	const target=join(fresh,"unpack-"+version);
+	mkdirSync(target);
+	await run("tar",["-xzf",path,"-C",target],fresh);
+	await run(process.execPath,[join(target,"package/bin/boxbox.mjs"),"--codex","--claude"],fresh);
+	await verifyVersions(version);
+}
+await installArchive(prior,"0.2.14");
+await installArchive(archive,metadata.version);
+report.checks.push({upgradedFrom:"0.2.14",verifiedBothHosts:true});
+save();
+await invoke(codex,"plugin","remove",selector);
+await invoke(codex,"plugin","marketplace","remove","boxbox-plugins");
+await invoke(claude,"plugin","uninstall",selector,"--scope","user");
+await invoke(claude,"plugin","marketplace","remove","boxbox-plugins");
+await verifyVersions(null);
+report.checks.push({bothRegistrationsRemoved:true});
+save();
 report.ok = true;
 save();
 console.log(JSON.stringify(report));
