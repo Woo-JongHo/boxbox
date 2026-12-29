@@ -139,3 +139,8 @@ await verifyCodex({root,env,codex,run,launcher,report,save,metadata});
 report.ok = true;
 save();
 console.log(JSON.stringify(report));
+if (windows) {
+	// ConPTY can keep its console-list helper alive after the CLI has closed.
+	// All assertions and the synchronous evidence write have finished.
+	process.stdout.write("Evidence saved.\n",()=>process.exit(0));
+}

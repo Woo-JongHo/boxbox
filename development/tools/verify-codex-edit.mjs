@@ -52,7 +52,7 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 		await wait(500);
 		tty.write("\x03");
 		await wait(800);
-		if(process.platform !== "win32") tty.kill();
+		tty.kill();
 	}
 	const trusted = (await diagnose()).events;
 	assert.equal(trusted.length,5);

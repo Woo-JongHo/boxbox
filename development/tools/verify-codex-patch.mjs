@@ -9,7 +9,13 @@ export async function runPatch({codex,cwd,env,file,flags}) {
 	const send = message => child.stdin.write(JSON.stringify(message)+"\n");
 	let stderr="";
 	child.stderr.on("data",b=>stderr=(stderr+b).slice(-900));
-	const timer=setTimeout(()=>child.kill(),90000);
+	const close=()=>{
+		child.stdin.end();
+		child.stdout.destroy();
+		child.stderr.destroy();
+		child.kill();
+	};
+	const timer=setTimeout(()=>{ console.error("Timed out waiting for the test turn",stderr);close(); },65000);
 	const messages=createInterface({input:child.stdout});
 	const request=(id,method,params)=>send({id,method,params});
 	request(1,"initialize",{clientInfo:{name:"boxbox_native_test",version:"1.0.0"},capabilities:{experimentalApi:true}});
@@ -28,6 +34,7 @@ export async function runPatch({codex,cwd,env,file,flags}) {
 				request(3,"turn/start",{threadId,input:[{type:"text",text:"Rename old to read in sample.ts."}]});
 			}
 			const p=m.params;
+			if(m.id!==undefined && m.method) console.log("Host request",m.method);
 			if(m.method==="item/started" && p.item.type==="fileChange") known.set(p.item.id,p.item.changes);
 			if(m.method==="item/fileChange/patchUpdated") known.set(p.itemId,p.changes);
 			if(m.id!==undefined && m.method) {
@@ -53,5 +60,5 @@ export async function runPatch({codex,cwd,env,file,flags}) {
 			}
 		}
 		throw Error("Codex exited before completing the edit. "+stderr);
-	} finally {clearTimeout(timer);child.stdin.end();child.kill();}
+	} finally {clearTimeout(timer);close();}
 }
