@@ -32,7 +32,7 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	assert(original.every(e=>e.status==="untrusted"));
 	const pty = createRequire(join(process.env.RUNNER_TEMP,"boxbox-pty","index.js"))("node-pty");
 	const sandbox = process.platform === "win32" ? ["-c",'windows.sandbox="unelevated"'] : [];
-	const config = url=>[...sandbox,"-c",'model_provider="fixture"',"-c",'model_providers.fixture.name="fixture"',"-c",'model_providers.fixture.base_url="'+url+'/v1"',"-c",'model_providers.fixture.wire_api="responses"',"-m","gpt-6.3-astra"];
+	const config = url=>[...sandbox,"-c",'model_provider="fixture"',"-c",'model_providers.fixture.name="fixture"',"-c",'model_providers.fixture.base_url="'+url+'/v1"',"-c",'model_providers.fixture.wire_api="responses"',"-c",'model="gpt-6.3-astra"'];
 	const tty = pty.spawn(codex.executable,[...codex.args,"--no-alt-screen",...config("http://127.0.0.1:1")],{cwd,env:{...env,TERM:"xterm-256color"},cols:132,rows:45});
 	let screen = "";
 	tty.onData(chunk=>{screen+=chunk;});
