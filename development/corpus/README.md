@@ -49,7 +49,7 @@ After fetching the corpus, run this from the BoxBox root with Bash. The read-onl
 
 ```bash
 requests="$HOME/.cache/boxbox/corpus/requests"
-engine="$PWD/product/engine/python/02_align-tables.ts"
+engine="$PWD/product/engine/languages/python/tools/02_align-tables.ts"
 files=()
 while IFS= read -r -d '' path; do
     files+=("$path")

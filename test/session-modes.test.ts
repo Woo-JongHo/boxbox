@@ -51,7 +51,7 @@ import { documentResolver, loadApprovalRegistry } from ${JSON.stringify(modulePa
 import { ruleData } from ${JSON.stringify(modulePath("engine/rules/data-paths.ts"))};
 import { runAlignCli } from ${JSON.stringify(modulePath("engine/changes/writing/line-aligner.ts"))};
 import { PYTHON_ALIGNER } from ${JSON.stringify(modulePath("engine/languages/python/core/03_profile.ts"))};
-import { runTypeScriptAlign } from ${JSON.stringify(modulePath("engine/languages/typescript/core/12_align.ts"))};
+import { runTypeScriptAlign } from ${JSON.stringify(modulePath("engine/changes/writing/typescript-aligner.ts"))};
 const event = process.argv[1];
 const root = process.env.TEST_PROJECT;
 const scenario = process.env.TEST_SCENARIO;

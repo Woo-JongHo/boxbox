@@ -1,10 +1,10 @@
 /** Resolve axis precedence and horizontal whitespace without choosing groups or writing files. */
-import type { SourceFile               } from "typescript/unstable/ast" ;
-import type { DetectedRow, RowBoundary } from "@/engine/languages/typescript/core/13_grid-kinds.ts"     ;
-import      { displayColumn            } from "@/engine/languages/typescript/core/13_grid-kinds.ts"     ;
+import type { SourceFile               } from "typescript/unstable/ast"                             ;
+import type { DetectedRow, RowBoundary } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
+import      { displayColumn            } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
 
-import type { Edit } from "@/engine/contracts/plan.ts";
-export type { Edit } from "@/engine/contracts/plan.ts";
+import type { Edit                     } from "@/engine/contracts/language.ts"                      ;
+export type { Edit } from "@/engine/contracts/language.ts";
 
 export interface AlignedRows {
 	readonly compactTargets? : ReadonlyMap<RowBoundary, number> ;

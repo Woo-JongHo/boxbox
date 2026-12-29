@@ -234,7 +234,7 @@ node <SKILL>/engine/languages/typescript/tools/06_inspect-hover.mjs \
 
 ## Check native CSS declarations
 
-Use the public CLI for `.css` files. PostCSS parsing in `engine/languages/css/declarations/layout.ts` detects the `css-declaration`
+Use the public CLI for `.css` files. PostCSS parsing in `engine/languages/css/04_layout.ts` detects the `css-declaration`
 shape with one `colon` axis. A candidate needs at least three adjacent, single-line declarations in one block at the
 same indentation; ordinary properties and descriptors such as `@font-face` entries are eligible. Blank lines,
 comments, mixed indentation, multiline declarations and nested nodes split groups. Custom properties remain unchanged

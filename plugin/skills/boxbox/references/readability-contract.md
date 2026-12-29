@@ -277,7 +277,7 @@ Two-point lock:
 2. **Completion time (check)** — every changed TypeScript file passes the selected import check
    (`00_normalize-imports.ts --layout-only` for B-layout; the default full normalizer for an authorized
    Write/Refactor). Every changed TypeScript or Python file passes its language aligner
-   (`typescript/07_align-tables.ts --file` or `python/02_align-tables.ts --file`, `misaligned=0`). If you want a form that cannot pass both checks, change this contract first.
+   (`languages/typescript/tools/07_align-tables.ts --file` or `languages/python/tools/02_align-tables.ts --file`, `misaligned=0`). If you want a form that cannot pass both checks, change this contract first.
 
 ## Grid-first authoring
 

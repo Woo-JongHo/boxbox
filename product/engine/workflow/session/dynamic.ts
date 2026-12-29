@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { createHash } from "node:crypto";
-import { acquireProcessLock } from "@/engine/changes/safety/process-lock.ts";
+import { acquireProcessLock } from "@/engine/changes/process-lock.ts";
 import { approvalReply } from "@/engine/workflow/conversation/approval.ts";
 import { resolveMode } from "@/engine/operations/mode.ts";
 import { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/guarded-run.ts";

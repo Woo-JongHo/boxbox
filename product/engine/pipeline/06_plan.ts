@@ -1,6 +1,6 @@
 import      { adapters            } from "@/engine/pipeline/languages.ts" ;
 import type { PublicLanguage      } from "@/engine/operations/config.ts"  ;
-import type { TablePlan           } from "@/engine/contracts/plan.ts"     ;
+import type { TablePlan           } from "@/engine/contracts/language.ts" ;
 import      { PipelineSafetyError } from "@/engine/results/recovery.ts"   ;
 
 interface PlanTarget {

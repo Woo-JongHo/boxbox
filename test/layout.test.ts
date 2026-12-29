@@ -106,13 +106,13 @@ test("inspection cannot import a writer, including through a development command
 
 test("session startup consumes workflow state and runtime roles stay independent of entry adapters", () => {
 	const root = workspace();
-	for (const folder of ["engine/workflow/session", "engine/workflow/connection", "packages/cli"]) mkdirSync(join(root, "product", folder), { recursive: true });
+	for (const folder of ["engine/workflow/session", "packages/cli"]) mkdirSync(join(root, "product", folder), { recursive: true });
 	writeFileSync(join(root, "product/packages/cli/hooks.ts"), 'export {};\n');
-	writeFileSync(join(root, "product/engine/workflow/session/state.ts"), 'import "@/engine/workflow/connection/ready.ts";\n');
-	writeFileSync(join(root, "product/engine/workflow/connection/ready.ts"), 'import "@/engine/workflow/session/state.ts";\nimport "@/packages/cli/hooks.ts";\n');
+	writeFileSync(join(root, "product/engine/workflow/session/state.ts"), 'import "@/engine/workflow/connection.ts";\n');
+	writeFileSync(join(root, "product/engine/workflow/connection.ts"), 'import "@/engine/workflow/session/state.ts";\nimport "@/packages/cli/hooks.ts";\n');
 	expect([...layoutViolations(root)].sort()).toEqual([
-		"product/engine/workflow/connection/ready.ts: runtime module depends on an entry adapter: @/packages/cli/hooks.ts",
-		"product/engine/workflow/session/state.ts: runtime module depends on an entry adapter: @/engine/workflow/connection/ready.ts",
+		"product/engine/workflow/connection.ts: runtime module depends on an entry adapter: @/packages/cli/hooks.ts",
+		"product/engine/workflow/session/state.ts: runtime module depends on an entry adapter: @/engine/workflow/connection.ts",
 	]);
 });
 
@@ -173,7 +173,7 @@ test("language adapters accept named checks beside independent numbered tools", 
 		"python/03_detect.ts",
 		"python/control-flow/returns.ts",
 		"css/03_detect.ts",
-		"css/declarations/layout.ts",
+		"css/04_layout.ts",
 		"json/03_detect.ts",
 		"yaml/03_detect.ts",
 		"yaml/02_parse.ts",
@@ -196,7 +196,7 @@ test.each([
 	["Python ID gap", ["python/tools/00_one.ts", "python/tools/02_three.ts"], "language tool IDs must be contiguous from 00"],
 	["Python core ID gap", ["python/core/03_one.ts", "python/core/05_three.ts"], "language tool IDs must be contiguous from 03"],
 	["extra JSON root module", ["json/00_index.ts"], "expected 03_detect.ts at the adapter root"],
-	["missing inspection entry point", ["css/declarations/layout.ts"], "missing 03_detect.ts"],
+	["missing inspection entry point", ["css/04_layout.ts"], "missing 03_detect.ts"],
 	["nested directory", ["typescript/deep/00_tool.ts"], "unexpected language directory"],
 	["nested category", ["python/imports/deep/declarations.ts"], "unexpected language directory"],
 	["numbered check", ["python/imports/00_declarations.ts"], "expected a named .ts check module"],
@@ -211,7 +211,7 @@ test.each([
 	expect(languageNamingViolations(root).join("\n")).toContain(reason);
 });
 
-test("engine roles coexist with the established development tool entrypoints", () => {
+test("language tools cannot be duplicated in legacy engine directories", () => {
 	const root   = workspace()                       ;
 	const engine = join     (root, "product/engine") ;
 	for (const file of ["01_report.ts", "languages/typescript/tools/00_parse.ts", "typescript/00_parse.ts", "languages/python/tools/00_parse.ts", "python/00_parse.ts", "workflow/session/state.ts", "session.ts"]) {
@@ -219,7 +219,11 @@ test("engine roles coexist with the established development tool entrypoints", (
 		mkdirSync(resolve(path, ".."), { recursive: true });
 		writeFileSync(path, "export {};\n");
 	}
-	expect(legacyToolViolations(root)).toEqual(["product/engine/session.ts: unexpected legacy tool"]);
+	expect([...legacyToolViolations(root)].sort()).toEqual([
+		"product/engine/python/00_parse.ts: unexpected legacy tool",
+		"product/engine/session.ts: unexpected legacy tool",
+		"product/engine/typescript/00_parse.ts: unexpected legacy tool",
+	]);
 });
 
 test("product rules hold data and engine rules own its runtime implementation", () => {

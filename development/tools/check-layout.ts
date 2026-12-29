@@ -9,7 +9,7 @@ const CODE_CATEGORIES = new Set(["imports", "declarations", "functions", "calls"
 const ADAPTER_CATEGORIES = new Map([
 	["typescript", CODE_CATEGORIES],
 	["python", CODE_CATEGORIES],
-	["css", new Set(["declarations"])],
+	["css", new Set<string>()],
 	["json", new Set<string>()],
 	["yaml", new Set<string>()],
 ]);
@@ -111,7 +111,7 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				failures.push(`${label}: inspection depends on a writer or tool: ${specifier}`);
 				return;
 			}
-			if (target.startsWith("packages/cli/") || (!importer.startsWith("engine/workflow/connection/") && target.startsWith("engine/workflow/connection/"))                                       ) {
+			if (target.startsWith("packages/cli/") || target === "engine/workflow/connection.ts") {
 				failures.push(`${label}: runtime module depends on an entry adapter: ${specifier}`);
 				return;
 			}
@@ -124,20 +124,18 @@ export function layoutViolations(root = ROOT): readonly string[] {
 	return failures;
 }
 
-/** The development skill still exposes these historical execution paths. */
+/** Language tools have exactly one entry point under their adapter. */
 export function legacyToolViolations(root: string): readonly string[] {
 	const engine = resolve(root, "product/engine");
 	if (!existsSync(engine)) return [];
 
 	const failures: string[] = [];
-	const rootTools          = new Set(["01_report.ts", "02_hook.ts", "03_measure-layout.ts", "04_internal-runner.ts", "forward-tool.ts"]);
+	const rootTools          = new Set(["01_report.ts", "02_hook.ts", "03_measure-layout.ts", "04_internal-runner.ts"]);
 	for (const entry of readdirSync(engine, { recursive: true, withFileTypes: true })) {
 		if (!entry.isFile()) continue;
 		const folder = relative(engine, entry.parentPath).replaceAll("\\", "/");
 		if (RUNTIME_ROLES.has(folder.split("/")[0]!)) continue;
 		if (!folder && rootTools.has(entry.name)) continue;
-		const publicTool  = folder === "typescript" ? /^(0[0-9]|10)_/u : folder === "python" ? /^0[0-2]_/u : undefined ;
-		if (publicTool?.test(entry.name) && existsSync(resolve(root, "product/engine/languages", folder, "tools", entry.name))) continue;
 		failures.push(`product/engine/${folder ? folder + "/" : ""}${entry.name}: unexpected legacy tool`);
 	}
 	return failures;
@@ -166,6 +164,7 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 		}
 		if (!entry.isFile()) continue;
 		if (ADAPTER_CATEGORIES.has(folder) && ["03_detect.ts", "04_group.ts", "05_measure.ts", "06_plan.ts", "08_verify.ts", "02_parse.ts"].includes(entry.name)) continue;
+		if (folder === "css" && entry.name === "04_layout.ts") continue;
 		if (folder === "typescript/core" && entry.name === "check-order.ts") continue;
 
 		const [adapter, category, nested] = folder.split("/");
@@ -203,7 +202,7 @@ export function engineStructureViolations(root = ROOT): readonly string[] {
 		"pipeline/01_load.ts", "pipeline/02_parse.ts", "pipeline/03_detect.ts", "pipeline/04_group.ts",
 		"pipeline/05_measure.ts", "pipeline/06_plan.ts", "pipeline/07_approve.ts", "pipeline/08_verify.ts",
 		"pipeline/09_apply.ts", "pipeline/10_report.ts", "pipeline/languages.ts",
-		"contracts/language.ts", "contracts/plan.ts", "contracts/file-result.ts",
+		"contracts/language.ts", "contracts/file-result.ts",
 		...Array.from(ADAPTER_CATEGORIES.keys()).flatMap(language => [
 			"languages/" + language + "/03_detect.ts",
 			"languages/" + language + "/06_plan.ts",
@@ -212,12 +211,13 @@ export function engineStructureViolations(root = ROOT): readonly string[] {
 	const failures = expected.filter(file => !existsSync(resolve(engine, file))).map(file => "missing engine module: " + file);
 	for (const [role, folders] of Object.entries({
 		inspection : ["context", "grouping", "measurement", "planning"] ,
-		changes    : ["safety", "preservation", "writing"]              ,
+		changes    : ["preservation", "writing"]              ,
 		rules      : ["registry", "approval", "conventions"]            ,
 	})) {
 		const directory = resolve(engine, role);
 		const entries   = existsSync(directory) ? readdirSync(directory, { withFileTypes: true }) : [];
 		for (const entry of entries) {
+			if (role === "changes" && entry.name === "process-lock.ts" && entry.isFile()) continue;
 			if (role === "rules" && entry.name === "data-paths.ts" && entry.isFile()) continue;
 			if (!entry.isDirectory() || !folders.includes(entry.name)) failures.push("unexpected engine path: " + role + "/" + entry.name);
 		}

@@ -1,25 +1,32 @@
-import      { sessionExtensions                  } from "@/engine/inspection/context/session-extensions.ts" ;
-import      { randomUUID, createHash             } from "node:crypto"                               ;
-import      { spawn, spawnSync                   } from "node:child_process"                        ;
+import      { sessionExtensions      } from "@/engine/inspection/context/session-extensions.ts" ;
+import      { randomUUID, createHash } from "node:crypto"                                       ;
+import      { spawn, spawnSync       } from "node:child_process"                                ;
 import      {
-              existsSync                       ,
-              closeSync                        ,
-              lstatSync                        ,
-              mkdirSync                        ,
-              openSync                         ,
-              readdirSync                      ,
-              readFileSync                     ,
-              readSync                         ,
-              readlinkSync                     ,
-              realpathSync                     ,
-              renameSync                       ,
-              statSync                         ,
-              writeFileSync                    ,
-                                                 } from "node:fs"                                   ;
-import      { extname, isAbsolute, join, relative, resolve, sep } from "node:path"                                 ;
-import      { tmpdir                             } from "node:os"                                   ;
-import type { FileResult                         } from "@/engine/contracts/file-result.ts"           ;
-import      { acquireProcessLock                 } from "@/engine/changes/safety/process-lock.ts"          ;
+              existsSync           ,
+              closeSync            ,
+              lstatSync            ,
+              mkdirSync            ,
+              openSync             ,
+              readdirSync          ,
+              readFileSync         ,
+              readSync             ,
+              readlinkSync         ,
+              realpathSync         ,
+              renameSync           ,
+              statSync             ,
+              writeFileSync        ,
+                                     } from "node:fs"                                           ;
+import      {
+              extname              ,
+              isAbsolute           ,
+              join                 ,
+              relative             ,
+              resolve              ,
+              sep
+                                     } from "node:path"                                         ;
+import      { tmpdir                 } from "node:os"                                           ;
+import type { FileResult             } from "@/engine/contracts/file-result.ts"                 ;
+import      { acquireProcessLock     } from "@/engine/changes/process-lock.ts"                  ;
 
 const excluded = new Set([".git", ".boxbox", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"])                                                              ;
 const code     = new Set([...sessionExtensions, ".js", ".jsx", ".mjs", ".cjs", ".java", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".swift", ".kt", ".yaml", ".yml", ".sh"]) ;

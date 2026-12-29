@@ -42,7 +42,7 @@ import      {
               analyzeCss                         ,
               cssDiagnostics                     ,
               preservesCss
-                                                   } from "@/engine/languages/css/declarations/layout.ts"             ;
+                                                   } from "@/engine/languages/css/04_layout.ts"                       ;
 import      {
               PipelineError                      ,
               PipelineSafetyError                ,

@@ -65,7 +65,7 @@ These surfaces are not complete yet.
 |---|---|---|
 | Host adapters | discovering the skill and the read-only inspector | [`plugin/`](../../plugin/README.md) (release, Claude Code and Codex), [`agents/`](../../development/agents/readability-inspector.md), [`codex/`](../../development/codex/readability-inspector.toml) (development) |
 | Skill contract | work order, per-language commands, rules for human judgment | [`SKILL.md`](../../development/skills/boxbox/SKILL.md), [`references/`](../../product/rules/references/readability-contract.md) |
-| TypeScript engine | AST sibling groups, per-kind axes, token gate, TS re-parse | [`typescript/07_align-tables.ts`](../../product/engine/languages/typescript/tools/07_align-tables.ts), [`13_grid-kinds.ts`](../../product/engine/languages/typescript/core/13_grid-kinds.ts) |
+| TypeScript engine | AST sibling groups, per-kind axes, token gate, TS re-parse | [`languages/typescript/tools/07_align-tables.ts`](../../product/engine/languages/typescript/tools/07_align-tables.ts), [`13_grid-kinds.ts`](../../product/engine/languages/typescript/core/13_grid-kinds.ts) |
 | Line engine | masking, row decomposition, consecutive runs, minimum-width alignment | [`inspection/planning/table-engine.ts`](../../product/engine/inspection/planning/table-engine.ts), [`inspection/grouping/code-text.ts`](../../product/engine/inspection/grouping/code-text.ts) |
 | Language profiles | the small patterns and slots each language allows | [`python/03_profile.ts`](../../product/engine/languages/python/core/03_profile.ts) and the supported structured adapters |
 | Safety boundary | code/string/comment preservation and external parser diagnostic comparison | [`preservation.ts`](../../product/engine/changes/preservation/preservation.ts), [`parse-check.ts`](../../product/engine/changes/preservation/parse-check.ts) |
@@ -91,7 +91,7 @@ flowchart LR
 
 ### Shared line engine
 
-The TypeScript and Python alignment wrappers (`typescript/07_align-tables.ts` and `python/02_align-tables.ts`) are thin wrappers that passes the profile and arguments to
+The TypeScript command calls [runTypeScriptAlign](../../product/engine/changes/writing/typescript-aligner.ts). The Python command passes its profile and arguments to
 [`runAlignCli`](../../product/engine/changes/writing/line-aligner.ts). Python prepares AST/token evidence once per source operation; the shared planner receives rows tied to their AST owner, and an optional read-only observer receives the same selected runs and alignment plan.
 The engine builds a mask with the same coordinates as the original and accepts a row only when the slots the profile returns
 reassemble exactly into the original gaps. Accepted rows become one run only when they are adjacent and share indentation and axis
@@ -158,8 +158,8 @@ Measurement returns `MATCH`, `MISMATCH`, `UNMEASURABLE`, `NO_GROUPS` or `ERROR`;
 
 | Language | Engine and representative supported patterns | Parser comparison tool | Entry point |
 |---|---|---|---|
-| TypeScript | AST kind registry: declarations, type/interface/class/enum, case, assignment, call, guard, object, registration | bundled TypeScript 7 | [`typescript/07_align-tables.ts`](../../product/engine/languages/typescript/tools/07_align-tables.ts) |
-| Python | annotation/plain assignment, dataclass field, quoted dict row, bundle, assigned call | `python3` | [`python/02_align-tables.ts`](../../product/engine/languages/python/tools/02_align-tables.ts) |
+| TypeScript | AST kind registry: declarations, type/interface/class/enum, case, assignment, call, guard, object, registration | bundled TypeScript 7 | [`languages/typescript/tools/07_align-tables.ts`](../../product/engine/languages/typescript/tools/07_align-tables.ts) |
+| Python | annotation/plain assignment, dataclass field, quoted dict row, bundle, assigned call | `python3` | [`languages/python/tools/02_align-tables.ts`](../../product/engine/languages/python/tools/02_align-tables.ts) |
 
 A line profile is not a language parser. Nested expressions, closures, compound calls, continuations and control statements
 not in the support table are mostly excluded from candidates. The real allowed scope is set by each language's

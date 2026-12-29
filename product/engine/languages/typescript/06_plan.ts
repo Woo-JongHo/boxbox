@@ -4,7 +4,7 @@ import      {
               structuralFindings
                                    } from "@/engine/languages/typescript/core/12_align.ts"            ;
 import      { loadSourceFile       } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
-import type { TablePlan            } from "@/engine/contracts/plan.ts"                                ;
+import type { TablePlan            } from "@/engine/contracts/language.ts"                            ;
 
 export async function planTypeScriptAlignment(root: string, file: string): Promise<readonly TablePlan[]> {
 	const { source                         } = await loadSourceFile(root, file) ;

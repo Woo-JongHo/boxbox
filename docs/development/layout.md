@@ -11,7 +11,7 @@ the installer does not make a source file, test or development tool unnecessary 
 
 | Area | Owner | Included in the public installer |
 |---|---|---|
-| `product/engine/workflow/connection/` | SessionStart readiness and startup feedback | Bundled from the public CLI entry |
+| `product/engine/workflow/connection.ts` | SessionStart readiness and startup feedback | Bundled from the public CLI entry |
 | `product/engine/workflow/` | Requests, approvals, session baseline, event policy, target selection and file commands | Public CLI dependencies |
 | `product/engine/pipeline/` | Numbered processing steps shared by file commands | Public CLI and development tools |
 | `product/engine/contracts/` | Shared file results, edits, mapping rows and adapter interfaces | Independent of runtime implementations |
@@ -88,7 +88,7 @@ use the Node CLI. Keep both paths working when moving a module or changing an as
 Every adapter under `product/engine/languages/` exposes `03_detect.ts` and `06_plan.ts` at its root. JSON and YAML keep separate parsers in `02_parse.ts` and share the scalar layout planner in `inspection/planning/structured.ts`.
 Language-specific steps use the same step number as the shared pipeline. Other implementation files sit one folder below it, in categories such as `control-flow/`, `declarations/`, or `expressions/`.
 TypeScript and Python put development commands in `tools/` and shared adapter modules in `core/`, retaining
-their numeric IDs. Forwarders in `engine/typescript/` and `engine/python/` keep established development commands available.
+their numeric IDs. Invoke each command directly from `engine/languages/<language>/tools/`.
 Source uses `@/engine/inspection/…`, `@/engine/workflow/…` and the other product-relative imports.
 The package builder resolves these aliases when it produces the Node bundle.
 

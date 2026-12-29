@@ -1,7 +1,7 @@
 import      { describe, expect, test                   } from "bun:test"                                      ;
 import      { readFileSync                             } from "node:fs"                                       ;
 
-import      { analyzeCss, cssDiagnostics, preservesCss } from "@/engine/languages/css/declarations/layout.ts" ;
+import      { analyzeCss, cssDiagnostics, preservesCss } from "@/engine/languages/css/04_layout.ts" ;
 
 const fixture = (name: string): string => readFileSync(new URL(`fixtures/css/${name}`, import.meta.url), "utf8");
 

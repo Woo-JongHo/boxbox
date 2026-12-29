@@ -6,7 +6,7 @@ import      {
                                      } from "node:fs"                                           ;
 import      { isAbsolute, join       } from "node:path"                                         ;
 
-import      { prepareConnection      } from "@/engine/workflow/connection/ready.ts"             ;
+import      { prepareConnection      } from "@/engine/workflow/connection.ts"             ;
 import      { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts"              ;
 import      { runSessionEvent        } from "@/engine/workflow/session/events.ts"               ;
 import type { Inspection             } from "@/engine/inspection/context/session-inspection.ts" ;

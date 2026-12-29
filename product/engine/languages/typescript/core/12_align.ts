@@ -44,12 +44,12 @@ import      {
               preservesTokensWithBreaks
                                                } from "@/engine/languages/typescript/core/16_token-preservation.ts"   ;
 
-import type { Edit                             } from "@/engine/contracts/plan.ts"                                    ;
-import { collectTypeScriptImports } from "@/engine/languages/typescript/imports/declarations.ts";
-import { alignRows } from "@/engine/languages/typescript/core/18_align-rows.ts";
-import type { AlignedRows } from "@/engine/languages/typescript/core/18_align-rows.ts";
+import type { Edit                             } from "@/engine/contracts/language.ts"                                ;
+import      { collectTypeScriptImports         } from "@/engine/languages/typescript/imports/declarations.ts"         ;
+import      { alignRows                        } from "@/engine/languages/typescript/core/18_align-rows.ts"           ;
+import type { AlignedRows                      } from "@/engine/languages/typescript/core/18_align-rows.ts"           ;
 export { alignRows, type AlignedRows } from "@/engine/languages/typescript/core/18_align-rows.ts";
-export type { Edit } from "@/engine/contracts/plan.ts";
+export type { Edit } from "@/engine/contracts/language.ts";
 
 export interface TableGroup {
 	readonly kind      : string ;

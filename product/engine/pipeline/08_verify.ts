@@ -13,7 +13,7 @@ import      {
 import      { changedLines            } from "@/engine/changes/preservation/preservation.ts"                ;
 import type { PublicLanguage          } from "@/engine/operations/config.ts"                                ;
 import      { preservesStructured     } from "@/engine/inspection/planning/structured.ts"                   ;
-import      { preservesCss            } from "@/engine/languages/css/declarations/layout.ts"                ;
+import      { preservesCss            } from "@/engine/languages/css/04_layout.ts"                          ;
 import type { SourceFile              } from "typescript/unstable/ast"                                      ;
 
 /** Align changes only spaces and tabs between existing tokens, never the file's physical layout. */

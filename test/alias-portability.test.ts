@@ -57,18 +57,16 @@ test("a copied development skill resolves product aliases and both language tool
 	const project = workspace();
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");
-	for (const directory of ["engine/languages/typescript/tools", "engine/typescript"]) {
-		const engine = Bun.spawnSync(["bun", join(skill, directory, "02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
-		expect(engine.exitCode).toBe(0);
-		expect(engine.stdout.toString()).toContain("grid-regions file=sample.ts");
-	}
+	expect(existsSync(join(skill, "engine/typescript"))).toBe(false);
+	const typescriptTool = Bun.spawnSync(["bun", join(skill, "engine/languages/typescript/tools/02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
+	expect(typescriptTool.exitCode).toBe(0);
+	expect(typescriptTool.stdout.toString()).toContain("grid-regions file=sample.ts");
 
 	writeFileSync(join(project, "sample.py"), "alpha = 1\nbeta = 2\n");
-	for (const directory of ["engine/languages/python/tools", "engine/python"]) {
-		const engine = Bun.spawnSync(["bun", join(skill, directory, "00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
-		expect(engine.exitCode).toBe(0);
-		expect(engine.stdout.toString()).toContain("group-regions file=sample.py");
-	}
+	expect(existsSync(join(skill, "engine/python"))).toBe(false);
+	const pythonTool = Bun.spawnSync(["bun", join(skill, "engine/languages/python/tools/00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
+	expect(pythonTool.exitCode).toBe(0);
+	expect(pythonTool.stdout.toString()).toContain("group-regions file=sample.py");
 });
 
 test("copy installation leaves no partial target when pinned dependencies are absent", () => {

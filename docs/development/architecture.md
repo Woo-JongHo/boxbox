@@ -56,13 +56,13 @@ is configured. Align and Format share the guarded working-copy pipeline.
 | Module | Responsibility | Canonical source |
 | --- | --- | --- |
 | CLI | Command arguments, hook input/output, stdout and exit codes | [cli.ts](../../product/packages/cli/cli.ts), [hooks.ts](../../product/packages/cli/hooks.ts) |
-| Connection | SessionStart feedback and optional update notice | [ready.ts](../../product/engine/workflow/connection/ready.ts) |
+| Connection | SessionStart feedback and optional update notice | [connection.ts](../../product/engine/workflow/connection.ts) |
 | Workflow | Requests, targets, session changes, Check, Guide and approval replies | [workflow/](../../product/engine/workflow/) |
 | Pipeline | Numbered processing steps and the [language registry](../../product/engine/pipeline/languages.ts) | [pipeline/](../../product/engine/pipeline/) |
 | Contracts | Language adapter, file result, edit plan and parsed mapping types | [contracts/](../../product/engine/contracts/) |
 | Languages | Separate TypeScript, Python, JSON, YAML and CSS adapters | [languages/](../../product/engine/languages/) |
 | Inspection | Context, grouping, measurement and planning | [inspection/](../../product/engine/inspection/) |
-| Changes | Safety, preservation checks and writing | [changes/](../../product/engine/changes/) |
+| Changes | Process locks, preservation checks and writing | [changes/](../../product/engine/changes/) |
 | Results | Summaries, changed-row feedback, recovery and receipts | [results/](../../product/engine/results/) |
 | Operations | Initialization, diagnostics, mode, updates, monitor and statusline | [operations/](../../product/engine/operations/) |
 | Rule evaluation | Registry, approval proof and conventions | [rules/](../../product/engine/rules/) |

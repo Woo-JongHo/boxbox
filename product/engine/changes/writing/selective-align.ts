@@ -24,7 +24,7 @@ import type { ResultGroup                 } from "@/engine/contracts/file-result
 import      { loadSourceFile              } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
 
 import      { applyPlans, plansFor        } from "@/engine/pipeline/06_plan.ts"                              ;
-import type { TablePlan                   } from "@/engine/contracts/plan.ts"                                ;
+import type { TablePlan                   } from "@/engine/contracts/language.ts"                            ;
 
 type SkipCategory = "approval" | "structural" | "safety" | "overlap" | "outside-request";
 

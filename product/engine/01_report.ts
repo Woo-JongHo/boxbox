@@ -10,13 +10,13 @@
  *   bun <SKILL>/engine/01_report.ts --file <target file> [--baseline <baseline|none>] [--write] [--json]
  * Exit code: 1 if any safety check fails, otherwise 0 (alarms are not failures).
  */
-import      { spawnSync                                } from "node:child_process"                            ;
-import      { existsSync, readFileSync                 } from "node:fs"                                       ;
-import      { fileURLToPath                            } from "node:url"                                      ;
-import      { buildReport, compareAlarms, renderReport } from "@/engine/pipeline/10_report.ts"                ;
-import      { loadConventions                          } from "@/engine/rules/conventions/conventions.ts"     ;
-import type { FileResult, ResultEnvelope               } from "@/engine/contracts/file-result.ts"             ;
-import      { analyzeCss                               } from "@/engine/languages/css/declarations/layout.ts" ;
+import      { spawnSync                                } from "node:child_process"                        ;
+import      { existsSync, readFileSync                 } from "node:fs"                                   ;
+import      { fileURLToPath                            } from "node:url"                                  ;
+import      { buildReport, compareAlarms, renderReport } from "@/engine/pipeline/10_report.ts"            ;
+import      { loadConventions                          } from "@/engine/rules/conventions/conventions.ts" ;
+import type { FileResult, ResultEnvelope               } from "@/engine/contracts/file-result.ts"         ;
+import      { analyzeCss                               } from "@/engine/languages/css/04_layout.ts"       ;
 
 const LANGUAGES: readonly (readonly [RegExp, string])[] = [
 	[/\.[cm]?ts$/u, "typescript"],

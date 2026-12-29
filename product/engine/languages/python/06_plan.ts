@@ -1,7 +1,7 @@
 import      { PYTHON_ALIGNER    } from "@/engine/languages/python/core/03_profile.ts"    ;
 import      { toTableGroup      } from "@/engine/inspection/grouping/line-inspection.ts" ;
 import      { lineEditor        } from "@/engine/inspection/planning/plan.ts"            ;
-import type { TablePlan         } from "@/engine/contracts/plan.ts"                      ;
+import type { TablePlan         } from "@/engine/contracts/language.ts"                  ;
 import      { alignSource       } from "@/engine/inspection/planning/table-engine.ts"    ;
 import      { structuredOptions } from "@/engine/operations/config.ts"                   ;
 

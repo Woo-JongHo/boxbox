@@ -4,7 +4,7 @@ import      { resolve                                       } from "node:path"  
 import      { syntaxDiagnostics                             } from "@/engine/changes/preservation/parse-check.ts"              ;
 import type { PublicLanguage                                } from "@/engine/operations/config.ts"                             ;
 import      { structuredDiagnostics                         } from "@/engine/inspection/planning/structured.ts"                ;
-import      { cssDiagnostics                                } from "@/engine/languages/css/declarations/layout.ts"             ;
+import      { cssDiagnostics                                } from "@/engine/languages/css/04_layout.ts"                       ;
 import      { syntacticDiagnostics as typeScriptDiagnostics } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
 
 export type SyntaxValidationStatus = "valid" | "invalid" | "error";

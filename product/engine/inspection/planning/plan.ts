@@ -1,5 +1,5 @@
 import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
-import type { Edit, TablePlan } from "@/engine/contracts/plan.ts"        ;
+import type { Edit, TablePlan } from "@/engine/contracts/language.ts"    ;
 
 function lineOffsets(lines: readonly string[]): number[] {
 	let start = 0;
