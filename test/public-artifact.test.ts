@@ -68,6 +68,11 @@ describe("public CLI local package artifact", () => {
 			"rules/presets/recommended/conventions.jsonl",
 			"rules/presets/recommended/decisions.jsonl",
 			"rules/presets/recommended/docs/public/decisions/py-simple-assignments.md",
+			"rules/presets/recommended/docs/public/decisions/ts-block-declarations.md",
+			"rules/presets/recommended/docs/public/decisions/ts-block-member-calls.md",
+			"rules/presets/recommended/docs/public/decisions/ts-function-parameters-defaults.md",
+			"rules/presets/recommended/docs/public/decisions/ts-function-parameters.md",
+			"rules/presets/recommended/docs/public/decisions/ts-named-imports.md",
 			"rules/presets/recommended/docs/public/decisions/ts-sourcefile-call-declarations.md",
 			"rules/presets/recommended/docs/public/decisions/ts-sourcefile-call-envelope-declarations.md",
 			"rules/presets/recommended/docs/public/decisions/ts-sourcefile-empty-call-declarations.md",
@@ -98,7 +103,7 @@ describe("public CLI local package artifact", () => {
 		}
 		expect(existsSync(join(installed, "node_modules/yaml"))).toBe(false);
 		expect(existsSync(join(installed, "node_modules/postcss"))).toBe(false);
-		for (const [name, rows] of [["conventions.jsonl", 5], ["examples.jsonl", 10], ["decisions.jsonl", 5]] as const) {
+		for (const [name, rows] of [["conventions.jsonl", 10], ["examples.jsonl", 20], ["decisions.jsonl", 10]] as const) {
 			const records = readFileSync(join(installed, "rules/presets/recommended", name), "utf8").trim().split("\n").map(line => JSON.parse(line));
 			expect(records).toHaveLength(rows);
 			expect(records.every(record => record.approvedBy === "maintainer")).toBe(true);
@@ -164,9 +169,20 @@ describe("public CLI local package artifact", () => {
 
 		const authoring = run(executable, ["guide", "--file", "new/sample.ts", "--authoring", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(authoring, 0);
-		expect(JSON.parse(authoring.stdout)                                                    ).toMatchObject({ basis: "authoring", verification: "not-run", writeAuthorized: false }                                                                                     ) ;
-		expect(JSON.parse(authoring.stdout).rules.map((rule: { id: string }) => rule.id).sort()).toEqual      (["ts-sourcefile-call-declarations", "ts-sourcefile-call-envelope-declarations", "ts-sourcefile-empty-call-declarations", "ts-sourcefile-value-declarations"]) ;
-		expect(existsSync(join(project, "new"))                                                ).toBe         (false                                                                                                                                                       ) ;
+		const guideRules = JSON.parse(authoring.stdout).rules.map((rule: { id: string }) => rule.id).sort();
+		expect(JSON.parse(authoring.stdout)).toMatchObject({ basis: "authoring", verification: "not-run", writeAuthorized: false });
+		expect(guideRules).toEqual([
+			"ts-block-declarations",
+			"ts-block-member-calls",
+			"ts-function-parameters",
+			"ts-function-parameters-defaults",
+			"ts-named-imports",
+			"ts-sourcefile-call-declarations",
+			"ts-sourcefile-call-envelope-declarations",
+			"ts-sourcefile-empty-call-declarations",
+			"ts-sourcefile-value-declarations",
+		]);
+		expect(existsSync(join(project, "new"))).toBe(false);
 
 		const jsonTarget = join(project, "sample.json")                         ;
 		const jsonSource = "{\n  \"a\":1,\n  \"longer\" : 2,\n  \"x\"  :3\n}\n" ;

@@ -65,17 +65,21 @@ function hashPath(hash: Hash, input: string, budget: Budget): void {
 	if (realpathSync(input) !== physical) throw new Error("inspection identity link changed");
 }
 
+export function typescriptExecutable(typescriptManifest = createRequire(import.meta.url).resolve("typescript/package.json")): string {
+	const packageRequire = createRequire(typescriptManifest)                                                           ;
+	const resolver       = packageRequire(packageRequire.resolve("#getExePath")) as { readonly default: () => string } ;
+	return resolver.default();
+}
+
 function runtimeInputs(): InspectionIdentityInputs {
-	const engineModule       = fileURLToPath(import.meta.url)                                                              ;
-	const require            = createRequire(import.meta.url)                                                              ;
-	const typescriptManifest = require.resolve("typescript/package.json")                                                  ;
-	const packageRequire     = createRequire(typescriptManifest)                                                           ;
-	const resolver           = packageRequire(packageRequire.resolve("#getExePath")) as { readonly default: () => string } ;
+	const engineModule       = fileURLToPath  (import.meta.url          ) ;
+	const require            = createRequire  (import.meta.url          ) ;
+	const typescriptManifest = require.resolve("typescript/package.json") ;
 	return {
 		engineModule      : engineModule                                                            ,
 		rules             : ruleData("")                                                            ,
 		typescript        : dirname(typescriptManifest)                                             ,
-		parserExecutable  : resolver.default()                                                      ,
+		parserExecutable  : typescriptExecutable(typescriptManifest)                                ,
 		runtimeExecutable : process.execPath                                                        ,
 		environment       : process.env                                                             ,
 		runtime           : { ...process.versions, platform: process.platform, arch: process.arch } ,

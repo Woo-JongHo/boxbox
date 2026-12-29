@@ -11,7 +11,7 @@ import      { dirname, join, resolve } from "node:path"                     ;
 import      { userDataRoot           } from "@/engine/operations/config.ts" ;
 
 /**
- * What the plugin hooks do in a project. Only `align` lets a hook write, and only engine-approved horizontal whitespace;
+ * What the plugin hooks do in a project. Auto scopes approved alignment to groups touched by one direct edit. Align uses the full file;
  * `refactor` is an agent workflow, so the hooks still only guide and report.
  */
 export const MODES = ["off", "auto", "check", "align", "refactor"] as const;
@@ -50,9 +50,9 @@ function readState(): ModeState {
 	try {
 		const value    = JSON  .parse      (readFileSync(path, "utf8")                                             ) ;
 		const projects = Object.fromEntries(Object.entries(value.projects ?? {}).filter(([, mode]) => isMode(mode))) ;
-		return { default: isMode(value.default) ? value.default : DEFAULT_MODE, projects: projects as Record<string, Mode> };
+		return { default: isMode(value.default) ? value.default : "check", projects: projects as Record<string, Mode> };
 	} catch {
-		return { default: DEFAULT_MODE, projects: {} };
+		return { default: "check", projects: {} };
 	}
 }
 

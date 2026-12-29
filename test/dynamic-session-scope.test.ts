@@ -132,10 +132,10 @@ test("only configured host launcher read commands avoid project scans", () => {
 	try {
 		const configured = (process.platform === "win32" ? "& " : "") + `'${node}' '${launcher}'`;
 		expect(authoringGuideScope(root, "Bash", { command: configured + " guide --file new.ts --authoring" })).toBe(root);
-		for (const tail of ["mode --json", "guide --file new.ts --authoring --brief --json", "check --source --file a.ts", `hooks workflow ${"a".repeat(64)}.Zm9v author`]) {
+		for (const tail of ["mode --json", "doctor --json", "doctor --codex --json", "guide --file new.ts --authoring --brief --json", "check --source --file a.ts", `hooks workflow ${"a".repeat(64)}.Zm9v author`]) {
 			expect(resolveToolScopes(root, "Bash", { command: `${configured} ${tail}` })).toEqual({ roots: [], incomplete: false, files: [] });
 		}
-		for (const command of [`${configured} mode off`, `${configured} align --file a.ts`, `${configured} check --file a.ts`, `${configured} guide --file a.ts --authoring && touch a.ts`, `'${node}' '${join(root, "boxbox.mjs")}' mode --json`, `node '${launcher}' mode --json`]) {
+		for (const command of [`${configured} doctor --codex --json && touch a.ts`, `${configured} doctor --json > a.ts`, `node '${launcher}' doctor --codex --json`, `${configured} doctor --json extra`, `${configured} mode off`, `${configured} align --file a.ts`, `${configured} check --file a.ts`, `${configured} guide --file a.ts --authoring && touch a.ts`, `'${node}' '${join(root, "boxbox.mjs")}' mode --json`, `node '${launcher}' mode --json`]) {
 			expect(resolveToolScopes(root, "Bash", { command }).incomplete).toBe(true);
 		}
 	} finally {
@@ -218,4 +218,48 @@ test("literal shell writes to standalone files use exact paths instead of a broa
 	expect(resolveToolScopes(project  , "Bash", { command: `cp file.ts '${target}'`      })).toEqual({ roots: [project, standalone], incomplete: true, files: [target], wholeRoots: [project] }) ;
 	expect(resolveToolScopes(workspace, "Bash", { command: `touch '${target}'`           })).toEqual({ roots: [standalone], incomplete: true, files: [target], wholeRoots: [] }                ) ;
 	expect(resolveToolScopes(workspace, "Bash", { command: `mkdir '${target}'`           })).toEqual({ roots: [], incomplete: true, files: [] }                                                ) ;
+});
+
+test("literal review batches skip snapshots only when every command is a known query", () => {
+	const root    = repository(fixture(), "review")                                              ;
+	const scope   = (command: string) => resolveToolScopes(root, "Bash", { command })            ;
+	const queries = ["pwd\ngit status --short\ncat sample.ts", "rg --files\nhead -20 sample.ts"] ;
+	if (process.platform !== "win32") queries.push(
+		"cat SKILL.md; find . -name layout.ts; git status --short", "find . -type f -name '*.ts'",
+		"nl -ba sample.ts | sed -n '1,10p'", "wc -lc 'two words.ts'", "shasum -a 256 sample.ts",
+		"cat sample.ts 2>/dev/null", "sha256sum sample.ts", "md5sum sample.ts", "cat sample.ts; wc -l sample.ts",
+	);
+	queries.push(
+		"pwd; git status --short --branch"           ,
+		"git ls-files --cached | head -20"           ,
+		"git log -5 --oneline"                       ,
+		"git diff --no-ext-diff --no-textconv --stat",
+		"head -n 20 README.md"                       ,
+		"tail -n 8 CHANGELOG.md"                     ,
+		"ls -la; cat package.json"                   ,
+		"rg -n 'approval|coverage' product"          ,
+		"cat README.md | head -25"                   ,
+		"git status --short && git ls-files"
+	);
+	if (process.platform !== "win32") expect(queries.length).toBeGreaterThanOrEqual(20);
+	for (const command of queries) expect(scope(command)).toEqual({ roots: [], incomplete: false, files: [] });
+	for (const command of [
+		"find . -delete", "find . -name layout.ts -delete", "find . -exec touch a.ts +", "find . -name layout.ts -fprint b.ts",
+		"find . -name layout.ts | tee b.ts", "find . -name layout.ts\nrm a.ts",
+		"wc -l a.ts > b.ts", "cat a.ts 2> errors.ts", "cat a.ts > b.ts 2>/dev/null", "nl -ba a.ts | tee b.ts", "shasum -a 256 $(touch b.ts)",
+		"cat a.ts\nrm b.ts", "pwd\n\ncat a.ts", "cat a.ts |\ntouch b.ts", "cat a.ts\r\npwd",
+		"nl -ba a.ts && python3 build.py", "shasum -c files", "wc --files0-from=files", "md5sum --unknown a.ts",
+		"git diff -- sample.ts", "cat a.ts\ngit -c diff.external=helper diff", "pwd\nls `touch b.ts`",
+	]) {
+		expect(scope(command).incomplete).toBe(true);
+		expect(scope(command).roots).toEqual([root]);
+	}
+});
+
+test("a later shell line can identify a write outside the launch project without claiming full coverage", () => {
+	const parent  = fixture()                          ;
+	const root    = repository(parent, "first")        ;
+	const other   = repository(parent, "second")       ;
+	const command = "cat a.ts\ncp a.ts ../second/b.ts" ;
+	expect(resolveToolScopes(root, "Bash", { command })).toEqual({ roots: [root, other], incomplete: true, files: [] });
 });

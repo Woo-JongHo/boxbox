@@ -2,21 +2,43 @@ import      { expect, spyOn, test        } from "bun:test"                      
 import      {
               mkdirSync                ,
               mkdtempSync              ,
+              readFileSync             ,
               rmSync                   ,
               symlinkSync              ,
               unlinkSync               ,
               writeFileSync
                                          } from "node:fs"                                                              ;
 import      { tmpdir                     } from "node:os"                                                              ;
-import      { join                       } from "node:path"                                                            ;
+import      { dirname, join              } from "node:path"                                                            ;
 
 import      { API                        } from "typescript/unstable/async"                                            ;
 import      { validateSyntax             } from "@/engine/inspection/syntax.ts"                                        ;
 import      {
+              parserFileSystem         ,
               loadSourceFile           ,
               syntacticDiagnostics     ,
               withTypeScriptInspection
                                          } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts" ;
+
+import { typescriptExecutable } from "@/engine/inspection/cache/context.ts";
+
+test("parser library reads preserve native text, virtual overrides and missing files", () => {
+	const library = join(dirname(typescriptExecutable()), "lib.dom.d.ts")               ;
+	const base    = { readFile: (path: string) => path === library ? null : undefined } ;
+	const fs      = parserFileSystem(base)                                              ;
+	expect(fs?.readFile?.(library)).toBeNull();
+	expect(parserFileSystem({ readFile: () => "" })?.readFile?.(library)).toBe("");
+	if (process.platform === "darwin") {
+		const reader = parserFileSystem()!.readFile!;
+		expect(reader(library)).toBe(readFileSync(library, "utf8"));
+		expect(reader(join(dirname(library), "lib.boxboxmissing.d.ts"))).toBeUndefined();
+		expect(reader(join(tmpdir(), "lib.dom.d.ts"))).toBeUndefined();
+		expect(reader(typescriptExecutable())).toBeUndefined();
+	} else {
+		expect(fs).toBe(base);
+		expect(parserFileSystem()).toBeUndefined();
+	}
+});
 
 function workspace(source = "const value = 1;\n"): { readonly root: string; readonly file: string } {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-typescript-inspection-")) ;

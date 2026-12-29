@@ -58,7 +58,7 @@ test("lightweight start and read-only tools never capture unrelated sources; dir
 		writeFileSync(existing, original.replace("1", "5"));
 		writeFileSync(added, original);
 		const checked = f.hook("post", f.root, patch);
-		expect(checked.hookSpecificOutput.additionalContext).toContain("Inspection result:");
+		expect(checked.hookSpecificOutput.additionalContext).toContain("[boxbox] Checked ");
 		expect(checked.systemMessage).toBeUndefined();
 		f.hook("pre", f.root, patch);
 		expect(f.hook("post", f.root, patch)).toEqual({}             ) ;
@@ -88,51 +88,122 @@ test("read-only pipelines and quoted glob patterns complete without hook warning
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
-test("auto reports changed rows once without a guide and respects explicit quiet", () => {
+test("a fresh profile automatically aligns and rechecks an ordinary edit without a skill or mode command", () => {
+	const f = fixture();
+	try {
+		const root  = f.repo("fresh")                                                                ;
+		const env   = { BOXBOX_MODE: "" }                                                            ;
+		const file  = join(root, "sample.ts")                                                        ;
+		const edit  = { tool_name: "Write", tool_use_id: "normal", tool_input: { file_path: file } } ;
+		const start = f.hook("session", root, {}, env).hookSpecificOutput.additionalContext          ;
+		expect(start).toContain("Mode auto");
+		const prompt = f.hook("approval", root, { prompt: "Create a settings module" }, env);
+		expect(prompt.hookSpecificOutput.additionalContext).toContain("Handle routine BoxBox steps yourself");
+		expect(f.hook("pre", root, edit, env)).toEqual({});
+		writeFileSync(file, "const a = 1;\nconst longer = 2;\n");
+		const post = f.hook("post", root, edit, env);
+		expect(JSON.stringify(post)).not.toContain("ask once");
+		expect(readFileSync(file, "utf8")).toBe("const a      = 1 ;\nconst longer = 2 ;\n");
+
+		const record = f.receipts(root).at(-1);
+		expect(record).toMatchObject({ mode: "auto", state: "PASS", automaticFixPerformed: true, aligned: [{ file: "sample.ts", edits: 2 }] });
+		expect(record.checked[0].result.summary.misaligned).toBe(0);
+
+		const later = "const a = 3;\nconst longer = 4;\n";
+		writeFileSync(file, later);
+		f.hook("stop", root, {}, env);
+		expect(readFileSync(file, "utf8")).toBe(later);
+		expect(f.receipts(root).at(-1)).toMatchObject({ event: "Stop", automaticFixPerformed: false, state: "FAIL" });
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
+
+test("Auto preserves Quiet and unapproved JSON but aligns approved Python without a preview prompt", () => {
 	const f = fixture();
 	try {
 		const root  = f.repo("app")                                                                 ;
 		const auto  = { BOXBOX_MODE: "auto" }                                                       ;
 		const start = f.hook("session", root, {}, auto)                                             ;
 		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
-		const file  = join(root, "sample.py")                                                       ;
-		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } } ;
-		const save = (source: string, target = file) => {
-			const edit = { ...write, tool_input: { file_path: target } };
+		const save = (name: string, source: string) => {
+			const file = join(root, name)                                                           ;
+			const edit = { tool_name: "Write", tool_use_id: name, tool_input: { file_path: file } } ;
 			f.hook("pre", root, edit, auto);
-			writeFileSync(target, source);
+			writeFileSync(file, source);
 			return f.hook("post", root, edit, auto);
 		};
+		const source = "a = 1\nlonger = 22\nmid = 333\n";
+		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode ).toBe   (0     ) ;
+		expect(save("quiet.py", source)                                            ).toEqual({}    ) ;
+		expect(readFileSync(join(root, "quiet.py"), "utf8")                        ).toBe   (source) ;
+		expect(f.command(root, ["hooks", "workflow", key, "author"], auto).exitCode).toBe   (0     ) ;
 
-		const source = "a = 1\nlonger = 22\nmid = 333\n"              ;
-		const marker = join(f.data, "hooks", "first-alignment-offer") ;
+		const json = '{\n  "a": 1,\n  "longer": 22,\n  "mid": 333\n}\n';
+		save("unapproved.json", json);
+		expect(readFileSync(join(root, "unapproved.json"), "utf8")).toBe(json);
+		expect(f.receipts(root).at(-1)).toMatchObject({ state: "FAIL", automaticFixPerformed: false });
+		for (const name of ["first.py", "second.py"]) {
+			const post = JSON.stringify(save(name, source));
+			expect(post                                  ).not.toContain    ("Automatic alignment preview"                 ) ;
+			expect(post                                  ).not.toContain    ("longer = 22"                                 ) ;
+			expect(readFileSync(join(root, name), "utf8"))    .toBe         ("a      = 1\nlonger = 22\nmid    = 333\n"     ) ;
+			expect(f.receipts(root).at(-1)               )    .toMatchObject({ state: "PASS", automaticFixPerformed: true }) ;
+		}
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
 
-		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode ).toBe   (0    ) ;
-		expect(save(source, join(root, "quiet.py"))                                ).toEqual({}   ) ;
-		expect(existsSync(marker)                                                  ).toBe   (false) ;
-		expect(f.command(root, ["hooks", "workflow", key, "author"], auto).exitCode).toBe   (0    ) ;
+test("Auto chooses groups from the current direct edit, not the whole file or cumulative session diff", () => {
+	const f = fixture();
+	try {
+		const root   = f.repo("repeat")                     ;
+		const auto   = { BOXBOX_MODE: "auto" }              ;
+		const file   = join(root, "groups.ts")              ;
+		const first  = "const a = 1;\nconst longer = 2;\n"  ;
+		const gap    = "\nfunction keep() {}\n\n"           ;
+		const second = "const b = 3;\nconst biggest = 4;\n" ;
+		writeFileSync(file, first + gap + second);
+		f.hook("session", root, {}, auto);
+		const save = (id: string, source: string) => {
+			const edit = { tool_name: "Edit", tool_use_id: id, tool_input: { file_path: file } };
+			f.hook("pre", root, edit, auto);
+			writeFileSync(file, source);
+			f.hook("post", root, edit, auto);
+			return readFileSync(file, "utf8");
+		};
+		const firstEdited = first.replace("1", "5");
+		expect(save("first", firstEdited + gap + second)).toBe("const a      = 5 ;\nconst longer = 2 ;\n" + gap + second);
 
-		const json = join(root, "unapproved.json")                 ;
-		const edit = { ...write, tool_input: { file_path: json } } ;
-		f.hook("pre", root, edit, auto);
-		writeFileSync(json, '{\n  "a": 1,\n  "longer": 22,\n  "mid": 333\n}\n');
-		expect(f.hook("post", root, edit, auto).hookSpecificOutput.additionalContext).not.toContain("First alignment offer");
-		expect(existsSync(marker)).toBe(false);
+		// Another writer changed the first group before this tool call. Preserve its new bytes.
+		writeFileSync(file, firstEdited + gap + second);
+		expect(save("second", firstEdited + gap + second.replace("4", "6"))).toBe(firstEdited + gap + "const b       = 3 ;\nconst biggest = 6 ;\n");
+		expect(f.receipts(root).at(-1)).toMatchObject({ state: "FAIL", automaticFixPerformed: true, aligned: [{ file: "groups.ts", edits: 2 }] });
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);
 
-		const first = save(source.replace("333", "555")).hookSpecificOutput.additionalContext;
-		expect(first                             )    .toContain("L1-3"                      ) ;
-		expect(first                             )    .toContain("First alignment offer"     ) ;
-		expect(first                             )    .toContain("verified read-only preview") ;
-		expect(first                             ).not.toContain("longer = 22"               ) ;
-		expect(readFileSync(file, "utf8")        )    .toBe     (source.replace("333", "555")) ;
-		expect(existsSync(marker)                )    .toBe     (true                        ) ;
-		expect(save(source.replace("333", "555")))    .toEqual  ({}                          ) ;
-		const next = save(source, join(root, "another.py")).hookSpecificOutput.additionalContext;
-		expect(next                                                               )    .toContain("L1-3"                 ) ;
-		expect(next                                                               ).not.toContain("First alignment offer") ;
-		expect(save("a      = 1\nlonger = 22\nmid    = 333\n")                    )    .toEqual  ({}                     ) ;
-		expect(f.command(root, ["hooks", "workflow", key, "quiet"], auto).exitCode)    .toBe     (0                      ) ;
-		expect(save(source.replace("333", "444"))                                 )    .toEqual  ({}                     ) ;
+test("Auto refuses writes without a matching pre-tool event or when a formatter owns the target", () => {
+	const f = fixture();
+	try {
+		const auto   = { BOXBOX_MODE: "auto" }             ;
+		const source = "const a = 1;\nconst longer = 2;\n" ;
+		for (const scenario of ["missing", "mismatched", "formatter", "prettier"]) {
+			const root = f.repo(scenario)                                                               ;
+			const file = join(root, "sample.ts")                                                        ;
+			const edit = { tool_name: "Write", tool_use_id: scenario, tool_input: { file_path: file } } ;
+			if (scenario === "formatter") {
+				mkdirSync(join(root, ".boxbox"));
+				writeFileSync(join(root, ".boxbox", "config.json"), JSON.stringify({
+					schemaVersion: 2, formatters: { typescript: { command: "prettier", args: ["--write", "{file}"] } }
+				}));
+			}
+			if (scenario === "prettier") writeFileSync(join(root, "package.json"), JSON.stringify({ scripts: { format: "prettier --write ." } }));
+			f.hook("session", root, {}, auto);
+			if (scenario !== "missing") f.hook("pre", root, edit, auto);
+			writeFileSync(file, source);
+			f.hook("post", root, scenario === "mismatched" ? { ...edit, tool_use_id: "different" } : edit, auto);
+			expect(readFileSync(file, "utf8")).toBe(source);
+			if (scenario === "formatter" || scenario === "prettier") {
+				expect(f.receipts(root).at(-1)).toMatchObject({ state: "FAIL", automaticFixPerformed: false });
+			}
+		}
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -300,7 +371,7 @@ test("direct agent edits report verified ranges without exposing source by defau
 		const next = { ...tool, tool_use_id: "second" };
 		f.hook("pre", project, next, env);
 		writeFileSync(file, "value = 54321\n");
-		expect(JSON.stringify(f.hook("post", project, next, env))).not.toContain("Verified example");
+		expect(f.hook("post", project, next, env)).toEqual({});
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
 
@@ -401,4 +472,30 @@ test("an expired Stop budget defers the warning to the next prompt exactly once"
 		else process.env.PLUGIN_DATA = previous;
 		rmSync(f.base, { recursive: true, force: true });
 	}
+}, 60_000);
+
+test("a read batch stays quiet but a shell redirect is inspected without auto-writing or logging arguments", () => {
+	const f = fixture();
+	try {
+		const project = f.repo("shell")                                   ;
+		const file    = join(project, "sample.ts")                        ;
+		const marker  = join(f.directory(project), "coverage-incomplete") ;
+		const env     = { BOXBOX_MODE: "auto" }                           ;
+		f.hook("session", project, {}, env);
+		const read = { tool_name: "Bash", tool_use_id: "query", tool_input: { command: "pwd\ngit status --short" } };
+		f.hook("pre", project, read, env);
+		expect(f.hook("post", project, read, env)).toEqual({}   ) ;
+		expect(existsSync(marker)                ).toBe   (false) ;
+		expect(existsSync(f.baseline(project))   ).toBe   (false) ;
+
+		const write = { tool_name: "Bash", tool_use_id: "update", tool_input: { command: "echo private-value > sample.ts" } };
+		f.hook("pre", project, write, env);
+		const source = "const a = 1;\nconst longer = 2;\n";
+		writeFileSync(file, source);
+		const result = f.hook("post", project, write, env);
+		expect(result.hookSpecificOutput.additionalContext).toContain    ("which files"                                       ) ;
+		expect(readFileSync(marker, "utf8")               ).toBe         ("shell-scope"                                       ) ;
+		expect(f.receipts(project).at(-1)                 ).toMatchObject({ files: ["sample.ts"], aligned: [], state: "FAIL" }) ;
+		expect(readFileSync(file, "utf8")                 ).toBe         (source                                              ) ;
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);

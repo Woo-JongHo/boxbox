@@ -61,10 +61,14 @@ function inspect(root: string, file: string, source: string) {
 const MISALIGNED_IMPORTS = 'import { a } from "./a";\nimport { longer } from "./b";\n'                  ;
 const ALIGNED_IMPORTS    = 'import      { a      } from "./a" ;\nimport      { longer } from "./b" ;\n' ;
 
+const UNAPPROVED_IMPORTS = MISALIGNED_IMPORTS.replaceAll(";", "");
+
 test("public Check locates compact import pairs and reports their alignment and approval independently", () => {
 	const root   = workspace()                                       ;
 	const before = inspect  (root, "imports.ts", MISALIGNED_IMPORTS) ;
 	const after  = inspect  (root, "imports.ts", ALIGNED_IMPORTS   ) ;
+
+	const unapproved = inspect(root, "no-semicolons.ts", UNAPPROVED_IMPORTS);
 
 	expect(before.status              ).toBe        (1      ) ;
 	expect(before.report.syntax.status).toBe        ("valid") ;
@@ -77,7 +81,7 @@ test("public Check locates compact import pairs and reports their alignment and 
 		state     : "FIXABLE"             ,
 	});
 	expect(before.file.groups[0]!.axes.map(axis => axis.split("=")[0])).toContain    ("import-from"                                           ) ;
-	expect(before.report.formatReadiness.approvalEligible             ).toBe         (false                                                   ) ;
+	expect(unapproved.report.formatReadiness.approvalEligible         ).toBe         (false                                                   ) ;
 	expect(after.status                                               ).toBe         (0                                                       ) ;
 	expect(after.file.groups                                          ).toHaveLength (1                                                       ) ;
 	expect(after.file.groups[0]                                       ).toMatchObject({ kind: "import-declarations", state: "PASS", edits: 0 }) ;
@@ -254,19 +258,19 @@ test.each([
 test("public Align leaves an import whose layout is detected but lacks write approval unchanged", () => {
 	const root   = workspace()                             ;
 	const file   = "imports.ts"                            ;
-	const before = inspect(root, file, MISALIGNED_IMPORTS) ;
+	const before = inspect(root, file, UNAPPROVED_IMPORTS) ;
 	const align  = invoke(root, ["align", "--file", file]) ;
 
 	expect(before.file.summary.misaligned        ).toBe(1                   ) ;
 	expect(align.status                          ).toBe(2                   ) ;
 	expect(align.output.error.code               ).toBe("ALIGN_NOT_ELIGIBLE") ;
-	expect(readFileSync(join(root, file), "utf8")).toBe(MISALIGNED_IMPORTS  ) ;
+	expect(readFileSync(join(root, file), "utf8")).toBe(UNAPPROVED_IMPORTS  ) ;
 });
 
 test("public Align keeps import bytes and applies separately approved declarations", () => {
 	const root   = workspace()                                                                  ;
 	const file   = "mixed.ts"                                                                   ;
-	const source = MISALIGNED_IMPORTS + "\nconst small=1;\nconst wider=2;\nconst hugeName=3;\n" ;
+	const source = UNAPPROVED_IMPORTS + "\nconst small=1;\nconst wider=2;\nconst hugeName=3;\n" ;
 	const before = inspect(root, file, source)                                                  ;
 	const align  = invoke(root, ["align", "--file", file])                                      ;
 	const after  = readFileSync(join(root, file), "utf8")                                       ;
@@ -274,7 +278,7 @@ test("public Align keeps import bytes and applies separately approved declaratio
 	expect(before.file.groups.map(group => group.kind)).toEqual(["import-declarations", "declaration-values"]                                           ) ;
 	expect(align.status                               ).toBe   (0                                                                                       ) ;
 	expect(align.output.approvals                     ).toEqual(["ts-sourcefile-value-declarations"]                                                    ) ;
-	expect(after                                      ).toBe   (MISALIGNED_IMPORTS + "\nconst small    =1 ;\nconst wider    =2 ;\nconst hugeName =3 ;\n") ;
+	expect(after                                      ).toBe   (UNAPPROVED_IMPORTS + "\nconst small    =1 ;\nconst wider    =2 ;\nconst hugeName =3 ;\n") ;
 });
 
 test("the shared TypeScript path retains nested declaration columns and return guard priority", () => {

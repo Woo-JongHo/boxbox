@@ -20,20 +20,29 @@ const retries   = 3        ;
 const timeoutMs = 1000     ;
 ```
 
-위 정렬 예시는 실제 TypeScript 엔진의 출력이며, 테스트로 이를 유지합니다. 현재 자동 쓰기 범위는 승인된 규칙 몇 개로 의도적으로 좁아서, 그 밖의 패턴은 대부분 변경하지 않고 보고만 합니다. 이름, 값, 실행 순서는 유지하면서 대응하는 구문을 더 쉽게 비교할 수 있게 합니다.
+위 정렬 예시는 실제 TypeScript 엔진의 출력이며, 테스트로 이를 유지합니다. 기본 프리셋은 승인된 규칙 10개에 따라 자동 정렬합니다. 그 밖의 패턴은 변경하지 않고 보고합니다. 이름, 값, 실행 순서는 유지하면서 대응하는 구문을 더 쉽게 비교할 수 있게 합니다.
 
 제품명은 **BoxBox**이며, 핵심 CLI·스킬·플러그인 ID는 `boxbox`입니다(2026-10-16 확정). 공개 npm 설치 패키지는 [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin)이며 `npx boxbox-plugin`으로 설치합니다. [Windows 플러그인 설치 안내](product/installer/README.md)를 참고하세요.
 
-| 중요한 항목 | BoxBox 0.2.8 |
+| 중요한 항목 | BoxBox 0.3.0 |
 | --- | --- |
-| 결정적 언어 처리 범위 | TypeScript, Python, 엄격한 JSON, YAML 1.2 |
-| 기본 쓰기 승인 | 의도적으로 제한한 규칙 5개 |
+| 결정적 언어 처리 범위 | TypeScript, Python, 엄격한 JSON, YAML 1.2, CSS |
+| 기본 쓰기 승인 | 범위가 정해진 규칙 10개 |
 | 엔진과 훅의 모델 호출 | **0회** |
-| npm 다운로드 | 압축 384,104바이트, 압축 해제 607,186바이트 |
 
 BoxBox는 범용 포매터가 아니며 바이트 보존 여부를 모델에게 판단시키지 않습니다. 엔진이 로컬에서 측정·계획·
 구문 분석·검증을 수행합니다. 모델의 판단은 실제로 판단이 필요한 Write, Refactor, 선택형 읽기 전용
 inspector 작업에만 사용합니다.
+
+## 설치 후 처음 써 보기
+
+파일을 쓸 수 있는 프로젝트에 위 `Before`의 선언 세 줄만 `sample.ts`로 저장하고 에이전트에게 차례로 요청하세요.
+
+1. “BoxBox로 `sample.ts`를 검사해 줘. 어느 줄을 정렬할 수 있어?”
+2. “파일을 바꾸지 말고 정렬 결과를 미리 보여 줘.”
+3. “적용하고 다시 검사해 줘.” 위 `After`와 같아지고 정렬이 필요한 그룹이 0개가 되면 성공입니다.
+
+TypeScript, Python, JSON, YAML, CSS를 검사합니다. 기본 규칙은 TypeScript 선언, 이름을 지정한 import, 함수 매개변수와 Python 단순 대입 중 일부를 정렬합니다. JSON, YAML, CSS를 자동 정렬하려면 프로젝트 승인이 필요합니다. [첫 사용 안내](docs/user/modes.md#first-check-and-alignment)를 참고하세요.
 
 ## 코드를 표로 읽는 이유
 
@@ -81,11 +90,11 @@ Check와 Format은 반복 `--file` 또는 범위가 제한된 재귀 `--director
 Check는 작업 사본에서 포매터 다음 BoxBox를 실행한 최종 바이트를 검증하고, 원본 소스의 조사 결과와 `canonical`
 검증을 구분합니다. 여러 파일의 포맷은 파일마다 원자적으로 적용하며, 다른 파일이 실패해도 앞서 완료한 쓰기를
 보고합니다. Align은 독립적으로 적용할 수 있는 승인 그룹을 정렬하고 건너뛴 범위를 보고합니다. 세션 훅은 기본적으로
-`auto` 모드로 시작하며, 에이전트가 Write나 Align을 고르면 변경 범위를 안내합니다. Quiet는 기록만 남깁니다.
-검사를 끄려면 `boxbox mode off`를 사용합니다. 명시적 `boxbox mode align`은 편집 후 정렬을 허용합니다.
+`auto` 모드로 시작합니다. 0.3.0에서는 이번 직접 편집으로 바뀐 승인 그룹만 정렬하고 파일을 다시 검사합니다.
+Quiet는 기록만 남깁니다. 검사만 하려면 `boxbox mode check`, 끄려면 `boxbox mode off`, 파일 전체의 승인 그룹을 정렬하려면 `boxbox mode align`을 사용합니다.
 [작업 모드 선택과 검증의 한계](docs/user/modes.md)를 참고하세요.
 
-0.2.11 출시 후보의 CLI는 TypeScript, Python, 엄격한 JSON, YAML 1.2, CSS를 검사하며 구문 상태를 valid, invalid, parser error로
+BoxBox CLI는 TypeScript, Python, 엄격한 JSON, YAML 1.2, CSS를 검사하며 구문 상태를 valid, invalid, parser error로
 보고합니다. JSON/YAML 정렬 범위는 같은 단계에서
 서로 인접한 단일 행 스칼라 매핑 항목 3개 이상으로 제한됩니다. 지원하지 않는 행은 별도로 보고하고 그대로
 둡니다. YAML 블록 스칼라, 앵커, 별칭, 태그, 복합 키, flow collection, sequence, directive, document marker는
@@ -93,7 +102,7 @@ Check는 작업 사본에서 포매터 다음 BoxBox를 실행한 최종 바이�
 아래 TypeScript와 Python 규칙뿐입니다. JSON/YAML 쓰기에는 완전한 로컬 승인 증거나 향후 프리셋 승인이
 별도로 필요합니다.
 
-0.2.11 후보의 CSS Check는 같은 블록과 들여쓰기에서 서로 인접한 단일 행 선언 3개 이상을 탐지합니다.
+CSS Check는 같은 블록과 들여쓰기에서 서로 인접한 단일 행 선언 3개 이상을 탐지합니다.
 주석, 빈 줄, 혼합 들여쓰기, 여러 줄 선언과 중첩 노드는 후보 그룹을 나눕니다. 사용자 정의 속성은 보고하고
 변경하지 않습니다. CSS-in-JS와 전처리기 파일은 `.css` 탐지 범위 밖입니다.
 CSS Align은 선언 콜론 앞의 공백만 바꾸며 완전한 프로젝트 승인 증거가 있어야 합니다. 기본 CSS 쓰기 승인은 없습니다.
@@ -107,9 +116,15 @@ Node.js 22.22.3 이상, npm, Codex 또는 Claude Code CLI가 필요합니다. �
 npx boxbox-plugin
 ```
 
-호스트를 다시 시작하고 BoxBox 스킬을 선택한 뒤 파일 하나를 검사해 달라고 요청하세요. [첫 검사와 정렬](docs/user/modes.md#first-check-and-alignment)의 예제로 미리보기, 적용, 재검사까지 따라 할 수 있습니다.
+업데이트할 때는 `npx boxbox-plugin@latest`를 실행하세요. 특정 버전이 필요하면 설치 전에 `npm view boxbox-plugin version`으로 현재 배포 버전을 확인하세요. Windows PowerShell에서는 `npx.cmd`와 `npm.cmd`를 사용하세요. 업데이트 후 변경된 훅을 다시 검토하세요.
+
+호스트를 다시 시작하고 BoxBox 훅을 검토·승인한 뒤 새 세션에서 평소처럼 코드 변경을 요청하세요. 기본 Auto 모드는 별도 스킬 호출 없이 지원하는 편집을 검사합니다. [첫 검사와 정렬](docs/user/modes.md#first-check-and-alignment) 예제는 선택 사항입니다.
+
+편집 후 Codex에 아무 표시가 없으면 에이전트에게 이 세션에서 BoxBox가 작동하는지 확인해 달라고 하세요. `partial`은 실행 기록은 있지만 등록 상태를 확인하지 못했다는 뜻입니다. `/hooks`에서 BoxBox 훅 5개를 검토하고 신뢰하는 명령만 승인한 뒤 새 세션을 시작하세요. 샌드박스 설정은 그대로 두세요.
 
 이 저장소를 Claude나 Codex 마켓플레이스로 추가하면 엔진 없이 플러그인만 설치됩니다. 이 경우 명령은 설정 안내를 내고 멈추며 검사는 실행되지 않습니다. 훅은 차단하지 않고, 세션 시작 훅만 그 안내를 출력합니다. 이미 그렇게 추가했다면 사용하는 호스트의 줄을 실행해 등록을 먼저 지운 뒤 설치 프로그램을 실행하세요.
+
+마켓플레이스를 제거하기 전에 BoxBox 전용이며 다른 플러그인이 사용하지 않는지 확인하세요. 등록을 해제해도 버전별 런타임과 호스트 캐시가 남을 수 있습니다. 다른 호스트나 프로필이 참조하는 디렉터리는 보존하세요.
 
 ```sh
 claude plugin uninstall boxbox@boxbox-plugins --scope user
@@ -117,7 +132,7 @@ claude plugin marketplace remove boxbox-plugins
 codex plugin marketplace remove boxbox-plugins
 ```
 
-Windows에서는 와일드카드 대신 아카이브 전체 경로를 쓰세요. 설치 안내를 참고하세요. **프로젝트에서 코드 포매터를 쓴다면:** Prettier, Black, Ruff 포매터는 자신이 다시 쓰는 파일에서 BoxBox의 정렬을 되돌립니다. 언어에 포매터 하나를 설정한 뒤 에디터, 훅, CI가 포매터를 직접 실행하는 대신 BoxBox의 `format`과 `check`를 호출하도록 구성하세요. 반복 `--file` 또는 `--directory`로 여러 파일을 선택할 수 있으며, 파일마다 전체 파일 승인 조건을 유지합니다. 이후 포매터를 직접 실행하면 정렬이 다시 없어질 수 있습니다. `doctor`, `init`, `align`, `format`은 프로젝트 루트 설정에서 포매터가 확인되면 경고합니다.
+**프로젝트에서 코드 포매터를 쓴다면:** Prettier, Black, Ruff 포매터는 자신이 다시 쓰는 파일에서 BoxBox의 정렬을 되돌립니다. 언어에 포매터 하나를 설정한 뒤 에디터, 훅, CI가 포매터를 직접 실행하는 대신 BoxBox의 `format`과 `check`를 호출하도록 구성하세요. 반복 `--file` 또는 `--directory`로 여러 파일을 선택할 수 있으며, 파일마다 전체 파일 승인 조건을 유지합니다. 이후 포매터를 직접 실행하면 정렬이 다시 없어질 수 있습니다. `doctor`, `init`, `align`, `format`은 프로젝트 루트 설정에서 포매터가 확인되면 경고합니다.
 
 저장소 체크아웃은 빌드할 때만 필요합니다. 설치된 플러그인은 영구 설치된 자체 Node 엔진을 사용합니다.
 공개 설치 프로그램에는 Node.js 22.22.3 이상과 npm이 필요하며, Python 검사와 포맷에는 실행 가능한 `python3`가 추가로 필요합니다.
@@ -158,10 +173,10 @@ BoxBox에는 비용 특성이 전혀 다른 두 경로가 있습니다.
 - **에이전트 작업:** Write와 Refactor는 호스트에서 이미 실행 중인 모델을 사용합니다. 사용량은 작업,
   저장소, 호스트에 따라 달라지며 BoxBox는 고정된 토큰 절감률을 주장하지 않습니다.
 - **선택형 Claude inspector:** 위임할 때만 모델 토큰을 소비하는 별도 읽기 전용 subagent입니다.
-  생성된 0.2.8 정의는 현재 Sonnet과 medium effort를 지정하지만, 이는 검증된 최적값이 아니라
+  생성된 정의는 Sonnet과 medium effort를 지정하지만, 이는 검증된 최적값이 아니라
   `unevaluated-default`입니다. 배포되는 Codex 플러그인에는 inspector agent가 없습니다.
 
-설치된 `SKILL.md`는 16,644바이트입니다. 스킬과 참고문서 4개를 모두 합치면 92,343바이트입니다.
+0.2.8 설치본의 `SKILL.md`는 16,644바이트입니다. 스킬과 참고문서 4개를 모두 합치면 92,343바이트입니다.
 문자 4개당 토큰 1개라는 거친 환산으로 각각 약 4.2K, 23K 토큰이지만, 실제 값은 호스트 tokenizer,
 열어 본 참고문서, prompt cache 재사용에 따라 달라집니다. 이는 context 크기 추정치이지 과금 측정값이
 아닙니다.
@@ -222,29 +237,25 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 | 구분 | 지원 범위 |
 | --- | --- |
-| 구현된 체크아웃 CLI Check/Align 엔진 | TypeScript, Python, 엄격한 JSON, YAML 1.2 (`.yaml`/`.yml`), CSS (`.css`, 0.2.11 후보) |
-| 기본 프리셋 쓰기 승인 | TypeScript 선언 형태 4개와 Python 단순 대입, 다섯 규칙만 승인 |
+| 구현된 체크아웃 CLI Check/Align 엔진 | TypeScript, Python, 엄격한 JSON, YAML 1.2 (`.yaml`/`.yml`), CSS (`.css`) |
+| 기본 프리셋 쓰기 승인 | TypeScript 규칙 9개와 Python 대입 규칙 1개 |
 | 개발용 정렬 엔진 | 위와 같은 5개 언어(그 밖의 라인 엔진 언어는 2026-10-22에 제거) |
 | TypeScript 탐지 | TypeScript 7 AST 도구와 표 종류 레지스트리 |
 | JSON/YAML 탐지 | 같은 단계에서 인접한 단일 행 스칼라 매핑 항목 3개 이상 |
 | Python 탐지 | 문서별 CPython AST·토큰 분석을 공통 줄 엔진과 제한된 행 프로필에 전달 |
 | CSS 탐지 | PostCSS 8.5.34, `colon` 축을 가진 인접 단일 행 선언 3개 이상 |
 
-0.2.11 후보는 언어 5개를 지원합니다. 위 표는 0.2.8의 지원 언어 4개와 당시 측정한 패키지 크기를 기록합니다. 기본 프리셋의 쓰기 승인은 TypeScript와 Python에만 있습니다. JSON/YAML과 CSS 쓰기에는 완전한 해당 승인 증거가 필요합니다. 쓰기 검증에는 해당 언어의 파서 도구가 필요합니다. 언어별 한계는 [구현 현황](docs/development/implementation.md)을 참고하세요.
+기본 프리셋의 쓰기 승인은 TypeScript와 Python에만 있습니다. JSON/YAML과 CSS 쓰기에는 완전한 해당 승인 증거가 필요합니다. 쓰기 검증에는 해당 언어의 파서 도구가 필요합니다. 언어별 한계는 [구현 현황](docs/development/implementation.md)을 참고하세요.
 
 ## 프로젝트 설정과 규칙
 
 프로젝트 설정은 `.boxbox/`에 저장됩니다. 설정은 Base → Preset → User → Project 순서로 적용되며, 안전 불변 조건은 항상 지켜야 합니다.
 
-권장 프리셋에는 승인된 규칙 5개, 합성 예제 10개, 결정 기록 5개가 있습니다. 규칙은 TypeScript 최상위 선언인 같은 함수 호출, 그 밖의 호출, 빈 호출, 단순 값(2행 이상)과 Python 단순 대입(3행 이상)입니다. 연구 후보는 별도로 보관하며 자동으로 승인하지 않습니다. 현재 규칙은 [가독성 계약](product/rules/references/readability-contract.md), 에이전트 작업 흐름은 [플러그인 스킬](product/plugin/skills/boxbox/SKILL.md)을 참고하세요.
+권장 프리셋에는 승인된 규칙 10개, 합성 예제 20개, 결정 기록 10개가 있습니다. `.ts` 파일에서는 최상위 선언(같은 함수 호출, 그 밖의 호출, 빈 호출, 단순 값), 블록 안의 일반 선언과 일부 호출 선언, 세미콜론으로 끝나는 한 줄 named import가 같은 구조로 2행 이상 모이면 정렬합니다. 함수 선언에서 한 줄에 하나씩 쓴 매개변수는 기본값 유무에 따라 두 규칙으로 나눠 3행 이상일 때 정렬합니다. Python 단순 대입도 3행 이상이어야 합니다. 연구 후보는 별도로 보관하며 자동으로 승인하지 않습니다. 현재 규칙은 [가독성 계약](product/rules/references/readability-contract.md), 에이전트 작업 흐름은 [플러그인 스킬](product/plugin/skills/boxbox/SKILL.md)을 참고하세요.
 
 ## 개발 현황
 
-공개 설치 프로그램 `boxbox-plugin@0.2.8`은 게시됐으며, macOS의 Codex·Claude 깨끗한 registry 설치와
-네이티브 Windows 설치·엔진 검사 증거가 있습니다. 결정적 엔진과 호스트 adapter는 구현됐지만, 선택형
-inspector의 모델 선정은 명시적으로 미평가 상태입니다. 기본 `plugin/` 실행 연결 스크립트에는 여전히
-명시적인 로컬 엔진이 필요하지만, npm 설치 프로그램은 그 엔진을 포함하여 영구 로컬 디렉터리에
-설치합니다.
+설치 프로그램은 호스트별로 로컬 엔진을 제공합니다. 0.3.0-rc.8은 Windows x64, Linux x64, macOS arm64에서 Codex CLI 0.180.0과 Claude Code 2.1.331로 검증했습니다. 이 검증에는 로컬 서버가 보낸 모델 응답을 사용했습니다. 로그인한 모델의 추론은 검증 범위에 포함되지 않습니다.
 
 검증된 동작과 남은 작업은 [배포 준비 상태](docs/development/status.md), [배포 계약](docs/development/release-contract.md), [계획](docs/development/plan.md)을 참고하세요. 이름 변경과 구조 이전의 과거 기록은 [이름 변경 기록](docs/development/reviews/2026-10-16-boxbox-rename.md)에 있습니다.
 
@@ -257,6 +268,6 @@ bun install
 bun run check
 ```
 
-`check`는 제품 식별 정보와 의존 관계 검사, 테스트, TypeScript 타입 검사, 개발용 설치 스크립트의 셸 문법 검사를 실행합니다. 기여와 저작 규칙은 [AGENTS.md](AGENTS.md)를 따릅니다. BoxBox는 [MIT 라이선스](LICENSE)로 배포되며, 설치 패키지와 엔진 패키지도 `MIT`를 선언하고 라이선스 파일을 포함합니다. 합성 프리셋 예제 10개에는 별도로 CC0-1.0이 표시되어 있습니다.
+`check`는 제품 식별 정보와 의존 관계 검사, 테스트, TypeScript 타입 검사, 개발용 설치 스크립트의 셸 문법 검사를 실행합니다. 기여와 저작 규칙은 [AGENTS.md](AGENTS.md)를 따릅니다. BoxBox는 [MIT 라이선스](LICENSE)로 배포되며, 설치 패키지와 엔진 패키지도 `MIT`를 선언하고 라이선스 파일을 포함합니다. 합성 프리셋 예제 20개에는 별도로 CC0-1.0이 표시되어 있습니다.
 
 제품 이름은 [`product.json`](product.json)에서 관리합니다. [이름 변경 절차와 코드 길이 기준](docs/development/product-identity.md)을 참고하세요.

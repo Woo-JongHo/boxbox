@@ -131,3 +131,25 @@ test("the generated native update launcher preserves real engine arguments conta
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test("quoted Windows PATH entries keep an embedded semicolon and reject current-drive lookups", () => {
+	const folder = "C:\\Dev Tools;Stable\\bin"                       ;
+	const native = folder + "\\claude.exe"                           ;
+	const path   = `.;tools;\\bin;C:tools;"${folder}";${globalRoot}` ;
+
+	const options = { windows: true, node, path, exists: (name: string) => !name.includes("node_modules") && name.endsWith("claude.exe") };
+
+	expect(platform.findCommand("claude", options)).toEqual({ executable: native, args: [] });
+	const npm = { ...options, path: `"${globalRoot}"`, exists: (name: string) => name === globalJs };
+	expect(platform.findCommand("codex", npm)).toEqual({ executable: node, args: [globalJs] });
+});
+
+test("Windows installation roots require a drive-qualified or network share path", () => {
+	const destination = (path: string) => platform.installationRoot("1.0.0", "codex", {
+		windows: true, environment: { LOCALAPPDATA: path },
+	});
+	for (const path of ["\\Users\\Local", "/tmp/local", "C:local", "\\\\server"]) {
+		expect(() => destination(path)).toThrow("LOCALAPPDATA");
+	}
+	expect(destination("\\\\server\\share\\local")).toBe("\\\\server\\share\\local\\BoxBox\\Codex\\1.0.0");
+});

@@ -49,9 +49,10 @@ the optional `boxbox statusline --install-shim` command described in the skill.
 
 ## Install for Codex and Claude Code
 
-The public entry point is `npx boxbox-plugin`. Published `boxbox-plugin@0.2.8` installs this plugin and its included
+The public entry point is `npx boxbox-plugin`. The installer puts this plugin and its included
 engine into a permanent user directory. Codex and Claude receive separate runtimes so either host can be repaired or
-removed independently.
+removed independently. Update with `npx boxbox-plugin@latest`. Restart the host, review changed hooks in
+Codex `/hooks` or Claude Code settings, and open a fresh session after approval.
 
 A marketplace install contains only this plugin, not the engine. Until the engine is configured, checks do not run: commands stop with a setup message, hooks exit without blocking the host, and only the session hook prints that message. Build and run the installer as described in the [root README](https://github.com/Woo-JongHo/boxbox#install-the-plugin). If you added this repository as a marketplace first, remove that registration before running the installer.
 
@@ -64,9 +65,11 @@ Requirements: Node.js 22.22.3 or later, npm and the chosen host CLI (Codex or Cl
 ## What this plugin runs and writes
 
 - **Engine:** the standard launcher requires an explicit local `BOXBOX_CLI`. When it is missing, commands exit 2 with a setup message, and hooks exit 0 so they do not block the host; the session hook prints that message. It never resolves the occupied registry package. The npm installer installs its included engine tarball and downloads the pinned `typescript@7.0.2` dependency and its platform package from npm.
-- **Hooks** default to automatic workflow selection. Write and Align can receive advisory notes about edited rows.
-  Quiet and Stop record findings silently. `boxbox mode off` skips inspection. Only explicit `boxbox mode align`
-  opts into approved post-edit writes. Project mode overrides the global default.
+- **Hooks** run automatically once the host trusts them. During normal coding in Auto, a direct edit can trigger
+  horizontal whitespace alignment of approved groups changed by that edit. BoxBox rechecks the result and only
+  inspects other groups. If it detects a formatter, Auto only checks the file. Quiet, Check and Stop never change
+  source. Explicit `boxbox mode align` covers approved groups throughout the edited file. Use `boxbox mode check`
+  for inspection only or `boxbox mode off` to skip inspection. Project mode overrides the global default.
 - **Engine fixes:** `align` and `format` replace each target atomically only after approval, re-parsing, preservation and
   fixed-point checks pass. `align` limits changes to horizontal layout whitespace and reports skipped groups. `format` retains the optional
   external formatter pipeline, including during dry-run; it is a separate, broader operation. With a configured
@@ -80,7 +83,11 @@ Requirements: Node.js 22.22.3 or later, npm and the chosen host CLI (Codex or Cl
 
 ## Uninstall
 
+Run only the command for your host. Restart it and check its plugin list. Removing a plugin can leave its
+marketplace registration, versioned engine and host caches. Keep shared marketplaces and any runtime that
+another profile still references.
+
 ```bash
-claude plugin uninstall boxbox@boxbox-plugins
+claude plugin uninstall boxbox@boxbox-plugins --scope user
 codex plugin remove boxbox@boxbox-plugins
 ```

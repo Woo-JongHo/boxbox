@@ -101,7 +101,7 @@ test("a matching bundled engine installs locally and its CLI version remains enf
 	const rejected     = preparedPayload(join(workspace, "version control"), wrongVersion, digest(wrongVersion), digestCli(wrongVersion)) ;
 	const result       = run            (process.execPath, [join(rejected, "install.mjs"), "--engine-only"]                             ) ;
 	expectStatus(result, 1);
-	expect(`${result.stdout}\n${result.stderr}`).toContain(`Installed engine version mismatch: ${VERSION}-other`);
+	expect(`${result.stdout}\n${result.stderr}`).toContain(`Installed engine version mismatch: expected ${VERSION}, received ${VERSION}-other. Rerun the original installer package.`);
 
 	const wrongFingerprint  = preparedPayload(join(workspace, "fingerprint control"), matching, digest(matching), "0".repeat(64)) ;
 	const fingerprintResult = run            (process.execPath, [join(wrongFingerprint, "install.mjs"), "--engine-only"]        ) ;

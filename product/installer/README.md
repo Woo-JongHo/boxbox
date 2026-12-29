@@ -39,6 +39,11 @@ To test a local candidate before publication, use the absolute installer tarball
 npm.cmd exec --yes --package 'C:\path\to\boxbox-plugin-<version>.tgz' -- boxbox
 ```
 
+Before changing host registration, the installer runs a real TypeScript preview using the permanent launcher
+and a private temporary folder. It checks the parser, preset approval, three proposed edits, convergence and
+unchanged input. A failed preview stops installation before registration of that host. The test does not grant
+hook trust or exercise live host events. The diagnostic `--engine-only` path skips this host-installation check.
+
 ## If you added the marketplace first
 
 Adding this repository as a Claude or Codex marketplace installs the plugin without an engine. The installer refuses to replace a same-named marketplace from another source, so remove that registration first, then rerun the installer. Removing a marketplace also removes its plugins, so only do this for a registration that points at this repository. Run the lines for your host:
@@ -61,9 +66,11 @@ node '/absolute/old/installed/plugin/scripts/hud/setup.mjs' codex '/absolute/old
 
 Disable removes only a still-owned status-line key or launcher. Unrelated settings and later user changes are preserved.
 
-## Updating a local Codex candidate from an earlier version
+## Update or repair an existing installation
 
-If the old installation enabled the Codex HUD, disable it first (see above), then run the new installer:
+If the old installation enabled the Codex HUD, disable it first (see above). Run `npx.cmd boxbox-plugin@latest`
+to update all detected hosts or append `--codex` or `--claude` for one host. On macOS/Linux use `npx`.
+Restart each updated host and review any changed hooks. To use a local archive for Codex instead, run
 
 ```powershell
 npm.cmd exec --yes --package 'C:\path\to\boxbox-plugin-<version>.tgz' -- boxbox --codex
@@ -101,14 +108,19 @@ the intended marketplace root, version, cached manifest and engine paths to agre
 ambiguous plugin scope is refused. Older installer archives do not gain these checks: use the documented exact plugin
 and marketplace removal commands below before reinstalling an older archive for rollback. Restart Claude after a change.
 
-Restart each selected host. In Codex, select the BoxBox `boxbox` skill in the picker; in Claude Code, select the installed
-BoxBox skill from its skill list. Name one TypeScript or Python file and request a read-only check first. The
+Restart each selected host and review the hooks below. In a fresh session, request an ordinary code change.
+No skill selection or mode command is needed for default automatic inspection. The optional
 [first check and alignment](https://github.com/Woo-JongHo/boxbox/blob/main/docs/user/modes.md#first-check-and-alignment)
 walkthrough uses one TypeScript sample from inspection through preview and verification.
 
 For automatic checks, review the current hook definitions in your host. In Codex, use `/hooks` to review and explicitly
 trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
 Start a fresh session after enabling hooks. A successful CLI check does not establish hook delivery.
+
+BoxBox 0.3.0 queries only the BoxBox marketplace and checks the installed version and source.
+It leaves disabled registrations untouched and refuses to replace foreign or shared registrations.
+For troubleshooting, run the installed launcher with `doctor --codex --json` from the target project.
+This reads hook registration and trust. Confirm delivery separately using a fresh session and actual edit receipts.
 
 ### Codex hook approval recovery
 
@@ -126,8 +138,8 @@ Use this recovery sequence without weakening hook approval checks:
 1. Fully close Codex, then start Codex in the same project and open `/hooks`.
 2. Review the BoxBox command and current plugin contents, then explicitly trust the BoxBox entries.
 3. Start another fresh session. Do not reinstall or refresh the plugin while that session is open.
-4. Confirm that `SessionStart` produces a new receipt under the host-provided plugin data directory, then exercise the
-   needed tool event. If the host warns before a new receipt appears, Codex rejected the hook before BoxBox ran.
+4. Make a direct edit and check for a new `PostToolUse` receipt in the current session. If the diagnostic reports
+   `partial`, BoxBox observed activity but could not confirm registration. Check `/hooks` without changing sandbox settings.
 
 `plugin contents changed; hook approval required` is a Codex pre-dispatch rejection. BoxBox cannot create a receipt for
 that rejected event. `[boxbox] hook error: Missing SessionStart baseline` comes from BoxBox after dispatch and means a
@@ -138,8 +150,9 @@ upstream report. Reinstallation changes the plugin fingerprint again, so it is a
 first response.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
-including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters default to
-read-only inspection, store receipts in host plugin data, and refuse a hook when the host omits its data directory.
+including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters store receipts in host plugin data and refuse a hook when the host omits its data directory.
+In 0.3.0 Auto, direct edits can align changed, approved groups and trigger reinspection. Competing formatters,
+uncertain scope and unmatched events do not authorize automatic writes.
 An explicit `boxbox mode align` enables only approved horizontal alignment after matched PostToolUse calls, followed
 by reinspection; `check` and `refactor` keep hooks read-only, `off` skips inspection, and Stop never writes source.
 SessionStart registers the session without scanning the launch directory. PreToolUse resolves target project scopes
@@ -202,7 +215,8 @@ permanent local engine and skips all host checks and registration. It cannot be 
 
 ## Remove
 
-Use the same host configuration environment as installation, and remove each installed adapter separately:
+Use the same host configuration environment as installation. Run only the lines for the host you want to remove.
+Before removing a marketplace, verify that it belongs to BoxBox and no other plugins use it.
 
 ```powershell
 codex.cmd plugin remove boxbox@boxbox-plugins
@@ -211,9 +225,10 @@ claude plugin uninstall boxbox@boxbox-plugins --scope user
 claude plugin marketplace remove boxbox-plugins
 ```
 
-Use `codex` for a native executable. Restart the host. Once its removal succeeds, its version directory above can be
-deleted if desired. Keep a marketplace used by other plugins. Project `.boxbox/` approvals and personal data are not
-removed. On macOS/Linux use `npx`, `npm exec`, `codex`, `claude`, and the corresponding data directory.
+Use `codex` for a native executable. Restart the host and check its plugin list. Uninstalling can leave versioned
+runtimes, host caches and local receipts. Delete a BoxBox version directory only after confirming no host or profile
+still references it. Keep shared caches, project `.boxbox/` approvals and personal settings. On macOS/Linux use
+`npx`, `npm exec`, `codex`, `claude`, and the corresponding data directory.
 
 Official contracts: [Codex packaging](https://developers.openai.com/plugins/build/plugins),
 [Codex hooks](https://learn.chatgpt.com/docs/hooks), [Claude marketplaces](https://code.claude.com/docs/en/plugin-marketplaces),

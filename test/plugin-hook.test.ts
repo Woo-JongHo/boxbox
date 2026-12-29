@@ -74,10 +74,13 @@ test("without an engine, hooks never block the host and only the session hook ex
 	const hook = (mode: string) => spawnSync("sh", [join(PLUGIN, "scripts/boxbox"), "hook", mode], { env, encoding: "utf8" });
 
 	const session = hook("session");
-	expect(session.status).toBe     (0                                        ) ;
-	expect(session.stdout).toContain("no local engine configured"             ) ;
-	expect(session.stdout).toContain("boxbox#install-the-plugin"              ) ;
-	for (const mode of ["pre", "post", "stop"]) {
+	expect(session.status)    .toBe     (0                            ) ;
+	expect(session.stdout)    .toContain("no local engine configured" ) ;
+	expect(session.stdout)    .toContain("boxbox#install-the-plugin"  ) ;
+	expect(session.stdout)    .toContain("npx boxbox-plugin --codex"  ) ;
+	expect(session.stdout)    .toContain("npx boxbox-plugin --claude" ) ;
+	expect(session.stdout).not.toContain("no npm package"             ) ;
+	for (const mode of ["pre", "post", "approval", "stop"]) {
 		const result = hook(mode);
 		expect(result.status).toBe(0 ) ;
 		expect(result.stdout).toBe("") ;
@@ -95,4 +98,13 @@ test("the plugin refuses an unconfigured engine before invoking a runtime or reg
 	expect(result.stdout).toBe     (""                          ) ;
 	expect(result.stderr).toContain("no local engine configured") ;
 	expect(result.stderr).toContain("boxbox#install-the-plugin" ) ;
+});
+
+test("a stale engine override explains the repair instead of launching Node", () => {
+	const env    = { ...process.env, BOXBOX_CLI: join(directory(), "missing.js"), PATH: "" }                   ;
+	const result = spawnSync("/bin/sh", [join(PLUGIN, "scripts/boxbox"), "doctor"], { env, encoding: "utf8" }) ;
+
+	expect(result.status).toBe     (2                                             ) ;
+	expect(result.stderr).toContain("BOXBOX_CLI does not point to a readable file") ;
+	expect(result.stderr).toContain("No checks ran."                              ) ;
 });

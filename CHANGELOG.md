@@ -1,9 +1,43 @@
 # Changelog
 
 All notable changes to this project are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The public npm
-installer `boxbox-plugin@0.2.8` was published on 2026-11-10. See the release
-documentation when preparing a GitHub release.
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## [Unreleased]
+
+## [0.3.0] - 2026-12-29
+
+### Added
+
+- Enable five more TypeScript rules by default in .ts files. These cover single-line named imports, block declarations with plain values or calls, and multiline function parameters with or without defaults.
+- Show hook delivery and registration separately in Codex diagnostics. If registration access is denied while activity is confirmed, the diagnostic reports partial and exits nonzero.
+
+### Changed
+
+- Keep automatic edits to horizontal spacing in approved groups touched by direct edits. Projects with a detected formatter receive checks only.
+- Shorten edit feedback and suppress duplicate reminders. Keep detailed findings in local session records.
+- Resolve Windows Codex marketplace paths using native filesystem identities.
+- After installation or an update, restart the host and review the five BoxBox commands in Codex /hooks before starting a new session. The installer does not grant trust.
+
+## [0.3.0-rc.8] - 2026-12-29
+
+### Changed
+
+- Keep edit feedback short. Count aligned lines once, suppress repeated layout reminders and retain detailed inspection records.
+- Show observed Codex activity separately when the host cannot check hook registration. Keep incomplete diagnostics nonzero.
+- Verify all five new TypeScript patterns with LF and CRLF in the installed archive smoke test.
+
+## [0.3.0-rc.7] - 2026-12-29
+
+### Changed
+
+- Add five exact default rules for TypeScript named imports, block declarations, block calls and multiline function parameters with and without defaults. Preserve indentation, line breaks, token content and order.
+- When no fixable group is approved, source Check can return a read-only comparison command for the first unknown rule.
+- Auto aligns approved groups touched by a matched direct coding edit, then checks the result. Other groups, uncertain edits and files with detected competing formatters remain inspection-only. Use `mode check` for inspection without automatic writes.
+- Codex setup scopes discovery to BoxBox and verifies the registered version. `doctor --codex` reports hook registration and trust separately from actual delivery.
+- Restricted process inspection no longer prevents uncontended session locks. A live or inaccessible owner keeps its lock.
+- On macOS, the installed Codex adapter can verify a single live local workspace when MCP roots are absent. Rule registration still needs an explicit host form decision.
+- Recognize literal text queries and multi-line read batches without scanning the project. Preserve a private reason for incomplete coverage without recording shell commands.
 
 ## [0.2.14] - 2026-12-27
 

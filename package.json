@@ -1,12 +1,12 @@
 {
 	"name"       : "boxbox",
-	"version"    : "0.2.14",
+	"version"    : "0.3.0",
 	"private"    : true,
 	"description": "Multi-agent skill plugin that checks tabular readability in TypeScript, Python, JSON, YAML, and CSS",
 	"scripts": {
-		"test"               : "bun test --timeout 60000",
+		"test"               : "bun test --isolate --timeout 60000",
 		"test:issue-loop"    : "python3 -m unittest discover -s development/skills/boxbox-issue-loop/tests",
-		"check"              : "python3 docs/development/issue-library/validate.py && bun development/tools/pattern-catalog.ts check && bun development/tools/sync-product.ts --check && bun run check:layout && bun run test:issue-loop && bun test --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh",
+		"check"              : "python3 docs/development/issue-library/validate.py && bun development/tools/pattern-catalog.ts check && bun development/tools/sync-product.ts --check && bun run check:layout && bun run test:issue-loop && bun test --isolate --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh",
 		"build:cli"          : "bun run development/tools/build-cli-artifact.ts",
 		"pack:cli"           : "bun run build:cli && npm pack ./dist/cli --pack-destination ./dist --json",
 		"build:node-artifact": "bun run development/tools/build-node-artifact.ts",
@@ -22,9 +22,11 @@
 	"dependencies": {
 		"postcss"   : "8.5.34",
 		"typescript": "7.0.2",
+		"ws"        : "8.23.4",
 		"yaml"      : "2.9.1"
 	},
 	"devDependencies": {
-		"@types/bun": "^1.4.2"
+		"@types/bun": "^1.4.2",
+		"@types/ws" : "8.18.2"
 	}
 }

@@ -1,3 +1,5 @@
+import      { mkdtempSync, rmSync } from "node:fs";
+import      { homedir, tmpdir } from "node:os";
 import      { spawnSync                                                        } from "node:child_process"        ;
 import      { createHash                                                       } from "node:crypto"               ;
 import      { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"                   ;
@@ -101,12 +103,24 @@ if (!existsSync(cli)) fail("The local engine did not install correctly. Keep the
 const cliSha256 = createHash("sha256").update(readFileSync(cli)).digest("hex");
 if (cliSha256 !== metadata.engineCliSha256) fail("Installed engine CLI fingerprint does not match this installer. Reinstall this BoxBox installer package, then rerun it.");
 const version = run(node, [cli, "--version"], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }).stdout.trim();
-if (version !== metadata.version) fail(`Installed engine version mismatch: ${version}`);
+if (version !== metadata.version) fail(`Installed engine version mismatch: expected ${metadata.version}, received ${version}. Rerun the original installer package.`);
+
+// The parent has already restored the shipped skill templates. A damaged runtime file must not prevent repair.
+function previousConfiguration(path) {
+	if (!existsSync(path)) return {};
+	try {
+		const previous = JSON.parse(readFileSync(path, "utf8"));
+		return typeof previous?.skillCommand === "string" ? previous : {};
+	} catch (error) {
+		if (error instanceof SyntaxError) return {};
+		throw error;
+	}
+}
 
 const plugin        = join(root, "plugin")                                                                                                                          ;
 const launcher      = join(plugin, "scripts/boxbox.mjs")                                                                                                            ;
 const configuration = join(plugin, "runtime.json")                                                                                                                  ;
-const previous      = existsSync(configuration) ? JSON.parse(readFileSync(configuration, "utf8")) : {}                                                              ;
+const previous      = previousConfiguration(configuration)                                                                                                         ;
 const skillCommand  = engineCommand(node, launcher, windows, metadata.host)                                                                                         ;
 const documents     = [join(plugin, "skills", metadata.name, "SKILL.md"), ...(metadata.host === "claude" ? [join(plugin, "agents/readability-inspector.md")] : [])] ;
 for (const path of documents) {
@@ -119,7 +133,10 @@ for (const path of documents) {
 writeFileSync(configuration, JSON.stringify({ node, cli, skillCommand }, null, "\t") + "\n");
 const codexManifest = join(plugin, ".codex-plugin/plugin.json");
 if (!engineOnly || metadata.host !== "codex" || existsSync(codexManifest)) {
-	const mcpServers = { boxbox: { command: node, args: [cli, "approval-mcp"] } };
+	const profile = metadata.host === "codex" && process.platform === "darwin"
+		? { env: { BOXBOX_CODEX_PROFILE: resolve(process.env.CODEX_HOME || join(homedir(), ".codex")) } }
+		: {};
+	const mcpServers = { boxbox: { command: node, args: [cli, "approval-mcp"], ...profile } };
 	writeFileSync(join(plugin, ".mcp.json"), JSON.stringify({ mcpServers }, null, "\t") + "\n");
 	if (metadata.host === "codex") {
 		const manifest = JSON.parse(readFileSync(codexManifest, "utf8"));
@@ -144,6 +161,44 @@ for (const [event, mode] of [["SessionStart", "session"], ["PreToolUse", "pre"],
 }
 writeFileSync(hooksPath, JSON.stringify(hooks, null, "\t") + "\n");
 
+// Test the configured launcher and its native parser before touching the host registry.
+function verifyPreview() {
+	const directory = mkdtempSync(join(tmpdir(), "boxbox-first-run-"));
+	try {
+		const file   = join(directory, "sample.ts");
+		const source = 'const name = "deploy";\nconst retries = 3;\nconst timeoutMs = 1000;\n';
+		writeFileSync(file, source, { flag: "wx", mode: 0o600 });
+
+		const probe = spawnSync(node, [launcher, "align", "--dry-run", "--file", "sample.ts", "--json"], {
+			...quiet,
+			cwd     : directory ,
+			timeout : 30000     ,
+			env     : { ...process.env, XDG_CONFIG_HOME: directory, BOXBOX_UPDATE_CHECK: "0" }
+		});
+		if (probe.error) throw probe.error;
+		const report = JSON.parse(probe.stdout || "{}");
+		if (probe.status !== 0 || report.ok !== true) {
+			throw new Error(report.error?.message || probe.stderr?.trim() || "The installed launcher failed.");
+		}
+		if (report.dryRun !== true || report.written !== false || report.fixedPoint !== true ||
+			report.safety?.parserChecked !== true || report.safety?.approvalChecked !== true ||
+			report.alignmentEdits?.length !== 3 || readFileSync(file, "utf8") !== source) {
+			throw new Error("The approved three-row TypeScript preview did not preserve its input or verify the expected edits.");
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
+}
+
+if (host) {
+	try {
+		verifyPreview();
+		console.log("BoxBox first-run check passed: three TypeScript declarations previewed, original preserved.");
+	} catch (error) {
+		fail(`First-run preview failed before host registration: ${error.message} Check Node.js, npm and platform-specific TypeScript dependencies, then rerun this installer.`);
+	}
+}
+
 if (host) {
 	state.advance("host-registration-started");
 	try {
@@ -159,6 +214,18 @@ if (host) {
 }
 claude?.verify();
 state.advance("verified");
-console.log(engineOnly ? "BoxBox local engine is ready; host checks and registration were skipped." : `BoxBox is installed for ${metadata.host === "codex" ? "Codex" : "Claude Code"}. Restart the host. ${metadata.host === "codex" ? "Review BoxBox hooks in /hooks, including any changed plugin contents." : "Review BoxBox hooks in Claude Code settings."} After enabling hooks, start a fresh session for automatic checks.`);
+if (engineOnly) {
+	console.log(`BoxBox local engine is ready (${version}). Host checks and registration were skipped.`);
+} else {
+	const codex  = metadata.host === "codex"                  ;
+	const name   = codex ? "Codex" : "Claude Code"            ;
+	const review = codex ? "/hooks" : "Claude Code settings" ;
+	const doctor = codex ? "doctor --codex" : "doctor"       ;
+
+	console.log(`BoxBox ${version} installed for ${name}. Hook delivery has not been verified.`);
+	console.log(`1. Restart ${name} and review BoxBox hooks in ${review}.`);
+	console.log('2. Start a fresh session and ask: "Use BoxBox to check a file without changing it."');
+	console.log(`3. If checks are missing, ask the agent to run BoxBox ${doctor}.`);
+	console.log("Existing modes are preserved. Auto aligns approved groups touched by a direct coding edit and only checks when it detects a formatter.");
+}
 console.log(`Permanent installation: ${root}`);
-if (!engineOnly) console.log("Automatic checks are read-only by default. Use Align preview to review approved whitespace changes.");

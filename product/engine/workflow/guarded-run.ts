@@ -210,6 +210,10 @@ export function snapshotSelected(root: string, files: readonly string[], deadlin
 	return result;
 }
 
+// Dynamic project scans can overlap another BoxBox process staging a replacement or comparing layouts.
+// Keep explicit targets and guarded-run snapshots intact, including lookalikes and symlinks.
+const engineScratch = /^\.boxbox-(?:stage|layout\.(?:before|after))\.[1-9]\d*\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\..+$/u;
+
 export function snapshot(
 	root: string,
 	prefix = "",
@@ -221,6 +225,8 @@ export function snapshot(
 ): Snapshot {
 	for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
 		if (Date.now() >= deadline) throw new SnapshotTimeout();
+		if (projectOnly && entry.isFile() && engineScratch.test(entry.name)) continue;
+
 		const file     = join   (prefix, entry.name) ;
 		const absolute = resolve(root, file        ) ;
 

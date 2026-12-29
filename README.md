@@ -20,20 +20,29 @@ const retries   = 3        ;
 const timeoutMs = 1000     ;
 ```
 
-The aligned example above is actual TypeScript engine output, and a test keeps it that way. Automatic writes are deliberately narrow today: a few approved rules, so most other patterns are reported, not changed. Names, values and execution order stay the same; corresponding syntax becomes easier to compare.
+The aligned example above is actual TypeScript engine output, and a test keeps it that way. The default preset allows automatic changes under ten approved rules. BoxBox reports uncovered patterns without changing them. Names, values and execution order stay the same; corresponding syntax becomes easier to compare.
 
 The product is **BoxBox**; core CLI, skill and plugin IDs are `boxbox` (confirmed on 2026-10-16). The public npm installer is [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin), installed with `npx boxbox-plugin`. See the [Windows plugin installation guide](product/installer/README.md).
 
-| What matters | BoxBox 0.2.8 |
+| What matters | BoxBox 0.3.0 |
 | --- | --- |
-| Deterministic language surfaces | TypeScript, Python, strict JSON and YAML 1.2 |
-| Default write approvals | 5 deliberately narrow conventions |
+| Deterministic language surfaces | TypeScript, Python, strict JSON, YAML 1.2 and CSS |
+| Default write approvals | 10 scoped rules |
 | Model calls from the engine and hooks | **0** |
-| npm download | **384,104 bytes** compressed; 607,186 bytes unpacked |
 
 BoxBox is not a general formatter and does not ask a model to decide whether bytes are preserved. The engine measures,
 plans, parses and verifies locally. The agent is used only for the work that actually needs judgment: Write, Refactor,
 and the optional read-only inspector.
+
+## Try BoxBox after installation
+
+Save just the three `Before` declarations above as `sample.ts` in a writable project. Ask your agent in order:
+
+1. “Check `sample.ts` with BoxBox. Which rows can be aligned?”
+2. “Preview the alignment without changing the file.”
+3. “Apply it and check again.” Expect the `After` result above and zero remaining misaligned groups.
+
+BoxBox checks TypeScript, Python, JSON, YAML and CSS. The default preset aligns selected TypeScript declarations, named imports and function parameters, plus simple Python assignments. JSON, YAML and CSS need project approval for automatic alignment. [See the first-run guide](docs/user/modes.md#first-check-and-alignment).
 
 ## Why a code grid?
 
@@ -81,11 +90,11 @@ Check and Format also accept repeated `--file` or bounded recursive `--directory
 formatter, Check verifies the final formatter-then-BoxBox bytes on working copies and keeps original-source findings
 separate from `canonical` verification. Batch formats are atomic per file and report completed writes if another file
 fails. Explicit Align applies approved independent groups and reports skipped ranges. Session hooks default to
-`auto` and provide advisory Write or Align feedback when the agent selects the workflow. Quiet records silently.
-Use `boxbox mode off` to disable inspection. Explicit `boxbox mode align` remains the opt-in post-edit write mode.
+`auto`. In 0.3.0, Auto aligns approved groups touched by the current direct edit and rechecks the file.
+Quiet records silently. Use `boxbox mode check` for inspection only, `boxbox mode off` to disable it or `boxbox mode align` for file-wide approved alignment.
 See [workflow selection and verification limits](docs/user/modes.md).
 
-The 0.2.11 release candidate checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
+BoxBox checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
 JSON and YAML alignment is deliberately narrow:
 three or more adjacent, same-level, single-line scalar mapping entries. It reports unsupported rows separately and
 leaves them unchanged. YAML block scalars, anchors, aliases, tags, complex keys, flow collections, sequences,
@@ -93,7 +102,7 @@ directives and document markers are outside this alignment slice. The engine pat
 the recommended preset still authorizes writes for only the TypeScript and Python rules below; JSON/YAML writes need
 their own complete local or future preset approval proof.
 
-In the 0.2.11 candidate, CSS Check detects at least three adjacent, single-line declarations in one block at the
+CSS Check detects at least three adjacent, single-line declarations in one block at the
 same indentation. Comments, blank lines, mixed indentation, multiline declarations and nested nodes break candidate
 groups. Custom properties are reported and unchanged; CSS-in-JS and
 preprocessor files are outside `.css` discovery. CSS Align changes only whitespace before declaration colons and
@@ -108,9 +117,15 @@ Node.js 22.22.3 or later, npm, and the Codex or Claude Code CLI are required. Th
 npx boxbox-plugin
 ```
 
-Restart the host, select the BoxBox skill and ask it to check one file. Follow the [first check and alignment](docs/user/modes.md#first-check-and-alignment) to preview, apply and verify the example.
+To update, rerun the installer with `npx boxbox-plugin@latest`. For a specific npm release, confirm the version with `npm view boxbox-plugin version` before installing. On Windows PowerShell use `npx.cmd` and `npm.cmd`. Review changed hooks after updates.
+
+Restart the host, review the BoxBox hooks and start a fresh session. Request a code change as usual. Default Auto checks matched edits without a skill command. The [first check and alignment](docs/user/modes.md#first-check-and-alignment) walkthrough is optional.
+
+If Codex stays quiet after an edit, ask the agent to check BoxBox in this session. A `partial` result means BoxBox observed activity but could not confirm registration. Review the five BoxBox hooks in `/hooks`, trust only the commands you have checked and start a fresh session. Keep your sandbox settings intact.
 
 Adding this repository as a Claude or Codex marketplace installs only the plugin, without the engine: commands stop with a setup message, and checks do not run: hooks do not block, and only the session hook prints that message. If you already did that, remove that registration first, using the lines for your host, then run the installer:
+
+Before removing a marketplace, confirm it belongs to BoxBox and no other plugins use it. Uninstalling can leave versioned runtimes and host caches. Keep directories referenced by another host or profile.
 
 ```sh
 claude plugin uninstall boxbox@boxbox-plugins --scope user
@@ -118,7 +133,7 @@ claude plugin marketplace remove boxbox-plugins
 codex plugin marketplace remove boxbox-plugins
 ```
 
-On Windows, replace the wildcard with the full archive path; see the installation guide. **If your project runs a code formatter:** Prettier, Black and Ruff's formatter revert BoxBox's alignment in the files they rewrite. Configure one formatter for the language, then have your editor, hooks and CI call BoxBox's `format` and `check` instead of the formatter directly. They accept repeated `--file` or `--directory` selections, with the whole-file approval gate retained for each file. A later direct formatter run can still undo alignment. `doctor`, `init`, `align` and `format` warn when a project-root configuration shows a formatter.
+**If your project runs a code formatter:** Prettier, Black and Ruff's formatter revert BoxBox's alignment in the files they rewrite. Configure one formatter for the language, then have your editor, hooks and CI call BoxBox's `format` and `check` instead of the formatter directly. They accept repeated `--file` or `--directory` selections, with the whole-file approval gate retained for each file. A later direct formatter run can still undo alignment. `doctor`, `init`, `align` and `format` warn when a project-root configuration shows a formatter.
 
 The checkout is needed only for building. The installed plugin uses its permanent Node engine.
 The public installer needs Node.js 22.22.3 or later and npm; Python inspection and formatting additionally need a runnable `python3`.
@@ -159,10 +174,10 @@ BoxBox has two very different cost paths:
 - **Agent workflows:** Write and Refactor use the model already running in the host. Their usage depends on the task,
   repository and host; BoxBox does not claim a fixed token saving.
 - **Optional Claude inspector:** this is a separate read-only subagent and does consume model tokens when delegated.
-  The generated 0.2.8 definition currently names Sonnet with medium effort, but that remains an
+  The generated definition names Sonnet with medium effort, but that remains an
   `unevaluated-default`, not a proven optimum. Codex's shipped plugin has no inspector agent.
 
-The installed `SKILL.md` is 16,644 bytes. The skill plus all four reference documents is 92,343 bytes. A rough
+In the 0.2.8 installation, `SKILL.md` was 16,644 bytes. The skill plus all four reference documents totaled 92,343 bytes. A rough
 four-characters-per-token conversion is about 4.2K and 23K tokens respectively, but actual counts depend on the
 host tokenizer, which references are opened and prompt-cache reuse; these are context-size estimates, not billing
 measurements.
@@ -220,29 +235,25 @@ sources; `--copy` creates a managed copy. Development authoring hooks require se
 
 | Surface | Coverage |
 | --- | --- |
-| Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`, 0.2.11 candidate) |
-| Default preset write authorization | Five rules only: four TypeScript declaration shapes and Python simple assignments |
+| Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`) |
+| Default preset write authorization | Nine TypeScript rules and one Python assignment rule |
 | Development alignment engines | The same five languages; other line-engine languages were removed on 2026-10-22 |
 | TypeScript detection | TypeScript 7 AST tools and a table-kind registry |
 | JSON/YAML detection | Adjacent same-level runs of 3+ single-line scalar mapping entries |
 | Python detection | Document-local CPython AST/token analysis feeding the shared line engine and bounded row profiles |
 | CSS detection | PostCSS 8.5.34; adjacent runs of 3+ single-line declarations with a `colon` axis |
 
-The 0.2.11 candidate supports five languages. The table above records the four languages and package size measured for 0.2.8. Only TypeScript and Python have default write approvals. JSON/YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
+Only TypeScript and Python have default write approvals. JSON/YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
 
 ## Project settings and rules
 
 Project configuration lives in `.boxbox/`. Configuration is resolved through Base → Preset → User → Project layers; safety invariants remain mandatory.
 
-The recommended preset contains five approved conventions, ten synthetic examples and five decisions: TypeScript top-level declarations of same-function calls, other calls, empty calls and simple values (2+ rows), and Python simple assignments (3+ rows). Research candidates are kept separately and are not automatically approved. See the [readability contract](product/rules/references/readability-contract.md) for the current rules and the [plugin skill](product/plugin/skills/boxbox/SKILL.md) for the agent workflow.
+The recommended preset contains 10 approved rules, 20 synthetic examples and 10 decisions. In `.ts` files, it covers selected top-level declarations (same-function calls, other calls, empty calls and simple values), simple declarations and selected calls inside blocks, and single-line named imports with semicolons (2+ compatible rows). It also covers function declarations with one parameter per line (3+ rows), with or without defaults. Python simple assignments require 3+ rows. Research candidates are kept separately and are not automatically approved. See the [readability contract](product/rules/references/readability-contract.md) for the current rules and the [plugin skill](product/plugin/skills/boxbox/SKILL.md) for the agent workflow.
 
 ## Development status
 
-The public installer `boxbox-plugin@0.2.8` is published and has clean registry installation evidence for Codex and
-Claude on macOS plus native Windows installation and engine checks. The deterministic engines and host adapters are
-implemented; model selection for the optional inspector remains explicitly unevaluated. The standard `plugin/` shim
-still requires an explicit local engine, while the npm installer carries and installs that engine into a permanent
-local directory.
+The installer includes a local engine for each host. BoxBox 0.3.0-rc.8 was tested on Windows x64, Linux x64 and macOS arm64 with Codex CLI 0.180.0 and Claude Code 2.1.331. These tests used local model responses. They do not verify authenticated inference.
 
 For verified behavior and remaining work, read [release readiness](docs/development/status.md), the [release contract](docs/development/release-contract.md) and the [plan](docs/development/plan.md). Historical naming and migration details are in the [naming record](docs/development/reviews/2026-10-16-boxbox-rename.md).
 
@@ -255,6 +266,6 @@ bun install
 bun run check
 ```
 
-`check` runs identity and dependency checks, test suites, TypeScript type checking and development installer shell syntax checks. Follow [AGENTS.md](AGENTS.md) for contribution and authoring rules. BoxBox is released under the [MIT License](LICENSE); the installer and engine packages declare `MIT` and ship the license file. The ten synthetic preset examples are separately marked CC0-1.0.
+`check` runs identity and dependency checks, test suites, TypeScript type checking and development installer shell syntax checks. Follow [AGENTS.md](AGENTS.md) for contribution and authoring rules. BoxBox is released under the [MIT License](LICENSE); the installer and engine packages declare `MIT` and ship the license file. The twenty synthetic preset examples are separately marked CC0-1.0.
 
 Product naming is managed from [`product.json`](product.json); see the [rename procedure and code-length boundaries](docs/development/product-identity.md).

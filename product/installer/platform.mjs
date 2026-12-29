@@ -8,10 +8,32 @@ export function supportedNode(version) {
 	return major > 22 || (major === 22 && (minor > 22 || (minor === 22 && patch >= 3)));
 }
 
+// A single leading slash depends on the current drive, even though win32.isAbsolute accepts it.
+function windowsLocation(path) {
+	return typeof path === "string" && /^(?:[a-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+)/iu.test(path);
+}
+
+/** A quoted PATH directory may itself contain a semicolon. Never resolve hosts against the working tree. */
+function windowsDirectories(path) {
+	const directories = [];
+	let start  = 0     ;
+	let quoted = false ;
+
+	for (let index = 0; index <= path.length; index++) {
+		if (path[index] === '"') quoted = !quoted;
+		if (quoted || (index !== path.length && path[index] !== ";")) continue;
+		const segment   = path.slice(start, index).trim()          ;
+		const directory = segment.replace(/^"([^"]+)"$/u, "$1") ;
+		if (!directory.includes('"') && windowsLocation(directory)) directories.push(directory);
+		start = index + 1;
+	}
+	return directories;
+}
+
 export function installationRoot(version, host, { windows = process.platform === "win32", environment = process.env, home = homedir() } = {}) {
 	if (!["codex", "claude"].includes(host)) throw new Error("Expected codex or claude installation host.");
 	if (windows) {
-		if (!environment.LOCALAPPDATA || !win32.isAbsolute(environment.LOCALAPPDATA)) throw new Error("LOCALAPPDATA must point to an absolute user data directory on Windows.");
+		if (!windowsLocation(environment.LOCALAPPDATA)) throw new Error("LOCALAPPDATA must point to an absolute user data directory on Windows.");
 		return win32.join(environment.LOCALAPPDATA, "BoxBox", host === "codex" ? "Codex" : "Claude", version);
 	}
 	const data = environment.XDG_DATA_HOME || posix.join(home, ".local/share");
@@ -36,7 +58,8 @@ function identifiesCodex(executable, probe) {
 /** Resolve standard Windows npm shims without a shell, and skip unrelated native programs named codex.exe. */
 export function findCommand(name, { windows = process.platform === "win32", node = process.execPath, path = process.env.PATH || "", exists = existsSync, probe = spawnSync } = {}) {
 	const paths = windows ? win32 : posix;
-	const directories = [...path.split(windows ? ";" : ":").filter(Boolean), paths.dirname(node)];
+	const directories = windows ? windowsDirectories(path) : path.split(":").filter(Boolean);
+	directories.push(paths.dirname(node));
 	for (const directory of directories) {
 		if (windows) {
 			if (name === "npm" || name === "codex") {

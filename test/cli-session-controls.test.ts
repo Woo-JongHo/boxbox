@@ -201,10 +201,9 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		writeFileSync(source, SOURCE);
 		const note = hook(value, "post", "controls-session", "Bash");
 		expect(note.decision).toBeUndefined();
-		expect(note.hookSpecificOutput.additionalContext).toContain('"new.py" L1-3'  ) ;
-		expect(note.hookSpecificOutput.additionalContext).toContain("align --dry-run") ;
-		expect(readFileSync(source, "utf8")             ).toBe     (SOURCE           ) ;
-		expect(hook(value, "post")                      ).toEqual  ({}               ) ;
+		expect(note.hookSpecificOutput.additionalContext).toBe   ('[boxbox] "new.py" L1-3 (FIXABLE, table). Preview with align --dry-run.') ;
+		expect(readFileSync(source, "utf8")             ).toBe   (SOURCE                                                                  ) ;
+		expect(hook(value, "post")                      ).toEqual({}                                                                      ) ;
 
 		expect(run(value, ["hooks", "workflow", key!, "quiet"]).status).toBe(0);
 		writeFileSync(source, SOURCE.replace("22", "23"));

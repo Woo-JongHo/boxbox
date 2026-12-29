@@ -1,8 +1,11 @@
 #!/bin/sh
-# The npm identity is not owned by this project. Run only an explicitly configured local engine.
-# The BoxBox npm installer configures its own Node launcher during installation.
-if [ -z "${BOXBOX_CLI:-}" ]; then
-	message='BoxBox: no local engine configured. A marketplace install contains only the plugin, and no npm package is published yet. Finish setup: https://github.com/Woo-JongHo/boxbox#install-the-plugin (or set BOXBOX_CLI to the installed BoxBox dist/cli.js path).'
+# Run only an explicitly configured local engine. Never install from a hook.
+if [ -z "${BOXBOX_CLI:-}" ] || [ ! -f "$BOXBOX_CLI" ] || [ ! -r "$BOXBOX_CLI" ]; then
+	if [ -n "${BOXBOX_CLI:-}" ]; then
+		message='BoxBox: BOXBOX_CLI does not point to a readable file. Set it to the installed dist/cli.js. No checks ran.'
+	else
+		message='BoxBox: no local engine configured. No checks ran. For a repository marketplace install, first follow the removal instructions at https://github.com/Woo-JongHo/boxbox#install-the-plugin. Then run npx boxbox-plugin --codex for Codex or npx boxbox-plugin --claude for Claude Code.'
+	fi
 	# No engine means no check ran, so there is no finding to block on. Exit 2 would stop every edit and response.
 	# With an engine, hook decisions are unchanged; running without one disables the hook checks.
 	if [ "${1:-}" = "hook" ]; then

@@ -16,7 +16,7 @@ import type {
               SourceFile
                                         } from "typescript/unstable/ast"                                                ;
 
-import      { repositoryFile            } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
+import      { parserFileSystem, repositoryFile } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts"   ;
 import      { preservesTokensWithBreaks } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 
 export type LayoutPreservationStatus = "preserved" | "tokens-changed" | "parse-changed" | "structure-changed";
@@ -48,7 +48,7 @@ function same(left: readonly number[], right: readonly number[]): boolean {
 }
 
 async function parseLayouts(root: string, beforePath: string, afterPath: string): Promise<readonly [ParsedLayout, ParsedLayout]> {
-	const api = new API({ cwd: root });
+	const api = new API({ cwd: root, fs: parserFileSystem() });
 	try {
 		const state = await api.updateSnapshot({ openFiles: [beforePath, afterPath] });
 		const parse = async (path: string): Promise<ParsedLayout> => {

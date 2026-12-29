@@ -175,7 +175,7 @@ async function acquire(path: string, signal: AbortSignal): Promise<number> {
 	}
 }
 
-export async function publishApprovalBundle(projectRoot: string, key: string, file: string, signal: AbortSignal, prepare: () => Promise<ApprovalBundle>, recheck?: () => void): Promise<{ name: string; warnings: readonly string[] }> {
+export async function publishApprovalBundle(projectRoot: string, key: string, file: string, signal: AbortSignal, prepare: () => Promise<ApprovalBundle>, recheck?: () => void, verifyWorkspace?: () => Promise<void>): Promise<{ name: string; warnings: readonly string[] }> {
 	const name = approvalBundleName(key, file);
 	abort(signal);
 	directory(projectRoot, false);
@@ -207,6 +207,7 @@ export async function publishApprovalBundle(projectRoot: string, key: string, fi
 		} finally { closeSync(fd); }
 		await yieldToTransport();
 		abort(signal);
+		if (verifyWorkspace) await verifyWorkspace();
 		recheck?.();
 		abort(signal);
 		try { linkSync(stage, join(namespace, name)); }

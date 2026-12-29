@@ -34,7 +34,7 @@ test.each(["external", "internal", "unset"])("SessionStart reports applicable ke
 		const directory = data ? join(data, "hooks", project, id) : join(root, ".boxbox", "hooks", id)           ;
 
 		const expected = [
-			"[boxbox] Mode auto. Infer Write for new code, Align for an explicit layout request and Quiet for other work.",
+			"[boxbox] Mode auto. Use Write for coding requests. Auto aligns approved groups touched by direct edits. Use Quiet for unrelated work.",
 			`Results are recorded in ${directory}.`,
 		];
 		if (location === "external") expected.push(`For a requested BoxBox approval, the active session key is ${key}.`);

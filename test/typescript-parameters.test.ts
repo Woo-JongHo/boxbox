@@ -193,8 +193,24 @@ describe("vertical TypeScript function parameters", () => {
 		expect(align(root).text                    ).toBe        (result.text         ) ;
 	}, 60_000);
 
-	test("reports the new kind without granting public write approval", () => {
-		const source = readFileSync (FIXTURE, "utf8"                                                                                      ) ;
+	test("approves typed parameters with defaults in public Check and Align", () => {
+		const source = readFileSync(FIXTURE, "utf8")                                                                             ;
+		const root   = workspace(source)                                                                                         ;
+		const run    = (command: string) => Bun.spawnSync(["bun", CLI, command, "--file", "sample.ts", "--json"], { cwd: root }) ;
+		const check  = run("check")                                                                                              ;
+		expect(check.exitCode).toBe(1);
+		expect(JSON.parse(check.stdout.toString()).formatReadiness).toMatchObject({
+			approvalEligible: true, approvedFixableGroups: 1,
+			approvalFacts: [expect.objectContaining({ conventionId: "ts-function-parameters-defaults", proofComplete: true })],
+		});
+		const write = run("align");
+		expect(write.exitCode                               ).toBe   (0                                  ) ;
+		expect(JSON.parse(write.stdout.toString()).approvals).toEqual(["ts-function-parameters-defaults"]) ;
+		expect(readFileSync(join(root, "sample.ts"), "utf8")).toBe   (align(workspace(source)).text      ) ;
+	}, 60_000);
+
+	test("does not extend typed parameter approval to untyped defaults", () => {
+		const source = "function configure(\n\ta = 1,\n\tlonger = 2,\n\tother = 3\n): void {}\n"                                            ;
 		const root   = workspace    (source                                                                                               ) ;
 		const check  = Bun.spawnSync(["bun", CLI, "check", "--file", "sample.ts", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" }) ;
 		expect(check.exitCode).toBe(1);

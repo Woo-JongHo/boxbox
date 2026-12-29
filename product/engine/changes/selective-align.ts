@@ -237,10 +237,17 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	const approvals                               = new Set<string>()                      ;
 	const skippedGroups : SkippedAlignmentGroup[] = []                                     ;
 
-	const keyOf     = (group: ResultGroup) => lookupKeyOf(options.language, group.context, group.kind, group.axes)                                    ;
-	const identity  = (group: ResultGroup) => JSON.stringify([keyOf(group), group.startLine, group.endLine, group.rowLines, group.rows, group.depth]) ;
-	const proofFor  = (group: ResultGroup) => evaluateApproval(options.registry, { key: keyOf(group), file: display }, options.resolveDocument)       ;
-	const conflicts = (plan: TablePlan, others: readonly TablePlan[]) => others.some(other => other !== plan && overlaps(plan.group, other.group))    ;
+	const keyOf    = (group: ResultGroup) => lookupKeyOf(options.language, group.context, group.kind, group.axes)                                    ;
+	const identity = (group: ResultGroup) => JSON.stringify([keyOf(group), group.startLine, group.endLine, group.rowLines, group.rows, group.depth]) ;
+	const inScope = (group: ResultGroup) => {
+		const lines = options.editedLines;
+		if (!lines) return true;
+		if (group.rowLines) return group.rowLines.some(line => lines.has(line));
+		for (let line = group.startLine; line <= group.endLine; line++) if (lines.has(line)) return true;
+		return false;
+	};
+	const proofFor  = (group: ResultGroup) => evaluateApproval(options.registry, { key: keyOf(group), file: display }, options.resolveDocument)    ;
+	const conflicts = (plan: TablePlan, others: readonly TablePlan[]) => others.some(other => other !== plan && overlaps(plan.group, other.group)) ;
 
 	const skip = (group: ResultGroup, category: SkipCategory, reasons: readonly string[]) => {
 		const { kind, startLine, endLine } = group;
@@ -249,6 +256,7 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 
 	for (const plan of plans) {
 		const { group } = plan;
+		if (!inScope(group)) continue;
 		if (options.approvalSelection && keyOf(group) !== options.approvalSelection.key) {
 			if (group.state !== "PASS") skip(group, "outside-request", ["outside the requested rule"]);
 			continue;
@@ -325,7 +333,8 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 		// An edit may expose a newly eligible shape outside the selected ranges.
 		const nextEligible = verified.some(plan => {
 			const { group } = plan;
-			if (options.approvalSelection && keyOf(group) !== options.approvalSelection.key) return false;
+			if (!inScope(group)                                                                                          ) return false;
+			if (options.approvalSelection && keyOf(group) !== options.approvalSelection.key                              ) return false;
 			if (group.state !== "FIXABLE" || selection.has(identity(group)) || plan.vertical || conflicts(plan, verified)) return false;
 
 			const approval = proofFor(group);

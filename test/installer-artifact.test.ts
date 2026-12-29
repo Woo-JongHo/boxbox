@@ -86,8 +86,14 @@ if (host === process.env.BOXBOX_TEST_FAIL_HOST && args[0] === "plugin" && ["add"
 if (host === "codex") {
  const statePath = process.env.BOXBOX_TEST_LOG + ".codex.json";
  const state = existsSync(statePath) ? JSON.parse(readFileSync(statePath,"utf8")) : {};
- if (args.join(" ") === "plugin marketplace list --json") console.log(JSON.stringify({marketplaces:state.root?[{name:"boxbox-plugins",root:state.root,marketplaceSource:{sourceType:"local",source:state.root}}]:[]}));
- else if (args.join(" ") === "plugin list --json") console.log(JSON.stringify({installed:state.plugin?[{pluginId:"boxbox@boxbox-plugins",installed:true}]:[]}));
+ if (args.join(" ") === "plugin list --marketplace boxbox-plugins --available --json") {
+  const plugin = state.root ? [{
+   pluginId:"boxbox@boxbox-plugins",marketplaceName:"boxbox-plugins",installed:!!state.plugin,enabled:!!state.plugin,
+   source:{source:"local",path:join(state.root,"plugin")},marketplaceSource:{sourceType:"local",source:state.root},
+   version:JSON.parse(readFileSync(join(state.root,"bundle.json"),"utf8")).version
+  }] : [];
+  console.log(JSON.stringify({installed:state.plugin?plugin:[],available:state.plugin?[]:plugin}));
+ }
  else if (args[1] === "marketplace" && args[2] === "add") state.root = resolve(args[3]);
  else if (args[1] === "marketplace" && args[2] === "remove") { delete state.root; delete state.plugin; }
  else if (args[1] === "add") state.plugin = true;
@@ -229,10 +235,22 @@ test("npm installer name differs from private engine and both host payloads have
 	expect(metadata.source         ).toMatchObject({ commit: expect.stringMatching(/^[0-9a-f]{40}$/u), dirty: expect.any(Boolean) }) ;
 	const expected = ["LICENSE", "README.md", "bin/boxbox.mjs", "package.json", "payload/bundle.json", "payload/platform.mjs", "payload/install-state.mjs", "payload/claude-registration.mjs", "payload/codex-registration.mjs"];
 	for (const host of ["codex", "claude"]) {
-		const root            = join(payload, host)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     ;
-		const plugin          = join(root, "plugin")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    ;
-		const marketplacePath = host === "codex" ? ".agents/plugins/marketplace.json" : ".claude-plugin/marketplace.json"                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ;
-		const hostFiles       = [marketplacePath, "bundle.json", "install.mjs", "install-state.mjs", "claude-registration.mjs", "codex-registration.mjs", `packages/boxbox-${VERSION}.tgz`, "platform.mjs", `plugin/.${host === "codex" ? "codex" : "claude"}-plugin/plugin.json`, "plugin/hooks/hooks.json", "plugin/scripts/boxbox.mjs", "plugin/skills/boxbox/SKILL.md", ...["charter.md", "grammar.md", "readability-contract.md", "typescript-grid-template.md"].map(name => `plugin/skills/boxbox/references/${name}`), ...(host === "claude" ? ["plugin/agents/readability-inspector.md"] : [])] ;
+		const root   = join(payload, host    ) ;
+		const plugin = join(root   , "plugin") ;
+
+		const marketplacePath = host === "codex" ? ".agents/plugins/marketplace.json" : ".claude-plugin/marketplace.json";
+		const references = [
+			"authoring.md", "charter.md", "grammar.md", "inspection.md",
+			"readability-contract.md", "reporting.md", "typescript-grid-template.md"
+		];
+		const hostFiles = [
+			marketplacePath, "bundle.json", "install.mjs", "install-state.mjs",
+			"claude-registration.mjs", "codex-registration.mjs", `packages/boxbox-${VERSION}.tgz`, "platform.mjs",
+			`plugin/.${host === "codex" ? "codex" : "claude"}-plugin/plugin.json`,
+			"plugin/hooks/hooks.json", "plugin/scripts/boxbox.mjs", "plugin/skills/boxbox/SKILL.md",
+			...references.map(name => `plugin/skills/boxbox/references/${name}`),
+			...(host === "claude" ? ["plugin/agents/readability-inspector.md"] : [])
+		];
 		expected.push(...hostFiles.map(path => `payload/${host}/${path}`));
 		expect(readdirSync(plugin).sort()).toEqual((host === "codex" ? [".codex-plugin", "hooks", "scripts", "skills"] : [".claude-plugin", "agents", "hooks", "scripts", "skills"]).sort());
 		expect(readFileSync(join(root, "packages", `boxbox-${VERSION}.tgz`)).equals(readFileSync(join(ROOT, "dist", `boxbox-${VERSION}.tgz`)))).toBe(true);
@@ -260,6 +278,11 @@ test("npm installer name differs from private engine and both host payloads have
 		"package/rules/presets/recommended/conventions.jsonl",
 		"package/rules/presets/recommended/decisions.jsonl",
 		"package/rules/presets/recommended/docs/public/decisions/py-simple-assignments.md",
+		"package/rules/presets/recommended/docs/public/decisions/ts-block-declarations.md",
+		"package/rules/presets/recommended/docs/public/decisions/ts-block-member-calls.md",
+		"package/rules/presets/recommended/docs/public/decisions/ts-function-parameters-defaults.md",
+		"package/rules/presets/recommended/docs/public/decisions/ts-function-parameters.md",
+		"package/rules/presets/recommended/docs/public/decisions/ts-named-imports.md",
 		"package/rules/presets/recommended/docs/public/decisions/ts-sourcefile-call-declarations.md", "package/rules/presets/recommended/docs/public/decisions/ts-sourcefile-call-envelope-declarations.md", "package/rules/presets/recommended/docs/public/decisions/ts-sourcefile-empty-call-declarations.md", "package/rules/presets/recommended/docs/public/decisions/ts-sourcefile-value-declarations.md",
 		"package/rules/presets/recommended/examples.jsonl",
 	].sort());
@@ -291,6 +314,15 @@ test("real npx infers the boxbox bin from the public installer and installs both
 	// The file: package spec avoids npm treating a bare absolute filename as an existing command.
 	const installation = run(npx, ["--yes", `file:${staged}`], { cwd: project, env });
 	expectStatus(installation, 0);
+	for (const host of ["Codex", "Claude Code"]) {
+		expect(String(installation.stdout)).toContain(`BoxBox ${VERSION} installed for ${host}. Hook delivery has not been verified.`);
+	}
+	expect(String(installation.stdout).match(/BoxBox first-run check passed/g)).toHaveLength(2                                            ) ;
+	expect(String(installation.stdout)                                        ).toContain   ("review BoxBox hooks in /hooks"              ) ;
+	expect(String(installation.stdout)                                        ).toContain   ("review BoxBox hooks in Claude Code settings") ;
+	expect(String(installation.stdout)                                        ).toContain   ("doctor --codex"                             ) ;
+
+	// Keep host probe output out of the installation summary.
 	expect(String(installation.stdout)).not.toContain("BOXBOX_PREFLIGHT_VERSION") ;
 	expect(String(installation.stdout)).not.toContain("BOXBOX_PREFLIGHT_HELP"   ) ;
 	expect(String(installation.stdout)).not.toMatch  (/^\d+\.\d+\.\d+$/m        ) ;
@@ -314,9 +346,19 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(String(run(node, [launcher, "--version"], { env }).stdout).trim()).toBe       (VERSION) ;
 		expect(configuration.node                                               ).toBe       (node   ) ;
 		expect(configuration.cli                                                ).toStartWith(root   ) ;
-		const mcp = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
-		expect(mcp.mcpServers.boxbox).toEqual({ command: node, args: [configuration.cli, "approval-mcp"] });
+		const mcp     = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"))                                                ;
+		const profile = host === "codex" && process.platform === "darwin" ? { env: { BOXBOX_CODEX_PROFILE: env.CODEX_HOME } } : {} ;
+		expect(mcp.mcpServers.boxbox).toEqual({ command: node, args: [configuration.cli, "approval-mcp"], ...profile });
 		if (host === "codex") expect(JSON.parse(readFileSync(join(plugin, ".codex-plugin/plugin.json"), "utf8")).mcpServers).toBe("./.mcp.json");
+		const skillRoot = join        (plugin, "skills/boxbox"            ) ;
+		const entry     = readFileSync(join(skillRoot, "SKILL.md"), "utf8") ;
+		for (const name of ["authoring", "inspection", "reporting"]) {
+			const reference = `references/${name}.md`;
+			expect(entry).toContain(`](${reference})`);
+			const installed = readFileSync(join(skillRoot, reference), "utf8");
+			expect(installed).toBe(readFileSync(join(ROOT, "plugin/skills/boxbox", reference), "utf8"));
+			expect(installed).not.toMatch(/@BOXBOX_ENGINE_COMMAND@|<PLUGIN_ROOT>|scripts\/boxbox/u);
+		}
 		const documents = ["skills/boxbox/SKILL.md", ...(host === "claude" ? ["agents/readability-inspector.md"] : [])];
 		for (const document of documents) {
 			const text = readFileSync(join(plugin, document), "utf8");
@@ -492,6 +534,26 @@ test("explicit host flags install only selected adapters and engine-only does no
 	expect(existsSync(env.BOXBOX_TEST_LOG!)                                ).toBe(false) ;
 }, 180_000);
 
+test("damaged runtime configuration is repairable without registering a host", () => {
+	const packageRoot = extract           ()          ;
+	const workspace   = temporary         ()          ;
+	const env         = runtimeEnvironment(workspace) ;
+
+	const install = () => run(node, [join(packageRoot, "bin/boxbox.mjs"), "--engine-only"], { env });
+	expectStatus(install(), 0);
+	const plugin   = join(permanent(env, "codex"), "plugin"            ) ;
+	const launcher = join(plugin                 , "scripts/boxbox.mjs") ;
+	const config   = join(plugin                 , "runtime.json"      ) ;
+
+	writeFileSync(config, "{");
+	const broken = run(node, [launcher, "doctor"], { env });
+	expectStatus(broken, 1);
+	expect(String(broken.stderr)).toContain("Cannot read runtime.json.");
+	expectStatus(install(), 0);
+	expect(String(run(node, [launcher, "--version"], { env }).stdout).trim()).toBe(VERSION);
+	expect(existsSync(env.BOXBOX_TEST_LOG!)).toBe(false);
+}, 120_000);
+
 test("a quiet capability probe replays stdout diagnostics when it fails", () => {
 	const packageRoot = extract           ()          ;
 	const workspace   = temporary         ()          ;
@@ -589,9 +651,20 @@ test("help, invalid flags, missing hosts and invalid Codex home refuse without i
 	expectStatus(missingHome, 1);
 	expect(String(missingHome.stderr)).toContain("CODEX_HOME must point to an existing directory");
 	expect(existsSync(env.XDG_DATA_HOME!)).toBe(false);
-	const beforeInstall = run(node, [join(packageRoot, "payload/codex/plugin/scripts/boxbox.mjs"), "doctor"], { env });
-	expectStatus(beforeInstall, 1);
-	expect(String(beforeInstall.stderr)).toContain("Local runtime is missing");
+	for (const host of ["codex", "claude"]) {
+		const launcher      = join(packageRoot, `payload/${host}/plugin/scripts/boxbox.mjs`) ;
+		const beforeInstall = run (node, [launcher, "doctor"], { env }                     ) ;
+		expectStatus(beforeInstall, 1);
+		expect(String(beforeInstall.stderr)).toContain("Local runtime is missing");
+		expect(String(beforeInstall.stderr)).toContain(`installer --${host}`);
+		for (const mode of ["session", "pre", "post", "approval", "stop"]) {
+			const hook = run(node, [launcher, "hook", mode], { env });
+			expectStatus(hook, 0);
+			expect(hook.stderr).toBe("");
+			if (mode === "session") expect(String(hook.stdout)).toContain("No checks ran.");
+			else expect(hook.stdout).toBe("");
+		}
+	}
 	const npmCommand = join(workspace, "bin/npm");
 	rmSync(npmCommand);
 	writeFileSync(npmCommand, "#!/bin/sh\nexit 19\n");
@@ -599,3 +672,18 @@ test("help, invalid flags, missing hosts and invalid Codex home refuse without i
 	expectStatus(run(node, [entry, "--engine-only"], { env }), 19);
 	expect(existsSync(permanent(env, "codex"))).toBe(false);
 });
+
+test("a broken installed launcher stops the first preview before host registration", () => {
+	const workspace = temporary         ()          ;
+	const env       = runtimeEnvironment(workspace) ;
+	const payload   = extract           ()          ;
+	fakeHost(workspace, "codex");
+	writeFileSync(join(payload, "payload/codex/plugin/scripts/boxbox.mjs"), 'console.log(JSON.stringify({ok:true, written:true}))');
+	const result = run(node, [join(payload, "bin/boxbox.mjs"), "--codex"], { env });
+	expectStatus(result, 1);
+	expect(String(result.stderr)).toContain("First-run preview failed before host registration");
+	expect(existsSync(permanent(env, "codex"))).toBe(false);
+	const log = readFileSync(env.BOXBOX_TEST_LOG!, "utf8");
+	expect(log).not.toContain('"plugin","add","boxbox@boxbox-plugins"');
+	expect(log).not.toContain('"marketplace","add"');
+}, 60000);

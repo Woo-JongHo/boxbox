@@ -1,16 +1,24 @@
-import      { afterEach, expect, test                         } from "bun:test"                     ;
-import      { mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"                      ;
-import      { tmpdir                                          } from "node:os"                      ;
-import      { join                                            } from "node:path"                    ;
+import      { afterEach, expect, test                } from "bun:test"                                ;
 import      {
-              LIFECYCLE_RECEIPT_MAX_BYTES                   ,
-              encodeLifecycleReceipt                        ,
-              parseLifecycleReceipt                         ,
-              readLifecycleReceipt                          ,
-              recordInspection                              ,
-              validateLifecycleReceipt                      ,
-                                                              } from "@/engine/results/receipts.ts" ;
-import type { LifecycleReceiptV1, LifecycleReceiptV2          } from "@/engine/results/receipts.ts" ;
+              mkdtempSync                 ,
+              readdirSync                 ,
+              rmSync                      ,
+              symlinkSync                 ,
+              writeFileSync
+                                                     } from "node:fs"                                 ;
+import      { tmpdir                                 } from "node:os"                                 ;
+import      { join                                   } from "node:path"                               ;
+import      {
+              LIFECYCLE_RECEIPT_MAX_BYTES ,
+              encodeLifecycleReceipt      ,
+              parseLifecycleReceipt       ,
+              readLifecycleReceipt        ,
+              recordInspection            ,
+              validateLifecycleReceipt    ,
+                                                     } from "@/engine/results/receipts.ts"            ;
+import type { LifecycleReceiptV1, LifecycleReceiptV2 } from "@/engine/results/receipts.ts"            ;
+import      { codexDelivery                          } from "@/engine/operations/session-evidence.ts" ;
+import      { registerSessionScope, sessionIdentity  } from "@/engine/workflow/session/state.ts"      ;
 
 const workspaces: string[] = [];
 
@@ -53,6 +61,16 @@ function receipt(): LifecycleReceiptV1 {
 		automaticFixPerformed: false,
 	};
 }
+
+test("automatic writes require a direct PostToolUse receipt", () => {
+	const value: LifecycleReceiptV2 = {
+		...receipt(), schemaVersion: 2, mode: "auto", aligned: [{ file: "sample.json", edits: 1 }], automaticFixPerformed: true,
+	};
+	expect(validateLifecycleReceipt(value)).toEqual(value);
+	for (const invalid of [{ event: "Stop" }, { tool: "Bash" }, { mode: "check" }, { mode: "refactor" }]) {
+		expect(() => validateLifecycleReceipt({ ...value, ...invalid })).toThrow("writes require");
+	}
+});
 
 test("schema-1 lifecycle receipts round-trip with exact coverage counts", () => {
 	const value = receipt               ()      ;
@@ -277,4 +295,64 @@ test("both versioned receipts preserve display-only Python group metadata withou
 	expect(parseLifecycleReceipt(encodeLifecycleReceipt(old))    ).toEqual(old    ) ;
 	expect(checked[0]?.result.groups[0]?.kind                    ).toBe   ("table") ;
 	expect(checked[0]?.result.groups[0]?.context).toBeUndefined();
+});
+
+test("doctor keeps current session delivery separate from registration and automatic edits", () => {
+	const project = workspace()                                       ;
+	const data    = workspace()                                       ;
+	const env     = { PLUGIN_DATA: data, CODEX_THREAD_ID: "current" } ;
+	const { root, id } = sessionIdentity(project, { id: env.CODEX_THREAD_ID });
+	const folder = registerSessionScope(root, id, data);
+
+	expect(codexDelivery(root, env).status                               ).toBe("registered") ;
+	expect(codexDelivery(root, { ...env, CODEX_THREAD_ID: "old" }).status).toBe("unknown"   ) ;
+	expect(codexDelivery(workspace(), env).status                        ).toBe("unknown"   ) ;
+	expect(codexDelivery(root, {}).status                                ).toBe("unknown"   ) ;
+
+	const value: LifecycleReceiptV2 = {
+		...receipt(), schemaVersion: 2, mode: "auto", aligned: [{ file: "sample.json", edits: 2 }], automaticFixPerformed: true
+	};
+	const path = join(folder, "1700000000000-11111111-1111-1111-1111-111111111111.json");
+	writeFileSync(path, encodeLifecycleReceipt(value));
+	const report = codexDelivery(root, env);
+	expect(report).toMatchObject({ status: "observed", fileChecks: 1, postToolUses: 1, stops: 0, alignedEdits: 2, incomplete: false });
+	expect(JSON.stringify(report)).not.toContain("sample.json");
+	writeFileSync(path, "{");
+	expect(codexDelivery(root, env)).toMatchObject({ status: "registered", unreadable: 1, incomplete: true, alignedEdits: 0 });
+	writeFileSync(join(folder, "registration.json"), JSON.stringify({ root: project + "-other" }));
+	expect(codexDelivery(root, env).status).toBe("unknown");
+});
+
+test("doctor reads at most the latest twenty events and keeps incomplete coverage visible", () => {
+	const data = workspace()                                        ;
+	const env  = { PLUGIN_DATA: data, CODEX_SESSION_ID: "bounded" } ;
+	const { root, id } = sessionIdentity(workspace(), { id: env.CODEX_SESSION_ID });
+	const folder = registerSessionScope(root, id, data);
+
+	writeFileSync(join(folder, "coverage-incomplete"), "timeout");
+	for (let i = 0; i < 21; i++) {
+		const file = join(folder, String(1700000000000 + i) + "-11111111-1111-1111-1111-111111111111.json");
+		writeFileSync(file, i ? encodeLifecycleReceipt({ ...receipt(), event: "Stop" }) : "{");
+	}
+	expect(codexDelivery(root, env)).toMatchObject({ status: "observed", postToolUses: 0, stops: 20, unreadable: 0, incomplete: true });
+});
+
+test("doctor never credits earlier engines or unversioned receipts to a new installation", () => {
+	const data = workspace()                                       ;
+	const env  = { PLUGIN_DATA: data, CODEX_THREAD_ID: "upgrade" } ;
+	const { root, id } = sessionIdentity(workspace(), { id: env.CODEX_THREAD_ID });
+	const folder  = registerSessionScope(root, id, data)                                              ;
+	const metrics = { reused: 0, cacheMisses: 1, inspected: 1, inspectionStarted: performance.now() } ;
+	const value: LifecycleReceiptV2 = {
+		...receipt(), schemaVersion: 2, mode: "auto", aligned: [{ file: "sample.json", edits: 3 }], automaticFixPerformed: true
+	};
+
+	recordInspection(folder, value, metrics, "0.3.0-rc.5");
+	recordInspection(folder, value, metrics);
+	const read = () => codexDelivery(root, env, "0.3.0-rc.6");
+	expect(read()).toMatchObject({ status: "registered", excluded: 2, alignedEdits: 0, incomplete: true });
+	const current = recordInspection(folder, value, metrics, "0.3.0-rc.6");
+	expect(read()).toMatchObject({ status: "observed", excluded: 2, fileChecks: 1, alignedEdits: 3, incomplete: true });
+	writeFileSync(current + ".inspection", "{");
+	expect(read()).toMatchObject({ status: "registered", unreadable: 1, alignedEdits: 0, incomplete: true });
 });

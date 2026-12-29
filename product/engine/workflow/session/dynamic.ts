@@ -8,7 +8,8 @@ import { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/g
 import type { Snapshot } from "@/engine/workflow/guarded-run.ts";
 import { captureLifecycleBaseline, decodeLifecycleBaseline } from "@/engine/workflow/session/baseline-hashes.ts";
 import { captureSourceBaselines, openSession, snapshotExclusions } from "@/engine/workflow/session/baseline.ts";
-import { authoringInstruction, baselinePath, registeredSessionRoots, sessionIdentity, stateDirectory, writePrivateFile } from "@/engine/workflow/session/state.ts";
+import { captureEditRows, type EditRows } from "@/engine/workflow/session/edit-scope.ts";
+import { isExternalApprovalData, pluginData, authoringInstruction, baselinePath, registeredSessionRoots, sessionIdentity, stateDirectory, writePrivateFile } from "@/engine/workflow/session/state.ts";
 import type { SessionInput } from "@/engine/workflow/session/state.ts";
 import { authoringGuideScope, resolveToolScopes } from "@/engine/workflow/session/scope.ts";
 import { runSessionEvent } from "@/engine/workflow/session/events.ts";
@@ -140,13 +141,16 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		}
 		const token = typeof input.toolId === "string" && input.toolId.length
 			? join(dirname(baselinePath(root, id)), `tool-${createHash("sha256").update(input.toolId).digest("hex")}.json`) : undefined;
-		const saved = mode === "post" && token && existsSync(token);
-		const scope: ReturnType<typeof resolveToolScopes> & { editHashes?: Snapshot } = saved
+		const saved   = mode === "post" && token && existsSync(token)                                                 ;
+		const binding = createHash("sha256").update(JSON.stringify([cwd, input.tool, input.toolInput])).digest("hex") ;
+		const scope: ReturnType<typeof resolveToolScopes> & { editHashes?: Snapshot; rows?: EditRows; binding?: string } = saved
 			? JSON.parse(readFileSync(token!, "utf8"))
 			: input.remote ? { roots: [], files: [], incomplete: true } : resolveToolScopes(cwd, input.tool, input.toolInput);
 		if (saved) unlinkSync(token!);
-		const responses  : HookResponse[] = [] ;
-		const editHashes : Snapshot       = {} ;
+		const responses  : HookResponse[] = []     ;
+		const editHashes : Snapshot       = {}     ;
+		const rows       : EditRows       = {}     ;
+		let remaining                     = 40_000 ;
 		for (const project of scope.roots) {
 			const whole = "wholeRoots" in scope ? scope.wholeRoots?.includes(project) ?? false : input.tool === "Bash";
 			if (resolveMode(project) === "off") continue;
@@ -157,18 +161,29 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 					&& ["auto", "refactor"].includes(resolveMode(project))) {
 					const local  = files.map       (file => localPath(project, file)!) ;
 					const hashes = snapshotSelected(project, local, deadline         ) ;
-					for (const file of local) editHashes[join(project, file)] = hashes[file] ?? "";
+					for (const file of local) {
+						const path = join(project, file);
+						editHashes[path] = hashes[file] ?? "";
+						if (remaining <= 0 || input.event !== "PreToolUse" || input.remote || resolveMode(project) !== "auto"
+							|| !isExternalApprovalData(project, pluginData())) continue;
+						const captured = captureEditRows(path, hashes[file] ?? "");
+						if (!captured || captured.length > remaining) continue;
+						rows[path] = captured;
+						remaining -= captured.length + 1;
+					}
 				}
 				continue;
 			}
 			if (!covers(project, id, files, whole)) {
-				if (incompleteMarker) writePrivateFile(incompleteMarker, "incomplete");
+				if (incompleteMarker) writePrivateFile(incompleteMarker, "missing-before-state");
 				responses.push({ context: `[boxbox] Before-state unavailable for ${project}; automatic change coverage is incomplete. Run an explicit check on affected files.` });
 				continue;
 			}
 			const selectedFiles = whole ? undefined : files.map(file => localPath(project, file)!);
 			responses.push(await runSessionEvent(mode, event, project, () => input, inspect, {
 				...options, conversationFeedback: true, onTimeout,
+				editRows       : saved && !input.remote && input.event === "PostToolUse" && scope.binding === binding
+					&& !scope.incomplete && !whole && isExternalApprovalData(project, pluginData()) ? scope.rows : undefined,
 				editHashes     : saved ? scope.editHashes : undefined                                                    ,
 				selectedFiles                                                                                            ,
 				scopedSnapshot : selectedFiles ? () => snapshotSelected(project, selectedFiles, deadline) : currentScope ,
@@ -176,11 +191,15 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		}
 		if (mode === "pre" && token && (scope.roots.length || scope.incomplete)) {
 			stateDirectory(root, id);
-			writePrivateFile(token, JSON.stringify({ ...scope, editHashes }));
+			writePrivateFile(token, JSON.stringify({ ...scope, editHashes, rows, binding }));
 		}
 		if (scope.incomplete && mode === "post" && (scope.roots.some(project => resolveMode(project) !== "off") || (!scope.roots.length && resolveMode(root) !== "off"))) {
 			if (!incompleteMarker || !existsSync(incompleteMarker)) responses.push({ context: "[boxbox] I couldn't tell which files this tool may have changed. Check any affected files you can identify. If a gap remains, explain it once in the user's language alongside what you verified. If you already explained it, there's no need to repeat it." });
-			if (incompleteMarker) writePrivateFile(incompleteMarker, "incomplete");
+			// Retain the first reason, never command text, arguments or environment values.
+			if (incompleteMarker && !existsSync(incompleteMarker)) {
+				const reason = input.remote ? "remote-tool" : input.tool === "Bash" ? "shell-scope" : "unknown-tool-scope";
+				writePrivateFile(incompleteMarker, reason);
+			}
 		}
 		return mergeResponse(responses);
 	} catch (error) {

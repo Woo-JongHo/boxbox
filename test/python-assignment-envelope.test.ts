@@ -330,7 +330,7 @@ test("a complete synthetic test proof permits preview and apply of the new envel
 		expect(applied.safety                                                       ).toMatchObject({ approvalChecked: true, parserChecked: true }) ;
 		expect(readFileSync(file, "utf8")                                           ).toBe         (EXPECTED                                      ) ;
 		expect((await runFormatPipeline(options)).written                           ).toBe         (false                                         ) ;
-		expect(loadApprovalRegistry([{ root: PRESET, layer: "preset" }]).conventions).toHaveLength (5                                             ) ;
+		expect(loadApprovalRegistry([{ root: PRESET, layer: "preset" }]).conventions).toHaveLength (10                                            ) ;
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}

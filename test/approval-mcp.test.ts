@@ -1,3 +1,4 @@
+import { localRoot, type codexWorkspace } from "@/packages/cli/codex-workspace.ts";
 import      { expect, test         } from "bun:test"                                   ;
 import      { PassThrough          } from "node:stream"                                ;
 import      { createInterface      } from "node:readline"                              ;
@@ -16,7 +17,7 @@ const proposal = approvalRequest({
 	examples            : [{ label: "fixed", before: "a=1", after: "a = 1" }, { label: "preservation", before: "x", after: "x" }] ,
 });
 
-async function connection(capabilities: object, deadlineMs = 10_000, rule?: RuleApprovalHandlers) {
+async function connection(capabilities: object, deadlineMs = 10_000, rule?: RuleApprovalHandlers, bind?: typeof codexWorkspace) {
 	const input                   = new PassThrough()                                          ;
 	const output                  = new PassThrough()                                          ;
 	const replies                 = createInterface({ input: output })[Symbol.asyncIterator]() ;
@@ -29,7 +30,7 @@ async function connection(capabilities: object, deadlineMs = 10_000, rule?: Rule
 	}, async (...args) => {
 		decisions.push(args);
 		return "recorded";
-	}, "99.0.0", { input, output, deadlineMs }, rule);
+	}, "99.0.0", { input, output, deadlineMs }, rule, bind);
 	const next     = async () => JSON.parse((await replies.next()).value!)                                                                                        ;
 	const send     = (message: object) => input.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n")                                                      ;
 	const args     = { file: "nested/pilot.ts", key: "key" }                                                                                                      ;
@@ -209,6 +210,36 @@ test("rule tool is conditional and rejects extra arguments without preparing", a
 	expect(prepared).toHaveLength(0);
 });
 
+test("a form without host roots keeps Check available and ignores workspace hints", async () => {
+	const attempts : string[]             = [] ;
+	const rule     : RuleApprovalHandlers = {
+		prepare : async () => { attempts.push("prepare"); throw new Error("unexpected proposal"); } ,
+		commit  : async () => { attempts.push("commit");  throw new Error("unexpected write");    } ,
+	};
+	const host = await connection({ elicitation: { form: {} } }, 10_000, rule);
+	try {
+		const params = {
+			name      : "request_rule_approval"                                                ,
+			arguments : { file: "nested/pilot.ts", key: "key" }                                ,
+			_meta     : { threadId: "example", thread: { workspace: { cwd: "/unverified" } } } ,
+		};
+		host.send({ id: 2, method: "tools/call", params });
+		const reply = await host.next();
+		expect(reply.id).toBe(2);
+		expect(reply.result.isError).toBe(false);
+		const text = reply.result.content[0].text;
+		expect(text)    .toContain("does not advertise workspace roots") ;
+		expect(text)    .toContain("No rule was approved"              ) ;
+		expect(text)    .toContain("read-only Check"                   ) ;
+		expect(text)    .toContain("Do not retry on this connection"   ) ;
+		expect(text).not.toContain("approval-preview"                  ) ;
+
+		expect(attempts).toHaveLength(0);
+		host.send({ id: 3, method: "ping" });
+		expect((await host.next()).result).toEqual({});
+	} finally { await host.close(); }
+});
+
 test("rule approval without a host form never offers alignment fallback", async () => {
 	let prepared                     = false                                                                                                                         ;
 	const rule: RuleApprovalHandlers = { prepare: async () => { prepared = true; return { message: "proof", digest: "digest" }; }, commit: async () => "committed" } ;
@@ -293,5 +324,73 @@ test.each(["notifications/cancelled", "notifications/roots/list_changed"])("%s a
 			const result = await host.next();
 			expect(result.result.content[0].text).toContain("Host workspace changed. No rule was approved");
 		}
+	} finally { await host.close(); }
+});
+
+test("Codex requires one matching loaded local environment and one runtime root", () => {
+	const env    = { environmentId: "local", cwd: "/work", runtimeWorkspaceRoots: ["/work"] }      ;
+	const thread = { id: "thread", status: { type: "active" }, cwd: "/work", environments: [env] } ;
+	expect(localRoot({ thread }, "thread")).toBe("/work");
+	expect(localRoot({ thread }, "other")).toBeUndefined();
+	for (const type of ["notLoaded", "systemError"]) {
+		expect(localRoot({ thread: { ...thread, status: { type } } }, "thread")).toBeUndefined();
+	}
+	for (const environments of [
+		null, [], [env, env], [{ ...env, environmentId: "remote" }], [{ ...env, cwd: "/elsewhere" }],
+		...[[], ["/other"], ["/work", "/other"]].map(runtimeWorkspaceRoots => [{ ...env, runtimeWorkspaceRoots }]),
+	]) {
+		expect(localRoot({ thread: { ...thread, environments } }, "thread")).toBeUndefined();
+	}
+});
+
+test.each([
+	["stable", ["/work", "/work", "/work"], true],
+	["drift", ["/work", "/other"], false],
+	["disconnect", ["/work", undefined], false],
+	["late change", ["/work", "/work", "/other"], false],
+] as const)("Codex form checks the live binding through publication: %s", async (_, sequence, expected) => {
+	const roots = [...sequence] ;
+	let written = false         ;
+	let closed  = false         ;
+	const rule: RuleApprovalHandlers = {
+		prepare: async () => ({ message: "file proof", digest: "proof" }),
+		commit: async (_root, _form, _signal, check) => {
+			await check!();
+			written = true;
+			return "registered";
+		},
+	};
+	const host = await connection({ elicitation: { form: {} } }, 1000, rule, async meta => {
+		expect(meta).toEqual({ threadId: "host" });
+		return { read: async () => roots.shift(), close: () => { closed = true; } };
+	});
+	try {
+		host.send({ id: 2, method: "tools/call", params: { name: "request_rule_approval", arguments: { file: "pilot.ts", key: "key" }, _meta: { threadId: "host" } } });
+		const question = await host.next();
+		expect(question.method).toBe("elicitation/create");
+		host.send({ id: question.id, result: { action: "accept", content: { choice: "Approve" } } });
+		const reply = await host.next();
+		expect(reply.result.content[0].text === "registered").toBe(expected);
+
+		expect(written).toBe(expected);
+		expect(roots).toHaveLength(0);
+	} finally { await host.close(); }
+	expect(closed).toBe(true);
+});
+
+test("a failed advertised roots lookup cannot switch to Codex discovery", async () => {
+	let attempted = false;
+	const rule: RuleApprovalHandlers = {
+		prepare: async () => { throw new Error("unexpected proposal"); },
+		commit: async () => { throw new Error("unexpected publication"); },
+	};
+	const host = await connection({ roots: {}, elicitation: {} }, 1000, rule, async () => { attempted = true; return undefined; });
+	try {
+		host.callRule();
+		const lookup = await host.next();
+		expect(lookup.method).toBe("roots/list");
+		host.send({ id: lookup.id, result: { roots: [] } });
+		expect((await host.next()).result.content[0].text).toContain("No rule was approved");
+		expect(attempted).toBe(false);
 	} finally { await host.close(); }
 });

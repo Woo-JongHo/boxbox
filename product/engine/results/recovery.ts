@@ -1,3 +1,4 @@
+import      { INTERFACE_RULE          } from "@/engine/rules/approval-bundle.ts"   ;
 import type { ApprovalResult          } from "@/engine/rules/registry.ts"          ;
 import type { FileResult, ResultGroup } from "@/engine/results/file-result.ts"     ;
 import type { SkippedAlignmentGroup   } from "@/engine/changes/selective-align.ts" ;
@@ -62,13 +63,25 @@ export function groupRecovery(file: string, group: ResultGroup): RecoveryIssue |
 	return undefined;
 }
 
+/** A supported key is only a candidate. The host must still verify the source and obtain explicit consent. */
+function approvalNext(key: string, reasons: readonly string[], aligned = false): string {
+	const authoring = "Continue independently authorized Write/Refactor with separate verification.";
+	if (aligned) return "These rows are already aligned. No alignment request is needed. " + authoring;
+
+	if (key !== INTERFACE_RULE.key) return "Keep these rows unchanged. Host rule registration is unavailable for this pattern. " + authoring;
+	if (reasons.includes("no matching convention") || reasons.includes("exact convention is approved for a different file scope")) {
+		return "Ask BoxBox in host chat to check this file for interface rule registration. A verified example and explicit form approval are required. Registration alone does not edit the file.";
+	}
+	return "Keep these rows unchanged and review the existing project rule before retrying. " + authoring;
+}
+
 export function skippedRecovery(file: string, groups: readonly SkippedAlignmentGroup[]): RecoveryReport {
 	return boundedRecovery(groups.map(({ kind, category, key, startLine, endLine, reasons }) => {
 		const reason   = reasons.join(", ")                              ;
 		const location = { file, kind, key, startLine, endLine, reason } ;
 		if (category === "approval") return {
 			...location, category, owner: "human",
-			next: "Obtain exact human approval before automatic alignment. Continue independently authorized Write/Refactor and verify the result.",
+			next: approvalNext(key, reasons),
 		};
 		if (category === "structural") return {
 			...location, category: "structural-prerequisite", owner: "agent",
@@ -82,7 +95,7 @@ export function approvalRecovery(file: string, group: ResultGroup, key: string, 
 	return {
 		file, startLine: group.startLine, endLine: group.endLine, kind: group.kind, key,
 		category: "approval", reason: `${approval.status}: ${approval.reasons.join("; ")}`, owner: "human",
-		next: "For automatic Align, obtain or repair human proof for this exact key and scope. Continue independently authorized Write/Refactor with separate verification; never manufacture approval or widen Align.",
+		next: approvalNext(key, approval.reasons, group.state === "PASS"),
 	};
 }
 

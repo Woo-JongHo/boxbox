@@ -331,3 +331,28 @@ test("public Python preview and apply preserve PEP 701 literals and align comple
 	expect(readFileSync(target, "utf8")                                                                                  ).toBe   (output                  ) ;
 	expect(() => assertAlignmentOnly(Buffer.from(literal), Buffer.from(literal.replace("a = 1", "a      = 1")), "python")).toThrow("alignment-only refusal") ;
 }, 60_000);
+
+test("approved imports align only their physical rows and preserve structural exceptions", async () => {
+	const excluded = [
+		'import { project, type Block } from "./projection";',
+		`import { ${"oversizedName".repeat(12)}, another } from "./oversized";`,
+		`import { ${"singleName".repeat(14)} } from "./single";`,
+		'import {',
+		'  First, Second',
+		'} from "./multiple";',
+	];
+	const source = ['import { a } from "./a";', ...excluded, 'import { longer } from "./b";', ""].join("\r\n");
+	const { target, options } = fixture("typescript", source);
+	const key      = "v1|typescript|SourceFile|import-declarations|import-open-brace>import-close-brace>import-from>import-module>semicolon"                ;
+	const approved = { ...options, registry: approvedTypeScriptRegistry(options.root, key, options.file), resolveDocument: documentResolver(options.root) } ;
+
+	await expect(runFormatPipeline({ ...approved, editedLines: new Set([2]) })).rejects.toThrow(/no eligible groups|no verified approval/);
+	const preview = await runFormatPipeline({ ...approved, dryRun: true });
+	expect(preview).toMatchObject({ written: false, boxboxChanged: true, fixedPoint: true });
+	expect(readFileSync(target, "utf8")).toBe(source);
+
+	const applied = await runFormatPipeline({ ...approved, editedLines: new Set([1]) });
+	expect(applied                                    ).toMatchObject({ written: true, fixedPoint: true, safety: { parserChecked: true, approvalChecked: true } }                 ) ;
+	expect(readFileSync(target, "utf8")               ).toBe         (['import      { a      } from "./a" ;', ...excluded, 'import      { longer } from "./b" ;', ""].join("\r\n")) ;
+	expect((await runFormatPipeline(approved)).written).toBe         (false                                                                                                       ) ;
+}, 60_000);

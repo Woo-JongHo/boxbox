@@ -2,7 +2,7 @@
 	"name"       : "boxbox",
 	"displayName": "BoxBox",
 	"version"    : "@BOXBOX_VERSION@",
-	"description": "Guides writing and refactoring TypeScript and Python, with syntax and tabular checks for TypeScript, Python, JSON, YAML and CSS and human-approved whitespace alignment.",
+	"description": "Check TypeScript, Python, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
 	"author": {
 		"name": "Woo-JongHo"
 	},

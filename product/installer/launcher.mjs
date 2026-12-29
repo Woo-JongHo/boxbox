@@ -6,12 +6,37 @@ import      { fileURLToPath            } from "node:url"           ;
 const root = fileURLToPath(new URL("../", import.meta.url));
 const configuration = resolve(root, "runtime.json");
 
-try {
-	if (!existsSync(configuration)) throw new Error("Local runtime is missing. Rerun the BoxBox installer before using this plugin.");
-	const runtime = JSON.parse(readFileSync(configuration, "utf8"));
-	for (const key of ["node", "cli"]) {
-		if (typeof runtime[key] !== "string" || !isAbsolute(runtime[key]) || !existsSync(runtime[key])) throw new Error(`Local runtime ${key} is missing. Rerun the BoxBox installer to repair the local runtime.`);
+function runtimeFailure(reason) {
+	const codex  = existsSync(resolve(root, ".codex-plugin/plugin.json" )) ;
+	const claude = existsSync(resolve(root, ".claude-plugin/plugin.json")) ;
+	const host   = codex === claude ? "" : codex ? " --codex" : " --claude" ;
+	const message = `[BoxBox] ${reason} No checks ran. Rerun the original BoxBox installer${host} and restart the host.`;
+	if (process.argv[2] === "hook") {
+		if (process.argv[3] === "session") console.log(message);
+		process.exitCode = 0;
+	} else {
+		console.error(message);
+		process.exitCode = 1;
 	}
+}
+
+function loadRuntime() {
+	if (!existsSync(configuration)) return runtimeFailure("Local runtime is missing.");
+	let runtime;
+	try {
+		runtime = JSON.parse(readFileSync(configuration, "utf8"));
+	} catch {
+		return runtimeFailure("Cannot read runtime.json.");
+	}
+	for (const key of ["node", "cli"]) {
+		if (typeof runtime?.[key] !== "string" || !isAbsolute(runtime[key]) || !existsSync(runtime[key])) {
+			return runtimeFailure(`Local runtime ${key} is missing.`);
+		}
+	}
+	return runtime;
+}
+
+function launch(runtime) {
 	const env = { ...process.env };
 	let input;
 	let data;
@@ -36,6 +61,11 @@ try {
 	if (child.error) throw child.error;
 	if (child.signal) throw new Error(`Engine terminated by ${child.signal}`);
 	process.exitCode = child.status ?? 1;
+}
+
+try {
+	const runtime = loadRuntime();
+	if (runtime) launch(runtime);
 } catch (error) {
 	console.error(`[BoxBox] ${error instanceof Error ? error.message : String(error)}`);
 	process.exitCode = 1;
