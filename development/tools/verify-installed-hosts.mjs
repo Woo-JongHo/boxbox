@@ -95,7 +95,7 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 		for (const line of output.split("\n")) {
 			const row = JSON.parse(line);
 			for (const block of row.message?.content ?? []) {
-				assert(!block.is_error, "Tool failure " + block.tool_use_id + " " + JSON.stringify(block.content).slice(0,450));
+				if (block.is_error) assert.fail("Tool failure " + block.tool_use_id + " " + JSON.stringify(block.content ?? "").slice(0,450));
 			}
 			if (row.type === "system" && row.subtype === "hook_response") {
 				assert(row.exit_code === 0 && row.outcome === "success", row.hook_event + " hook failed: " + row.stderr?.slice(-400));
