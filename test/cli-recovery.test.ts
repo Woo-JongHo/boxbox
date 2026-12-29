@@ -75,6 +75,51 @@ test("selective Align reports the compressed member, preserves its bytes and wri
 	expect(JSON.parse(fixed.stdout.toString()).written).toBe(false);
 }, 60_000);
 
+test("Check and Align distinguish partial approval, registration candidates and unsupported rule registration", () => {
+	const root    = workspace()                                                               ;
+	const file    = join(root, "sample.ts")                                                   ;
+	const members = "interface Data {\n  id: string;\n  enabled: boolean;\n  n: number;\n}\n" ;
+	const typed   = "const a: number = 1;\nconst longer: number = 2;\nconst c: number = 3;\n" ;
+	const mixed   = control + "\n" + members + "\n" + typed                                   ;
+
+	writeFileSync(file, mixed);
+	for (const command of [["check", "--source"], ["align", "--dry-run"]]) {
+		const run    = invoke(root, [...command, "--file", "sample.ts", "--json"]) ;
+		const value  = JSON.parse(run.stdout.toString())                           ;
+		const report = value.formatReadiness ?? value                              ;
+
+		expect(run.exitCode).toBe(command[0] === "check" ? 1 : 0);
+		if (command[0] === "check") expect(report.next).toContain("Approved groups: 1 of 3");
+		const issues = report.recovery.issues.filter((issue: { category: string }) => issue.category === "approval");
+		expect(issues                    ).toHaveLength(2                            ) ;
+		expect(issues[0].next            ).toContain   ("explicit form approval"     ) ;
+		expect(issues[1].next            ).toContain   ("registration is unavailable") ;
+		expect(readFileSync(file, "utf8")).toBe        (mixed                        ) ;
+	}
+
+	for (const [text, expected] of [
+		[typed, "No misaligned group is eligible"],
+		["const x = 1;\n", "No comparable groups"],
+		["const x = ;\n", "Fix the reported syntax errors"],
+	] as const) {
+		writeFileSync(file, text);
+		const run       = invoke(root, ["check", "--source", "--file", "sample.ts", "--json"]) ;
+		const readiness = JSON.parse(run.stdout.toString()).formatReadiness                    ;
+		expect(readiness.next).toContain(expected);
+		if (text !== typed) {
+			expect(readiness.previewArgs).toBeUndefined();
+			continue;
+		}
+		expect(readiness.previewArgs).toEqual(["approval-preview", "--file", "sample.ts", "--key", readiness.approvalFacts[0].key, "--json"]);
+		const preview = invoke(root, readiness.previewArgs);
+		expect(preview.exitCode).toBe(0);
+		const response = JSON.parse(preview.stdout.toString());
+		expect(response                                   )    .toMatchObject({ ok: true, authorization: false, pending: false }) ;
+		expect(response.delivery.request.examples[0].after).not.toBe         (response.delivery.request.examples[0].before      ) ;
+		expect(readFileSync(file, "utf8")                 )    .toBe         (text                                              ) ;
+	}
+}, 60_000);
+
 test("rejected automatic approval reports its exact location and key while authoring stays independently authorized", () => {
 	const root       = workspace ()                                                              ;
 	const convention = JSON.parse(readFileSync(join(root, ".boxbox/conventions.jsonl"), "utf8")) ;

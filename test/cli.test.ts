@@ -897,21 +897,21 @@ describe("public CLI", () => {
 });
 
 describe("host authoring versus automatic-write eligibility", () => {
-	test("an authored layout passes source Check while unapproved Align stays read-only", () => {
+	test("an authored typed declaration layout passes source Check while unapproved Align stays read-only", () => {
 		const root        = workspace()                             ;
 		const path        = join(root, "local.ts")                  ;
 		const environment = { XDG_CONFIG_HOME: join(root, "user") } ;
 		const original = `function limits(value: number) {
-  const low = value - 1;
-  const middle = value;
-  const high = value + 1;
+  const low: number = value - 1;
+  const middle: number = value;
+  const high: number = value + 1;
   return [low, middle, high];
 }
 `;
 		const authored = `function limits(value: number) {
-  const low    = value - 1 ;
-  const middle = value     ;
-  const high   = value + 1 ;
+  const low    : number = value - 1 ;
+  const middle : number = value     ;
+  const high   : number = value + 1 ;
   return [low, middle, high];
 }
 `;

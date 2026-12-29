@@ -41,7 +41,19 @@ function ownerOf(path: string): LockOwner | null {
 }
 
 function ownerIsAlive(owner: LockOwner | null): boolean {
-	return !!owner && processStartedAt(owner.pid) === owner.processStartedAt;
+	if (!owner) return false;
+	// A sandbox may deny process inspection even while another writer holds the lock.
+	// Only a missing PID or a confirmed different start time proves that owner is gone.
+	if (owner.processStartedAt !== "pid-only") {
+		const observed = processStartedAt(owner.pid);
+		if (observed) return observed === owner.processStartedAt;
+	}
+	try {
+		process.kill(owner.pid, 0);
+		return true;
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code !== "ESRCH";
+	}
 }
 
 function pause(milliseconds: number): void {
@@ -57,8 +69,7 @@ export function acquireProcessLock(directory: string, name: string, waitMillisec
 		const token = randomUUID();
 		try {
 			mkdirSync(path, { mode: 0o700 });
-			const processStart = processStartedAt(process.pid);
-			if (!processStart) { rmSync(path, { recursive: true, force: true }); throw new Error("Cannot identify lock owner process"); }
+			const processStart     = processStartedAt(process.pid) ?? "pid-only"                 ;
 			const owner: LockOwner = { pid: process.pid, processStartedAt: processStart, token } ;
 			const temporary        = join(path, `owner.${token}.tmp`)                            ;
 			writeFileSync(temporary, JSON.stringify(owner), { flag: "wx", mode: 0o600 });

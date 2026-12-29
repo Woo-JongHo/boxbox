@@ -20,19 +20,29 @@ const retries   = 3        ;
 const timeoutMs = 1000     ;
 ```
 
-上面的对齐示例是 TypeScript 引擎的实际输出，并由测试保证。目前自动写入的范围有意保持狭窄：只有少数已批准的规则，其他大多数模式只报告，不修改。名称、值和执行顺序保持不变；对应的语法元素变得更容易比较。
+上面的对齐示例是 TypeScript 引擎的实际输出，并由测试保证。默认预设依据 10 条已批准的规则自动对齐。其他模式只报告，不修改。名称、值和执行顺序保持不变；对应的语法元素变得更容易比较。
 
 产品名称是 **BoxBox**；核心 CLI、技能和插件的 ID 为 `boxbox`（于 2026-10-16 确认）。公开 npm 安装包是 [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin)，使用 `npx boxbox-plugin` 安装。请参阅 [Windows 插件安装指南](product/installer/README.md)。
 
 | 关键事项 | BoxBox 0.2.8 |
 | --- | --- |
 | 确定性语言处理范围 | TypeScript、Python、严格 JSON 和 YAML 1.2 |
-| 默认写入批准 | 5 条刻意保持狭窄的约定 |
+| 默认写入批准 | 10 条限定范围的规则 |
 | 引擎和钩子的模型调用 | **0 次** |
 | npm 下载 | 压缩后 384,104 字节；解压后 607,186 字节 |
 
 BoxBox 不是通用格式化工具，也不会让模型判断字节是否得到保留。引擎在本地完成测量、规划、解析和
 验证。只有真正需要判断的工作才使用智能体：Write、Refactor，以及可选的只读 inspector。
+
+## 安装后试用
+
+在可写的项目中，只将上面 `Before` 的三行声明保存为 `sample.ts`，然后依次向代理提出以下请求。
+
+1. “用 BoxBox 检查 `sample.ts`。哪些行可以对齐？”
+2. “预览对齐结果，不要修改文件。”
+3. “应用更改并再次检查。”结果应与上面的 `After` 一致，需要对齐的组应为零。
+
+BoxBox 可以检查 TypeScript、Python、JSON、YAML 和 CSS。默认预设可对齐部分 TypeScript 声明、具名导入、函数参数和 Python 简单赋值。自动对齐 JSON、YAML 和 CSS 需要项目批准。请参阅[首次使用指南](docs/user/modes.md#first-check-and-alignment)。
 
 ## 为什么将代码组织成网格？
 
@@ -79,8 +89,8 @@ BoxBox 区分智能体工作流程与引擎修改范围。
 Check 和 Format 还支持重复的 `--file` 或有界递归 `--directory` 选择。配置格式化器后，Check 在工作副本上
 验证“格式化器之后再运行 BoxBox”的最终字节，并区分原始源码检查结果与 `canonical` 验证。批量格式化对每个
 文件分别原子执行；其他文件失败时，仍报告此前已完成的写入。Align 会应用可独立处理的已批准分组，并报告跳过的范围。
-会话钩子默认使用 `auto`。智能体选择 Write 或 Align 时可收到编辑提示，Quiet 仅记录结果。
-用 `boxbox mode off` 关闭检查。显式选择 `boxbox mode align` 可启用编辑后的自动对齐。
+会话钩子默认使用 `auto`。在 0.3.0 候选版中，Auto 仅对齐本次直接编辑涉及的已批准组，然后重新检查文件。
+Quiet 仅记录结果。用 `boxbox mode check` 仅检查，`boxbox mode off` 关闭检查，`boxbox mode align` 对齐整个文件的已批准组。
 参见[工作流程选择与验证限制](docs/user/modes.md)。
 
 0.2.11 候选版本的 CLI 可以检查 TypeScript、Python、严格 JSON、YAML 1.2 和 CSS，并将语法状态报告为 valid、invalid 或
@@ -104,7 +114,9 @@ CSS-in-JS 和预处理器文件不属于 `.css` 发现范围。CSS Align 只改�
 npx boxbox-plugin
 ```
 
-重启宿主，选择 BoxBox 技能，然后让它检查一个文件。按照[首次检查与对齐](docs/user/modes.md#first-check-and-alignment)中的示例预览、应用并验证改动。
+重启宿主，审核并批准 BoxBox 钩子，然后在新会话中照常请求修改代码。默认 Auto 模式会自动检查匹配的编辑，无需手动调用技能。[首次检查与对齐](docs/user/modes.md#first-check-and-alignment)示例为可选步骤。
+
+在 0.3.0 候选版中，如果编辑后 Codex 没有反馈，请让代理运行 `boxbox doctor --codex`。检查项目模式，在 `/hooks` 中审核有变化的 BoxBox 钩子，批准后开启新会话。受信任状态表示已获执行权限。实际运行情况需在受支持的编辑后查看钩子记录。
 
 将本仓库添加为 Claude 或 Codex 市场时，只会安装插件而没有引擎：命令会显示设置提示并停止，检查也不会运行：钩子不会阻止操作，只有会话钩子会输出该提示。如果已经这样添加，请先运行你所用宿主对应的命令删除该注册，再运行安装器：
 
@@ -212,7 +224,7 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 | 范围 | 覆盖情况 |
 | --- | --- |
 | 已实现的检出版本 CLI Check/Align 引擎 | TypeScript、Python、严格 JSON、YAML 1.2（`.yaml`/`.yml`）和 CSS（`.css`，0.2.11 候选版本） |
-| 默认预设写入授权 | 仅五条规则：四种 TypeScript 声明形式和 Python 简单赋值 |
+| 默认预设写入授权 | 9 条 TypeScript 规则和 1 条 Python 赋值规则 |
 | 开发版对齐引擎 | 与上述相同的五种语言（其他行引擎语言已于 2026-10-22 移除） |
 | TypeScript 检测 | TypeScript 7 AST 工具和表格类型注册表 |
 | JSON/YAML 检测 | 同一层级中至少三个相邻的单行标量映射条目 |
@@ -225,7 +237,7 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 项目配置位于 `.boxbox/`。配置按 Base → Preset → User → Project 的层级解析；安全不变条件始终是强制要求。
 
-推荐预设包含五条已批准的约定、十个合成示例和五条决策记录：TypeScript 顶层声明中的相同函数调用、其他调用、空调用和简单值（至少 2 行），以及 Python 简单赋值（至少 3 行）。研究候选规则单独保存，不会自动获得批准。当前规则请参阅[可读性契约](product/rules/references/readability-contract.md)，智能体工作流程请参阅[插件技能](product/plugin/skills/boxbox/SKILL.md)。
+推荐预设包含 10 条已批准的规则、20 个合成示例和 10 条决策记录。在 `.ts` 文件中，支持部分顶层声明（相同函数调用、其他调用、空调用和简单值）、块内普通声明及部分调用声明，以及以分号结尾的单行具名导入（结构相同且至少 2 行）。函数声明中每行一个的参数按有无默认值分为两条规则，至少需要 3 行。Python 简单赋值也至少需要 3 行。研究候选规则单独保存，不会自动获得批准。当前规则请参阅[可读性契约](product/rules/references/readability-contract.md)，智能体工作流程请参阅[插件技能](product/plugin/skills/boxbox/SKILL.md)。
 
 ## 开发状态
 

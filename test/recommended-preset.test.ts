@@ -61,22 +61,33 @@ afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+const expandedTypeScript = [
+	"ts-named-imports",
+	"ts-block-declarations",
+	"ts-block-member-calls",
+	"ts-function-parameters",
+	"ts-function-parameters-defaults",
+];
+
 describe("the approved recommended preset", () => {
 	test("ships exactly the human-approved rules with matching dated, versioned proof records", () => {
 		const data = registry();
 
-		expect(data.conventions.map(record => record.id)).toEqual(["ts-sourcefile-call-declarations", "py-simple-assignments", "ts-sourcefile-value-declarations", "ts-sourcefile-call-envelope-declarations", "ts-sourcefile-empty-call-declarations"]) ;
-		expect(data.examples.size                       ).toBe   (10                                                                                                                                                                                   ) ;
-		expect(data.decisions.size                      ).toBe   (5                                                                                                                                                                                    ) ;
+		expect(data.conventions.map(record => record.id)).toEqual(["ts-sourcefile-call-declarations", "py-simple-assignments", "ts-sourcefile-value-declarations", "ts-sourcefile-call-envelope-declarations", "ts-sourcefile-empty-call-declarations", ...expandedTypeScript]) ;
+		expect(data.examples.size                       ).toBe   (20                                                                                                                                                                                                          ) ;
+		expect(data.decisions.size                      ).toBe   (10                                                                                                                                                                                                          ) ;
 		for (const convention of data.conventions) {
-			const date = ["ts-sourcefile-call-declarations", "py-simple-assignments"].includes(convention.id) ? "2026-10-21" : "2026-11-03";
+			const date = expandedTypeScript.includes(convention.id) ? "2026-12-29" : ["ts-sourcefile-call-declarations", "py-simple-assignments"].includes(convention.id) ? "2026-10-21" : "2026-11-03";
 			expect(convention).toMatchObject({ status: "approved", approvedBy: "maintainer", date, versions: APPROVAL_VERSIONS });
 			const decision = data.decisions.get(convention.id)!;
 
 			expect(decision).toMatchObject({ kind: "rule", layer: "convention", approvedBy: "maintainer", date, examples: convention.examples });
 			const { document } = documentResolver(PRESET)(decision.ref, "preset");
 
-			expect(document).toContain(`A human maintainer approved this exact scope, the positive example and the excluded boundary on ${date}.`);
+			if (expandedTypeScript.includes(convention.id)) {
+				expect(document).toContain(`A human maintainer approved this exact scope on ${date}.`);
+				expect(document).toContain(convention.key);
+			} else expect(document).toContain(`A human maintainer approved this exact scope, the positive example and the excluded boundary on ${date}.`);
 			for (const id of convention.examples!) {
 				const example = data.examples.get(id)!;
 
@@ -98,6 +109,7 @@ describe("the approved recommended preset", () => {
 			"docs/public/decisions/ts-sourcefile-value-declarations.md",
 			"docs/public/decisions/ts-sourcefile-call-envelope-declarations.md",
 			"docs/public/decisions/ts-sourcefile-empty-call-declarations.md",
+			...expandedTypeScript.map(id => `docs/public/decisions/${id}.md`),
 		]);
 		for (const file of files) {
 			const target = join(output, file.path);
@@ -118,7 +130,36 @@ describe("the approved recommended preset", () => {
 		expect(evaluateApproval(data, { key: PY_KEY, file: "sample.py" }, documentResolver(output))).toMatchObject({ status: "unknown", writable: false, reasons: ["decision document hash is stale"] });
 	});
 
-	test("both shipped approval proofs survive a CRLF document checkout", () => {
+	for (const id of expandedTypeScript) {
+		test(id + " aligns only its approved rows and reaches a fixed point", async () => {
+			const root            = workspace            ()                          ;
+			const data            = registry             ()                          ;
+			const resolveDocument = documentResolver     (PRESET                  )  ;
+			const rule            = data.conventions.find(entry => entry.id === id)! ;
+			expect(evaluateApproval(data, { key: rule.key, file: "src/example.tsx" }, resolveDocument).writable).toBe(false);
+			for (const exampleId of rule.examples!) {
+				const example  = data.examples.get(exampleId)!                                                                         ;
+				const file     = "sample.ts"                                                                                           ;
+				const target   = join(root, file)                                                                                      ;
+				const expected = example.verdict === "bad" ? example.before : example.after                                            ;
+				const options  = { root, file, language: "typescript" as const, registry: data, resolveDocument, alignmentOnly: true } ;
+				writeFileSync(target, example.before);
+				if (example.verdict === "bad") {
+					await expect(runFormatPipeline(options)).rejects.toThrow("no verified approval rule applies");
+					expect(readFileSync(target, "utf8")).toBe(example.before);
+					continue;
+				}
+				await runFormatPipeline({ ...options, dryRun: true });
+				expect(readFileSync(target, "utf8")).toBe(example.before);
+				await runFormatPipeline(options);
+				expect(readFileSync(target, "utf8")).toBe(expected);
+				await runFormatPipeline(options);
+				expect(readFileSync(target, "utf8")).toBe(expected);
+			}
+		}, 30_000);
+	}
+
+	test("all shipped approval proofs survive a CRLF document checkout", () => {
 		const data            = registry        ()       ;
 		const resolveDocument = documentResolver(PRESET) ;
 		for (const convention of data.conventions) {

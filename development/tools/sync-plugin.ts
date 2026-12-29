@@ -19,6 +19,9 @@ const PLUGIN_FILES = [
 	"hooks/hooks.json",
 	"scripts/boxbox",
 	"skills/boxbox/SKILL.md",
+	"skills/boxbox/references/authoring.md",
+	"skills/boxbox/references/inspection.md",
+	"skills/boxbox/references/reporting.md",
 ];
 
 function versioned(text: string, version: string): string {

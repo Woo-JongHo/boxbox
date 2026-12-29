@@ -349,7 +349,7 @@ test("approved multi-file project alignment refreshes only its owned stale AST r
 	const root   = configuredAlignProject()             ;
 	const output = configuredAlignHook   (root, "post") ;
 	expect(JSON.stringify(output)).not.toContain    ("hook error"                                    ) ;
-	expect(output.systemMessage  )    .toContain    ("Files    2 updated"                            ) ;
+	expect(output.systemMessage  )    .toContain    ("in 2 files."                                   ) ;
 	expect(latestStats(root)     )    .toMatchObject({ cacheHits: 0, cacheMisses: 2, inspections: 6 }) ;
 	const canonical = ["first.ts", "second.ts"].map(file => readFileSync(join(root, file), "utf8"));
 	configuredAlignHook(root, "post");
@@ -473,14 +473,14 @@ test("the real approved hook keeps structural PipelineError recovery when anothe
 	const initial = readFileSync(first, "utf8") + "interface Compact { a: string; b: number; c: boolean }\n" ;
 	writeFileSync(first, initial);
 	const output = configuredAlignHook(root, "post");
-	expect(JSON.stringify(output)                       ).not    .toContain("hook error"                                              ) ;
-	expect(JSON.stringify(output)                       )        .toContain("[structural-prerequisite]"                               ) ;
-	expect(JSON.stringify(output)                       )        .toContain("Write/Refactor"                                          ) ;
-	expect(JSON.stringify(output)                       )        .toContain("owner=agent"                                             ) ;
-	expect(output.systemMessage                         )        .toContain("Code     6 lines changed (+6 / −6)"                      ) ;
-	expect(readFileSync(first, "utf8")                  )    .not.toBe     (initial                                                   ) ;
-	expect(readFileSync(first, "utf8")                  )        .toEndWith("interface Compact { a: string; b: number; c: boolean }\n") ;
-	expect(readFileSync(join(root, "second.ts"), "utf8")).not    .toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n"           ) ;
+	expect(JSON.stringify(output)                       ).not    .toContain("hook error"                                                  ) ;
+	expect(JSON.stringify(output)                       )        .toContain("[structural-prerequisite]"                                   ) ;
+	expect(JSON.stringify(output)                       )        .toContain("Write/Refactor"                                              ) ;
+	expect(JSON.stringify(output)                       )        .toContain("owner=agent"                                                 ) ;
+	expect(output.systemMessage                         )        .toContain("Aligned spacing on 6 lines in 2 files."                      ) ;
+	expect(readFileSync(first, "utf8")                  )    .not.toBe     (initial                                                       ) ;
+	expect(readFileSync(first, "utf8")                  )        .toEndWith("interface Compact { a: string; b: number; c: boolean }\n"    ) ;
+	expect(readFileSync(join(root, "second.ts"), "utf8")).not    .toBe     ("const a=1;\nconst longer=2;\nconst third=3;\n"               ) ;
 }, 60_000);
 
 test("public posts invalidate the selected nested project and keep a hit cache entry intact", () => {

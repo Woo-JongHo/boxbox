@@ -1,3 +1,5 @@
+import      { createHash                                        } from "node:crypto"                                ;
+import      { resolveMode                                       } from "@/engine/operations/mode.ts"                ;
 import      { readFileSync                                      } from "node:fs"                                    ;
 import      {
               detectFormatters                                ,
@@ -22,20 +24,8 @@ import      { preparedPipelineContext                           } from "@/engine
 
 import type { Comparison                                        } from "@/engine/results/comparison.ts"             ;
 
-export async function previewApprovedHook(root: string, file: string) {
-	const scope  = projectForFile   (assertRoot(root), file) ;
-	const target = resolveFileTarget(scope.root, scope.file) ;
-	const config = resolveConfig    (scope.root            ) ;
-	if (!config.effective.languages.includes(target.language)) return undefined;
-
-	return runFormatPipeline({
-		...preparedPipelineContext(scope.root, config.fingerprint),
-		root: scope.root, file: target.file, language: target.language, alignmentOnly: true, dryRun: true,
-	});
-}
-
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
-export async function alignApprovedHook(root: string, file: string): Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> {
+export async function alignApprovedHook(root: string, file: string, edit?: { lines: ReadonlySet<number>; hash: string }): Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> {
 	const scope   = projectForFile(assertRoot(root), file) ;
 	const project = scope.root                             ;
 	const parsed  = resolveFileTarget(project, scope.file) ;
@@ -44,18 +34,32 @@ export async function alignApprovedHook(root: string, file: string): Promise<{ r
 	const context = preparedPipelineContext(project, config.fingerprint) ;
 	const target  = insideRoot             (project, parsed.file       ) ;
 	const initial = readFileSync           (target                     ) ;
+	if (edit && (createHash("sha256").update(initial).digest("hex") !== edit.hash
+		|| config.effective.formatters[parsed.language]
+		|| detectFormatters(project).some(item => formatterAffects(item, parsed.language)))) return { written: false, edits: 0 };
 	const unchanged = (): void => {
 		if (!readFileSync(target).equals(initial)) throw new Error("Source changed after alignment preview");
+		if (edit && (resolveMode(root) !== "auto" || detectFormatters(project).some(item => formatterAffects(item, parsed.language)))) {
+			throw new Error("Automatic alignment policy changed");
+		}
 	};
-	const options = { ...context, root: project, file: parsed.file, language: parsed.language, alignmentOnly: true, beforeCommit: unchanged } ;
-	const preview = await runFormatPipeline({ ...options, dryRun: true })                                                                     ;
-	unchanged();
-	context.provenance?.();
-	if (!preview.canonicalChanged) return { written: false, edits: 0 };
-	const edits = preview.alignmentEdits?.length;
-	if (!edits) throw new Error("Alignment preview did not report changed physical lines");
-	let comparisons: readonly Comparison[] = []                                                                                             ;
-	const applied                          = await runFormatPipeline({ ...options, collectComparisons: items => { comparisons = items; } }) ;
+	const options = { ...context, editedLines: edit?.lines, root: project, file: parsed.file, language: parsed.language, alignmentOnly: true, beforeCommit: unchanged } ;
+	// Preserve the explicit full-file preview and its source drift check.
+	if (!edit) {
+		const preview = await runFormatPipeline({ ...options, dryRun: true });
+		unchanged();
+		context.provenance?.();
+		if (!preview.canonicalChanged) return { written: false, edits: 0 };
+		if (!preview.alignmentEdits?.length) throw new Error("Alignment preview did not report changed physical lines");
+	}
+	// Count actual candidate edits inside the guarded transaction. The pipeline still verifies both passes.
+	let edits                              = 0  ;
+	let comparisons: readonly Comparison[] = [] ;
+	const applied = await runFormatPipeline({
+		...options,
+		countEditedLines   : count => { edits = count; }        ,
+		collectComparisons : items => { comparisons = items; } ,
+	});
 	if (!applied.written) unchanged();
 	return {
 		written: applied.written,

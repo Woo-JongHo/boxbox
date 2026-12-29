@@ -24,6 +24,19 @@ afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+// Keep the original test deadline. Identify the pending operation even if the runner kills its parser.
+async function traceStage<T>(name: string, operation: Promise<T>): Promise<T> {
+	const started = performance.now()                                                                              ;
+	const timer   = setTimeout     (() => console.warn(`Rule approval still waiting for ${name} after 5s`), 5_000) ;
+	try {
+		return await operation;
+	} finally {
+		clearTimeout(timer);
+		const elapsed = Math.round(performance.now() - started);
+		if (elapsed >= 5_000) console.warn(`Rule approval finished ${name} after ${elapsed}ms`);
+	}
+}
+
 test("confirmed authoring registers a scoped rule without formatting and later alignment revalidates proof", async () => {
 	const root     = fixture()                    ;
 	const other    = "other.ts"                   ;
@@ -31,14 +44,14 @@ test("confirmed authoring registers a scoped rule without formatting and later a
 	const handlers = ruleApprovalHandlers()       ;
 	writeFileSync(join(root, other), SOURCE);
 
-	const form = await handlers.prepare(root, FILE, KEY, signal);
+	const form = await traceStage("rule preview", handlers.prepare(root, FILE, KEY, signal));
 	expect(form.message            ).toContain(KEY                                                     ) ;
 	expect(form.message            ).toContain("interface Compact { a: string; b: number; c: boolean }") ;
 	expect(form.message            ).toContain("Before:\n\ta: string;"                                 ) ;
 	expect(form.message            ).toContain("After:\n\ta "                                          ) ;
 	expect(readdirSync(root).sort()).toEqual  ([other, FILE].sort()                                    ) ;
 
-	const receipt = JSON.parse(await handlers.commit(root, form, signal));
+	const receipt = JSON.parse(await traceStage("registration and revalidation", handlers.commit(root, form, signal)));
 	expect(receipt).toMatchObject({ committed: true, sourceWritten: false, digest: form.digest });
 	expect(readFileSync(join(root, FILE), "utf8")).toBe(SOURCE);
 	await expect(handlers.commit(root, form, signal)).rejects.toThrow("not outstanding");
@@ -48,10 +61,10 @@ test("confirmed authoring registers a scoped rule without formatting and later a
 	expect(scoped                                                                                                            ).toMatchObject({ writable: true, layer: "project" }              ) ;
 	expect(evaluateApproval(registry, { key: KEY, file: other }, resolveDocument).writable                                   ).toBe         (false                                             ) ;
 	expect(evaluateApproval(registry, { key: KEY.replace("colon>semicolon", "colon"), file: FILE }, resolveDocument).writable).toBe         (false                                             ) ;
-	expect(authoringGuide(registry, FILE, "typescript", resolveDocument).rules[0]                                            ).toMatchObject({ id: scoped.conventionId, scope: FILE, key: KEY }) ;
+	expect(authoringGuide(registry, FILE, "typescript", resolveDocument).rules.find(rule => rule.key === KEY)                ).toMatchObject({ id: scoped.conventionId, scope: FILE, key: KEY }) ;
 
-	const approval = await nativeApprovalRequest(root, FILE, KEY)                      ;
-	const result   = JSON.parse(await nativeApprovalChoice(root, approval, "approve")) ;
+	const approval = await traceStage("alignment preview", nativeApprovalRequest(root, FILE, KEY))                              ;
+	const result   = JSON.parse(await traceStage("alignment and fixed point", nativeApprovalChoice(root, approval, "approve"))) ;
 	expect(result                                 )    .toMatchObject({ written: true, fixedPoint: true }) ;
 	expect(readFileSync(join(root, FILE), "utf8") ).not.toBe         (SOURCE                             ) ;
 	expect(readFileSync(join(root, other), "utf8"))    .toBe         (SOURCE                             ) ;
@@ -95,4 +108,24 @@ test.each([[undefined, ""], ["\n", "\n\n"]] as const)("legacy registry path or b
 	await expect(handlers.commit(root, form, signal)).rejects.toThrow("provenance changed");
 	expect(approvalContext(root).registry.bundles?.size).toBe(0);
 	expect(readFileSync(registry, "utf8")).toBe(after);
+}, 60_000);
+
+test("a lost workspace after staging prevents publication and clears the stage", async () => {
+	const root     = fixture()                                       ;
+	const handlers = ruleApprovalHandlers()                          ;
+	const signal   = new AbortController().signal                    ;
+	const form     = await handlers.prepare(root, FILE, KEY, signal) ;
+	const folder   = join(root, ".boxbox", "approval-bundles")       ;
+	const result = await handlers.commit(root, form, signal, async () => {
+		expect(readdirSync(folder).some(name => name.startsWith(".stage-"))).toBe(true);
+		await Promise.resolve();
+		throw new Error("workspace lost");
+	}).catch(error => error);
+	expect(result).toBeInstanceOf(Error);
+	expect(result.message).toBe("workspace lost");
+
+	expect(readdirSync(folder)).toEqual([]);
+	expect(readFileSync(join(root, FILE), "utf8")).toBe(SOURCE);
+
+	expect(approvalContext(root).registry.bundles?.size).toBe(0);
 }, 60_000);

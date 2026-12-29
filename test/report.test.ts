@@ -95,7 +95,7 @@ describe("check report — safety checks", () => {
 				db                                                                                                                             ,
 			});
 
-			expect(report.conventions?.records                         ).toBe   (5                         ) ;
+			expect(report.conventions?.records                         ).toBe   (10                        ) ;
 			expect(report.conventions?.lookups.map(item => item.status)).toEqual(kinds.map(() => "unknown")) ;
 			expect(report.conventions?.counts.approved                 ).toBe   (0                         ) ;
 		} finally {

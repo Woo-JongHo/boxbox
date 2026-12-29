@@ -179,6 +179,25 @@ test("macOS production status enters the uncontended lockf child", () => {
 	expect(JSON.parse(child.stdout)).toMatchObject({ command: "status", state: "NOT_INVOKED", root: path });
 });
 
+test("a restricted process can lock without ps and cannot displace a live owner", () => {
+	const directory = root()                        ;
+	const lock      = join(directory, "probe.lock") ;
+	const saved     = process.env.PATH              ;
+	try {
+		process.env.PATH = directory;
+		const release = acquireProcessLock(directory, "probe");
+		expect(release).not.toBeNull();
+		const old = new Date(Date.now() - 10_000);
+		utimesSync(lock, old, old);
+		expect(acquireProcessLock(directory, "probe")).toBeNull();
+		release?.();
+		expect(existsSync(lock)).toBe(false);
+	} finally {
+		if (saved === undefined) delete process.env.PATH;
+		else process.env.PATH = saved;
+	}
+});
+
 test("status lock does not steal a fresh partial owner and recovers an old malformed owner", () => {
 	const path      = root         ()                         ;
 	const directory = lockDirectory(path                    ) ;
@@ -213,4 +232,32 @@ test("distinguishes check failures from check exceptions and preserves the child
 		expect(latest(path).childExitCode                                                                                                        )    .toBe     (0                              ) ;
 		expect(JSON.stringify(latest(path))                                                                                                      ).not.toContain("private diagnostics"          ) ;
 	}
+});
+
+test("dynamic discovery excludes only BoxBox stage and layout working files", () => {
+	const path   = root()                                                                                                             ;
+	const nonce  = "24518.04e06407-3a1b-401b-913d-656849d27362"                                                                       ;
+	const stage  = `.boxbox-stage.${nonce}.sample.ts`                                                                                 ;
+	const copies = [stage, `.boxbox-layout.before.${nonce}.${stage}`, `.boxbox-layout.after.${nonce}.sample.ts`]                      ;
+	const source = ["sample.ts", ".boxbox-stage.sample.ts", ".boxbox-layout.before.12.notes.ts", ".boxbox-stage.1.invalid.sample.ts"] ;
+
+	for (const name of [...copies, ...source]) writeFileSync(join(path, name), "const value = 1;");
+	const discovered = snapshot(path, "", {}, [], new Set(), true);
+	expect(Object.keys(discovered).sort()).toEqual(source.sort());
+	expect(Object.keys(snapshot(path)).sort()).toEqual([...copies, ...source].sort());
+});
+
+test("nested stage siblings are transient but a similarly named link remains visible", () => {
+	const path   = root()                                                            ;
+	const folder = join(path, "nested")                                              ;
+	const name   = ".boxbox-stage.31.04e06407-3a1b-401b-913d-656849d27362.sample.ts" ;
+	mkdirSync(folder);
+	writeFileSync(join(folder, "sample.ts"), "const value = 1;");
+	writeFileSync(join(folder, name), "const value = 2;");
+	symlinkSync(join(folder, "sample.ts"), join(path, name));
+
+	const discovered = snapshot(path, "", {}, [], new Set(), true);
+	expect(discovered[name]).toStartWith("symlink:");
+	expect(discovered["nested/sample.ts"]).toBeDefined();
+	expect(discovered["nested/" + name]).toBeUndefined();
 });

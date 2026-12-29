@@ -89,6 +89,9 @@ export interface FormatPipelineResult {
 }
 
 export interface FormatPipelineOptions {
+	/** Auto only. A group must intersect a new row of the current direct edit. */
+	readonly editedLines? : ReadonlySet<number>;
+	readonly countEditedLines? : (count: number) => void;
 	/** In-memory hook feedback only. Never include these excerpts in receipts. */
 	readonly collectComparisons? : (items: readonly Comparison[]) => void ;
 	readonly root                : string                                 ;
@@ -247,13 +250,16 @@ export async function runFormatPipeline(given: FormatPipelineOptions): Promise<F
 			expectedOutput = firstOutput;
 			comparisons = alignmentComparisons(display, initial.toString("utf8"), firstOutput.toString("utf8"), aligned.groups);
 		}
-		if (options.alignmentOnly && options.dryRun) {
+		if (options.alignmentOnly && (options.dryRun || options.countEditedLines)) {
 			const originalLines  = initial.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u)     ;
 			const candidateLines = firstOutput.toString("utf8").split(/\r\n|[\r\n\u2028\u2029]/u) ;
 
-			alignmentEdits = originalLines.flatMap((before, index) => before === candidateLines[index]
+			const edits = originalLines.flatMap((before, index) => before === candidateLines[index]
 				? []
 				: [{ line: index + 1, before, after: candidateLines[index]! }]);
+			if (options.dryRun) alignmentEdits = edits;
+			if (options.countEditedLines && canonicalChanged && !edits.length) throw new PipelineSafetyError("No changed lines for automatic alignment");
+			options.countEditedLines?.(edits.length);
 		}
 		if (options.alignmentOnly) await alignApproved(options, working, display);
 		else await cycle(options, working, display);

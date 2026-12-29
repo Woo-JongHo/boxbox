@@ -67,7 +67,7 @@ product/                         canonical product sources
     patterns/                    advisory nine-family catalog; never approval authority
     base/                        language surface-form data
     references/                  charter, grammar, readability contract and TS templates
-    presets/recommended/         public approved-rule DB (5 conventions, 10 examples, 5 decisions)
+    presets/recommended/         public approved-rule DB (10 conventions, 20 examples, 10 decisions)
   plugin/                        hand-authored plugin templates; edit here
   installer/                     npm installer, permanent launcher and host installation
   packages/cli/                  public CLI entry, host hook transport and package metadata
@@ -125,8 +125,8 @@ Spend it once per frozen candidate.
 
 ```bash
 bun install           # pins typescript@7 used by the TS scripts
-bun run test          # all suites (bun test --timeout 60000 — headroom for toolchain child-process integration tests)
-bun run check         # bun test --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh (same as CI)
+bun run test          # all suites (bun test --isolate --timeout 60000 — headroom for toolchain child-process integration tests)
+bun run check         # bun test --isolate --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh (same as CI)
 bun run pack:cli      # public CLI tarball → dist/ (isolated install tests need typescript@7.0.2 in the npm cache)
 bun run pack:node-artifact   # Node-only engine artifact tarball → dist/
 bun run pack:installer       # npm Codex installer candidate → dist/installer/

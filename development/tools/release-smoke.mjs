@@ -80,14 +80,35 @@ export function smokeCandidate(directory, expectedSha256) {
 		const engine = join(installation, "runtime/node_modules/boxbox");
 		report.launcherSha256 = createHash("sha256").update(readFileSync(launcher)).digest("hex");
 		const notice = readFileSync(join(engine, "THIRD_PARTY_NOTICES"), "utf8");
-		assert.match(notice, /^yaml 2\.9\.1 \(ISC\)\n\nCopyright Eemeli Aro/u, "Bundled yaml license notice is missing");
-		for (const identity of ["postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
+		assert.match(notice, /^yaml 2\.9\.1 \(ISC\)\n\nCopyright Eemeli Aro/mu, "Bundled yaml license notice is missing");
+		for (const identity of ["ws 8.23.4 (MIT)", "postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
 			assert.ok(notice.includes(identity), `Bundled license notice is missing: ${identity}`);
 		}
 		assert.equal(lstatSync(join(engine, "node_modules/yaml"), { throwIfNoEntry: false }), undefined, "The statically bundled yaml parser unexpectedly remained a runtime package dependency");
 		assert.equal(lstatSync(join(engine, "node_modules/postcss"), { throwIfNoEntry: false }), undefined, "The statically bundled postcss parser unexpectedly remained a runtime package dependency");
 		const cli = (args, statuses = [0]) => JSON.parse(run(process.execPath, [launcher, ...args, "--json"], options, statuses));
 		const python = run("python3", ["--version"], options);
+
+		// First-use checks must work before init and exercise the packaged command on each runner.
+		const bin = join(installation, "plugin/bin");
+		const version = process.platform === "win32"
+			? run("cmd.exe", ["/d", "/c", "boxbox.cmd", "--version"], { ...options, cwd: bin })
+			: run(join(bin, "boxbox"), ["--version"], options);
+		assert.equal(version, metadata.version, "Installed PATH launcher version mismatch");
+
+		const filename = "first use.ts";
+		const sample   = join(project, filename);
+		const source   = 'const name = "deploy";\nconst retries = 3;\nconst timeoutMs = 1000;\n';
+		writeFileSync(sample, source);
+		const first = cli(["check", "--source", "--file", filename], [1]);
+		assert.equal(first.formatReadiness.approvalEligible, true, "Default preset unavailable before init");
+		assert.equal(first.results[0].summary.misaligned, 1, "First-use table was not detected");
+		const preview = cli(["align", "--file", filename, "--dry-run"]);
+		assert.equal(preview.written, false, "First-use preview reported a write");
+		assert.equal(preview.alignmentEdits.length, 3, "First-use preview omitted approved rows");
+		assert.equal(readFileSync(sample, "utf8"), source, "First-use preview changed source");
+		assert.equal(existsSync(join(project, ".boxbox")), false, "First use created local configuration");
+		report.checks.push({ command: "first-use", version, initRequired: false, previewRows: preview.alignmentEdits.length });
 
 		cli(["init"]);
 		const doctor = cli(["doctor"]);
@@ -116,7 +137,35 @@ export function smokeCandidate(directory, expectedSha256) {
 		assert.equal(existsSync(join(lifecycle, ".boxbox")), false, "The read-only lifecycle wrote project-local evidence");
 		report.checks.push({ command: "installed-hook-lifecycle", cwd: "non-git-parent-workspace", events: ["SessionStart", "PreToolUse", "PostToolUse", "Stop"], projectEvidenceWritten: false, missingBaseline: false, hookError: false });
 
+		// Drive the shipped launcher twice. These process-level checks cannot establish native host acceptance.
+		for (const sequence of [1, 2]) {
+			const sessionId = "first-edit-" + sequence;
+			const file = join(lifecycle, "direct edit.ts");
+			const untouched = "\nfunction keep() {}\n\nconst b = 3;\nconst biggest = 4;\n";
+			const source = "const a = 1;\nconst longer = 2;\n" + untouched;
+			const edit = { tool_name: "Edit", tool_use_id: "edit-" + sequence, tool_input: { file_path: file } };
+			const optionsForEdit = { ...hookOptions, env: { ...environment, BOXBOX_MODE: "", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: environment.PLUGIN_DATA } };
+			const emit = (mode, name, input) => hookEvent(launcher, mode, { ...event(name, input), session_id: sessionId }, optionsForEdit);
+
+			writeFileSync(file, source);
+			emit("session", "SessionStart");
+			emit("approval", "UserPromptSubmit", { prompt: "Update the first setting." });
+			emit("pre", "PreToolUse", edit);
+			writeFileSync(file, source.replace("1;", "5;"));
+			emit("post", "PostToolUse", edit);
+			const expected = "const a      = 5 ;\nconst longer = 2 ;\n" + untouched;
+			assert.equal(readFileSync(file, "utf8"), expected, "Auto failed to isolate the changed group");
+			emit("stop", "Stop");
+			assert.equal(readFileSync(file, "utf8"), expected, "Stop changed source");
+			report.checks.push({ command: "direct-edit", sequence, automaticAlignment: true, untouchedGroupPreserved: true });
+		}
+
 		const examples = [
+			{ file: "ts-named-imports.ts", before: "import { read } from \"./io\";\nimport type { Settings } from \"./config\";\nimport { save } from \"./store\";\n", after: "import      { read     } from \"./io\"     ;\nimport type { Settings } from \"./config\" ;\nimport      { save     } from \"./store\"  ;\n" },
+			{ file: "ts-block-declarations.ts", before: "function configure(values: string[]) {\n\tconst key = values[0];\n\tconst enabled = key !== \"\";\n\tconst limit = values.length;\n}\n", after: "function configure(values: string[]) {\n\tconst key     = values[0]     ;\n\tconst enabled = key !== \"\"    ;\n\tconst limit   = values.length ;\n}\n" },
+			{ file: "ts-block-member-calls.ts", before: "function build(value: string) {\n\tconst key = value.trim();\n\tconst length = Number(key);\n\tconst active = Boolean(length);\n}\n", after: "function build(value: string) {\n\tconst key    = value.trim()       ;\n\tconst length = Number    (key   ) ;\n\tconst active = Boolean   (length) ;\n}\n" },
+			{ file: "ts-function-parameters.ts", before: "function save(\n\tid: number,\n\tlabel: string,\n\tenabled: boolean\n) {}\n", after: "function save(\n\tid      : number ,\n\tlabel   : string ,\n\tenabled : boolean\n) {}\n" },
+			{ file: "ts-function-parameters-defaults.ts", before: "function connect(\n\thost: string,\n\tport: number = 80,\n\tsecure: boolean = false\n) {}\n", after: "function connect(\n\thost   : string       ,\n\tport   : number  = 80 ,\n\tsecure : boolean = false\n) {}\n" },
 			{ file: "calls.ts", before: "const short = make(1);\nconst muchLonger = make(22);\nconst middle = make(333);\n", after: "const short      = make(1  ) ;\nconst muchLonger = make(22 ) ;\nconst middle     = make(333) ;\n" },
 			{ file: "assignments.py", before: "if enabled:\n  alpha = 1\n  much_longer = 22\n  mid = 333\n", after: "if enabled:\n  alpha       = 1\n  much_longer = 22\n  mid         = 333\n" },
 		];

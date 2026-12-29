@@ -12,6 +12,7 @@ public documentation lifecycle and evidence-retention policy; [repository layout
 
 | Question | Owning document |
 | --- | --- |
+| What must pass for 0.3.0? | [Release acceptance plan](0.3.0.md) |
 | What does the product do, and where should a change go? | [Architecture](architecture.md) |
 | How do I install the plugin? | [Installer README](../../product/installer/README.md) |
 | How do Write, Refactor, Align and Check differ? | [Workflow contract](../user/modes.md) |

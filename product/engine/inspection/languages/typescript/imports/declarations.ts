@@ -13,6 +13,7 @@ import type {
 import      { displayWidth          } from "@/engine/inspection/tables/display-width.ts"                            ;
 import      { preservesTokens       } from "@/engine/inspection/languages/typescript/core/16_token-preservation.ts" ;
 import type { ResultGroup           } from "@/engine/results/file-result.ts"                                        ;
+import type { TableGroup            } from "@/engine/inspection/languages/typescript/core/12_align.ts"              ;
 
 interface ParsedImport {
 	readonly head          : string             ;
@@ -235,24 +236,35 @@ function multiline(statement: ImportStatement): boolean {
 	return statement.startLine !== statement.endLine;
 }
 
-function importFinding(rows: readonly InspectedImport[], newline: string): readonly ResultGroup[] {
+function importTable(rows: readonly InspectedImport[], newline: string, suggestions: ResultGroup[]): TableGroup | undefined {
 	const ordinary = rows.filter(row => !row.inlineType);
-	if (ordinary.length === 0) {
-		return [];
-	}
+	if (ordinary.length === 0) return;
 
 	const multilineReason = "This multiline import was not compared because establishing its columns requires a structural layout change." ;
 	const verticalReason  = "This import was not compared because its named list must be opened across lines before alignment."            ;
 
 	const uninspected: Array<{ readonly row: InspectedImport; readonly reason: string }> = [];
 
-	let comparableRows = ordinary;
-	for (;;) {
-		const rendered   = renderSection(comparableRows.map(row => row.layout), newline);
+	const widthReason = "This import would exceed the horizontal alignment width limit.";
+	// A single binding cannot be split. Exclude it before its width forces unrelated rows vertical.
+	let comparableRows = ordinary.filter(row => {
+		if (multiline(row.statement) || row.layout.entries.length > 1 || displayWidth(compactLine(row.layout)) <= MAX_WIDTH) return true;
+		uninspected.push({ row, reason: widthReason });
+		return false;
+	});
+	while (comparableRows.length > 0) {
+		const rendered = renderSection(comparableRows.map(row => row.layout), newline);
 		const structural = comparableRows
 			.map((row, index) => ({ row, output: rendered[index]! }))
 			.filter(({ row, output }) => multiline(row.statement) ? row.statement.text !== output : output.includes(newline));
-		if (structural.length === 0) break;
+		if (structural.length === 0) {
+			const tooWide = comparableRows.filter(({ statement }, index) => !multiline(statement) && displayWidth(rendered[index]!) > MAX_WIDTH);
+			if (tooWide.length === 0) break;
+			uninspected.push(...tooWide.map(row => ({ row, reason: widthReason })));
+			const excluded = new Set(tooWide);
+			comparableRows = comparableRows.filter(row => !excluded.has(row));
+			continue;
+		}
 
 		uninspected.push(...structural.map(({ row }) => ({
 			row    ,
@@ -260,10 +272,9 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 		})));
 		const statements = new Set(structural.map(({ row }) => row.statement));
 		comparableRows = comparableRows.filter(row => !statements.has(row.statement));
-		if (comparableRows.length === 0) break;
 	}
 
-	const suggestions = uninspected.map(({ row: { statement }, reason }): ResultGroup => ({
+	suggestions.push(...uninspected.map(({ row: { statement }, reason }): ResultGroup => ({
 		kind      : "import-declarations" ,
 		context   : "SourceFile"          ,
 		depth     : 0                     ,
@@ -274,47 +285,47 @@ function importFinding(rows: readonly InspectedImport[], newline: string): reado
 		state     : "SUGGEST"             ,
 		edits     : 0                     ,
 		reason                            ,
-	}));
-	if (comparableRows.length === 0) {
-		return suggestions;
-	}
+	})));
+	if (comparableRows.length < 2) return;
 
 	const comparableRendered = renderSection(comparableRows.map(row => row.layout), newline)                                       ;
 	const comparable         = comparableRows.map(({ statement }, index) => ({ statement, rendered: comparableRendered[index]! })) ;
 	const first              = comparable[0]!                                                                                      ;
 
-	if (comparable.length < 2) {
-		return suggestions;
-	}
-
-	const edits = comparable.filter(row => row.statement.text !== row.rendered).length;
-	if (edits && comparable.some(({ statement, rendered }) => !preservesTokens(statement.text, rendered))) {
-		return suggestions;
-	}
+	// Render only changed physical rows. Exclude the CR of a CRLF pair from the replacement span.
+	const changed = comparable.filter(({ statement, rendered }) => statement.text !== rendered);
+	if (changed.some(({ statement, rendered }) => multiline(statement) || /[\r\n\u2028\u2029]/u.test(rendered) || !preservesTokens(statement.text, rendered))) return;
 
 	const startLine = first.statement.startLine            ;
 	const endLine   = comparable.at(-1)!.statement.endLine ;
-	return [...suggestions, {
-		kind    : "import-declarations" ,
-		context : "SourceFile"          ,
-		depth   : 0                     ,
-		startLine                     ,
-		endLine                       ,
-		rows      : comparable.length ,
+	return {
+		kind     : "import-declarations" ,
+		context  : "SourceFile"          ,
+		depth    : 0                     ,
+		vertical : 0                     ,
+		skipped  : []                    ,
+		startLine                    ,
+		endLine                      ,
+		rowCount : comparable.length ,
 		...(endLine - startLine + 1 !== comparable.length ? { rowLines: comparable.map(row => row.statement.startLine) } : {}),
-		axes  : Object.keys(TYPE_SCRIPT_IMPORT_AXES).filter(axis => axis !== "semicolon" || comparableRows[0]!.layout.terminator !== "") ,
-		state : edits ? "FIXABLE" : "PASS"                                                                                               ,
-		edits                                                                                                                            ,
-	}];
+		axes  : Object.keys(TYPE_SCRIPT_IMPORT_AXES).filter(axis => axis !== "semicolon" || comparableRows[0]!.layout.terminator !== ""),
+		edits : changed.map(({ statement, rendered }) => ({
+			start : statement.start                         ,
+			end   : statement.start + statement.text.length ,
+			text  : rendered                                ,
+		})),
+	};
 }
 
-export function inspectTypeScriptImports(source: SourceFile): readonly ResultGroup[] {
+/** Check and both write pipelines use the same AST-confirmed, token-preserving import rows. */
+export function collectTypeScriptImports(source: SourceFile, suggestions: ResultGroup[]): TableGroup[] {
 	const newline                       = source.text.includes("\r\n") ? "\r\n" : "\n" ;
-	const findings  : ResultGroup[]     = []                                           ;
+	const groups    : TableGroup[]      = []                                           ;
 	let rows        : InspectedImport[] = []                                           ;
 	let previousEnd : number | undefined                                               ;
 	const flush = () => {
-		findings.push(...importFinding(rows, newline));
+		const group = importTable(rows, newline, suggestions);
+		if (group) groups.push(group);
 		rows = [];
 		previousEnd = undefined;
 	};
@@ -333,7 +344,7 @@ export function inspectTypeScriptImports(source: SourceFile): readonly ResultGro
 			continue;
 		}
 		if (row.inlineType) {
-			findings.push({
+			suggestions.push({
 				kind      : "import-declarations"                                                           ,
 				context   : "SourceFile"                                                                    ,
 				depth     : 0                                                                               ,
@@ -353,5 +364,5 @@ export function inspectTypeScriptImports(source: SourceFile): readonly ResultGro
 		previousEnd = statement.end;
 	}
 	flush();
-	return findings;
+	return groups;
 }

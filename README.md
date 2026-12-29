@@ -20,20 +20,30 @@ const retries   = 3        ;
 const timeoutMs = 1000     ;
 ```
 
-The aligned example above is actual TypeScript engine output, and a test keeps it that way. Automatic writes are deliberately narrow today: a few approved rules, so most other patterns are reported, not changed. Names, values and execution order stay the same; corresponding syntax becomes easier to compare.
+The aligned example above is actual TypeScript engine output, and a test keeps it that way. The default preset allows automatic changes under ten approved rules. BoxBox reports uncovered patterns without changing them. Names, values and execution order stay the same; corresponding syntax becomes easier to compare.
 
 The product is **BoxBox**; core CLI, skill and plugin IDs are `boxbox` (confirmed on 2026-10-16). The public npm installer is [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin), installed with `npx boxbox-plugin`. See the [Windows plugin installation guide](product/installer/README.md).
 
 | What matters | BoxBox 0.2.8 |
 | --- | --- |
 | Deterministic language surfaces | TypeScript, Python, strict JSON and YAML 1.2 |
-| Default write approvals | 5 deliberately narrow conventions |
+| Default write approvals | 10 scoped rules |
 | Model calls from the engine and hooks | **0** |
 | npm download | **384,104 bytes** compressed; 607,186 bytes unpacked |
 
 BoxBox is not a general formatter and does not ask a model to decide whether bytes are preserved. The engine measures,
 plans, parses and verifies locally. The agent is used only for the work that actually needs judgment: Write, Refactor,
 and the optional read-only inspector.
+
+## Try BoxBox after installation
+
+Save just the three `Before` declarations above as `sample.ts` in a writable project. Ask your agent in order:
+
+1. “Check `sample.ts` with BoxBox. Which rows can be aligned?”
+2. “Preview the alignment without changing the file.”
+3. “Apply it and check again.” Expect the `After` result above and zero remaining misaligned groups.
+
+BoxBox checks TypeScript, Python, JSON, YAML and CSS. The default preset aligns selected TypeScript declarations, named imports and function parameters, plus simple Python assignments. JSON, YAML and CSS need project approval for automatic alignment. [See the first-run guide](docs/user/modes.md#first-check-and-alignment).
 
 ## Why a code grid?
 
@@ -81,8 +91,8 @@ Check and Format also accept repeated `--file` or bounded recursive `--directory
 formatter, Check verifies the final formatter-then-BoxBox bytes on working copies and keeps original-source findings
 separate from `canonical` verification. Batch formats are atomic per file and report completed writes if another file
 fails. Explicit Align applies approved independent groups and reports skipped ranges. Session hooks default to
-`auto` and provide advisory Write or Align feedback when the agent selects the workflow. Quiet records silently.
-Use `boxbox mode off` to disable inspection. Explicit `boxbox mode align` remains the opt-in post-edit write mode.
+`auto`. In the 0.3.0 candidate, Auto aligns approved groups touched by the current direct edit and rechecks the file.
+Quiet records silently. Use `boxbox mode check` for inspection only, `boxbox mode off` to disable it or `boxbox mode align` for file-wide approved alignment.
 See [workflow selection and verification limits](docs/user/modes.md).
 
 The 0.2.11 release candidate checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
@@ -108,7 +118,9 @@ Node.js 22.22.3 or later, npm, and the Codex or Claude Code CLI are required. Th
 npx boxbox-plugin
 ```
 
-Restart the host, select the BoxBox skill and ask it to check one file. Follow the [first check and alignment](docs/user/modes.md#first-check-and-alignment) to preview, apply and verify the example.
+Restart the host, review the BoxBox hooks and start a fresh session. Request a code change as usual. Default Auto checks matched edits without a skill command. The [first check and alignment](docs/user/modes.md#first-check-and-alignment) walkthrough is optional.
+
+For the 0.3.0 candidate, if Codex stays quiet after an edit, ask the agent to run `boxbox doctor --codex`. Check the project mode and review changed BoxBox hooks in `/hooks`. Start a new session after approval. A trusted status confirms permission. Actual delivery requires a matching edit and a hook receipt.
 
 Adding this repository as a Claude or Codex marketplace installs only the plugin, without the engine: commands stop with a setup message, and checks do not run: hooks do not block, and only the session hook prints that message. If you already did that, remove that registration first, using the lines for your host, then run the installer:
 
@@ -221,7 +233,7 @@ sources; `--copy` creates a managed copy. Development authoring hooks require se
 | Surface | Coverage |
 | --- | --- |
 | Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`, 0.2.11 candidate) |
-| Default preset write authorization | Five rules only: four TypeScript declaration shapes and Python simple assignments |
+| Default preset write authorization | Nine TypeScript rules and one Python assignment rule |
 | Development alignment engines | The same five languages; other line-engine languages were removed on 2026-10-22 |
 | TypeScript detection | TypeScript 7 AST tools and a table-kind registry |
 | JSON/YAML detection | Adjacent same-level runs of 3+ single-line scalar mapping entries |
@@ -234,7 +246,7 @@ The 0.2.11 candidate supports five languages. The table above records the four l
 
 Project configuration lives in `.boxbox/`. Configuration is resolved through Base → Preset → User → Project layers; safety invariants remain mandatory.
 
-The recommended preset contains five approved conventions, ten synthetic examples and five decisions: TypeScript top-level declarations of same-function calls, other calls, empty calls and simple values (2+ rows), and Python simple assignments (3+ rows). Research candidates are kept separately and are not automatically approved. See the [readability contract](product/rules/references/readability-contract.md) for the current rules and the [plugin skill](product/plugin/skills/boxbox/SKILL.md) for the agent workflow.
+The recommended preset contains 10 approved rules, 20 synthetic examples and 10 decisions. In `.ts` files, it covers selected top-level declarations (same-function calls, other calls, empty calls and simple values), simple declarations and selected calls inside blocks, and single-line named imports with semicolons (2+ compatible rows). It also covers function declarations with one parameter per line (3+ rows), with or without defaults. Python simple assignments require 3+ rows. Research candidates are kept separately and are not automatically approved. See the [readability contract](product/rules/references/readability-contract.md) for the current rules and the [plugin skill](product/plugin/skills/boxbox/SKILL.md) for the agent workflow.
 
 ## Development status
 

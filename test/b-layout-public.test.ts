@@ -158,7 +158,7 @@ describe("public B-layout boundaries", () => {
 		expect(readFileSync(path.target, "utf8")).toBe(source);
 	}, 60_000);
 
-	test("keeps a heterogeneous declaration key stable while denying its nested join subgroup", async () => {
+	test("withholds an approved block when an unapproved join subgroup overlaps its rows", async () => {
 		const source = [
 			"function install(args: string[]) {",
 			"\tconst root = rootOf(args);",
@@ -190,7 +190,10 @@ describe("public B-layout boundaries", () => {
 		expect(internalKey).not.toBe         (outerKey                                                 ) ;
 		expect(decision   )    .toMatchObject({ status: "unknown", writable: false }                   ) ;
 
-		await expect(runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approvals })).rejects.toThrow("approval denied");
+		expect(evaluateApproval(approvals.registry, { key: outerKey, file: path.file }, approvals.resolveDocument)).toMatchObject({
+			status: "approved", writable: true, conventionId: "ts-block-declarations",
+		});
+		await expect(runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approvals })).rejects.toThrow("rows overlap another detected group");
 		expect(readFileSync(path.target, "utf8")).toBe(source);
 	}, 60_000);
 

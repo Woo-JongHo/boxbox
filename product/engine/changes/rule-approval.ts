@@ -3,6 +3,7 @@ import      { lstatSync, readFileSync, realpathSync           } from "node:fs"  
 import      { join, resolve, sep                             } from "node:path"                                                               ;
 import      { API                                            } from "typescript/unstable/async"                                               ;
 import      { alignmentRequest                               } from "@/engine/changes/preview.ts"                                             ;
+import { parserFileSystem } from "@/engine/inspection/languages/typescript/core/15_load-source-file.ts";
 import      { collectFileGroups                              } from "@/engine/inspection/languages/typescript/core/12_align.ts"                 ;
 import      { approvalBundleName, INTERFACE_RULE, publishApprovalBundle } from "@/engine/rules/approval-bundle.ts"                              ;
 import type { ApprovalBundle                                 } from "@/engine/rules/approval-bundle.ts"                                         ;
@@ -46,10 +47,10 @@ function targetOf(workspace: string, file: string) {
 /** Prove that the suggested line triggers the actual compressed-member boundary, without writing a source file. */
 async function verifyCounterexample(root: string, file: string): Promise<void> {
 	const example = join(root, `.boxbox-rule-counterexample.${randomUUID()}.ts`);
-	const api = new API({ cwd: root, fs: {
+	const api = new API({ cwd: root, fs: parserFileSystem({
 		fileExists: path => resolve(path) === example ? true : undefined,
 		readFile: path => resolve(path) === example ? COUNTEREXAMPLE : undefined,
-	} });
+	}) });
 	try {
 		const state   = await api.updateSnapshot({ openFiles: [example] }) ;
 		const project = await state.getDefaultProjectForFile(example)      ;
@@ -140,7 +141,7 @@ export function ruleApprovalHandlers() {
 			pending.set(proposal.form, { workspace, file, proposal });
 			return proposal.form;
 		},
-		async commit(workspace: string, form: RuleApprovalForm, signal: AbortSignal): Promise<string> {
+		async commit(workspace: string, form: RuleApprovalForm, signal: AbortSignal, recheck?: () => Promise<void>): Promise<string> {
 			const entry = pending.get(form);
 			pending.delete(form);
 			if (!entry || entry.workspace !== workspace) throw new Error("Rule approval request is not outstanding for this workspace");
@@ -152,7 +153,7 @@ export function ruleApprovalHandlers() {
 				const fresh = await prepare(workspace, file, key, proposal.bundle.decision.date, signal);
 				if (fresh.form.digest !== form.digest || fresh.form.message !== form.message) throw new Error("The rule proposal changed. Request a fresh rule preview.");
 				return fresh.bundle;
-			}, () => assertFresh(workspace, file, proposal));
+			}, () => assertFresh(workspace, file, proposal), recheck);
 			return JSON.stringify({ command: "approve", file: proposal.file, key, digest: form.digest, bundle: publication.name, committed: true, sourceWritten: false, warnings: publication.warnings });
 		},
 	};

@@ -81,7 +81,11 @@ export function snapshotExclusions(root: string): ReadonlySet<string> {
 export const digest     = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex") ;
 
 export function captureSourceBaselines(root: string, directory: string, before: Snapshot, deadline = Infinity): void {
-	const listed = spawnSync("git", ["ls-files", "--cached", "-z", "--", "."], {
+	const files = Object.keys(before);
+	if (!files.length) return;
+	// Direct edits normally name one file. Avoid enumerating a large index for that case.
+	const paths = files.length <= 32 && files.every(file => file.length <= 256) ? files : ["."];
+	const listed = spawnSync("git", ["--literal-pathspecs", "ls-files", "--cached", "-z", "--", ...paths], {
 		cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024, timeout: 5_000,
 	});
 	if (listed.status !== 0) return;

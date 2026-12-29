@@ -119,13 +119,13 @@ describe("CLI", () => {
 
 		const exactKeys = typescript.value.columnSets.flatMap((set: { approvedKeys: string[] }) => set.approvedKeys);
 
-		expect(exactKeys.sort()                                                                                                         ).toEqual        (typescript.value.rules.map((rule: { key: string }) => rule.key).sort()   ) ;
-		expect(typescript.value.columnSets.filter((set: { approved: boolean }) => set.approved).map((set: { kind: string }) => set.kind)).toEqual        (["declaration-equals", "declaration-values", "declaration-call-envelope"]) ;
-		expect(Object.keys(typescript.value.axisNotes).length                                                                           ).toBeGreaterThan(30                                                                       ) ;
-		expect(python.code                                                                                                              ).toBe           (0                                                                        ) ;
-		expect(python.value.writeAuthorized                                                                                             ).toBe           (false                                                                    ) ;
-		expect(python.value.columnSets.some((set: { kind: string }) => set.kind === "assignments")                                      ).toBe           (true                                                                     ) ;
-		expect(python.value.axisNotes                                                                                                   ).toHaveProperty ("name"                                                                   ) ;
+		expect(exactKeys.sort()                                                                                                         ).toEqual        (typescript.value.rules.map((rule: { key: string }) => rule.key).sort()                                                          ) ;
+		expect(typescript.value.columnSets.filter((set: { approved: boolean }) => set.approved).map((set: { kind: string }) => set.kind)).toEqual        (["declaration-equals", "declaration-values", "declaration-call-envelope", "vertical-function-parameters", "import-declarations"]) ;
+		expect(Object.keys(typescript.value.axisNotes).length                                                                           ).toBeGreaterThan(30                                                                                                                              ) ;
+		expect(python.code                                                                                                              ).toBe           (0                                                                                                                               ) ;
+		expect(python.value.writeAuthorized                                                                                             ).toBe           (false                                                                                                                           ) ;
+		expect(python.value.columnSets.some((set: { kind: string }) => set.kind === "assignments")                                      ).toBe           (true                                                                                                                            ) ;
+		expect(python.value.axisNotes                                                                                                   ).toHaveProperty ("name"                                                                                                                          ) ;
 	});
 
 	test("check --expect-axis reports coverage and does not change the exit status", () => {

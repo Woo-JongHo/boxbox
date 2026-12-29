@@ -100,6 +100,52 @@ describe("plugin distribution contract", () => {
 		for (const description of published) for (const language of ["TypeScript", "Python", "JSON", "YAML", "CSS"]) expect(description).toContain(language);
 	});
 
+	test("first use separates default alignment, session diagnosis and usage reports", () => {
+		for (const host of ["claude", "codex"]) {
+			const description = String(parseJson(`plugin/.${host}-plugin/plugin.json`).description);
+			expect(description).toContain("Default alignment covers selected TypeScript declarations and Python assignments");
+		}
+
+		const skill = read("plugin/skills/boxbox/SKILL.md");
+
+		const discovery = skill.slice(skill.indexOf("## First request"), skill.indexOf("## Choose"));
+
+		expect(discovery).toContain("doctor --codex --json"     ) ;
+		expect(discovery).toContain("checks.codexHooks.delivery") ;
+		expect(discovery).toContain("preview only"              ) ;
+
+		expect(discovery).not.toContain("monitor --project");
+
+		for (const path of ["README.md", "README.ko.md", "README.zh-CN.md"]) {
+			const guide = read(path);
+			expect(guide).toContain("`sample.ts`");
+			expect(guide).toContain("docs/user/modes.md#first-check-and-alignment");
+		}
+	});
+
+	test("workflow instructions ship beside a compact skill and resolve their links locally", () => {
+		const folder = "plugin/skills/boxbox"     ;
+		const entry  = read(`${folder}/SKILL.md`) ;
+		const topics = [
+			["authoring", "axisExpectation"],
+			["inspection", "request_alignment_approval"],
+			["reporting", "alignmentEdits"]
+		] as const;
+
+		expect(Buffer.byteLength(entry)).toBeLessThan(14_000);
+		expect(entry).toContain("request_rule_approval");
+		for (const [name, marker] of topics) {
+			const path = `references/${name}.md`   ;
+			const body = read(`${folder}/${path}`) ;
+			expect(entry)    .toContain(`](${path})`) ;
+			expect(entry).not.toContain(marker      ) ;
+			expect(body )    .toContain(marker      ) ;
+			for (const [, link] of body.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/gu)) {
+				expect(existsSync(join(ROOT, folder, "references", link))).toBe(true);
+			}
+		}
+	});
+
 	test("the plugin folder does not drift from the single source", () => {
 		expect(pluginDrift()).toEqual([]);
 	});

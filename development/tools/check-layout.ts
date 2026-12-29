@@ -14,7 +14,7 @@ const ADAPTER_CATEGORIES = new Map([
 ]);
 const NUMBERED_FOLDERS: ReadonlyMap<string, readonly [number, number]> = new Map([
 	["typescript/tools", [0, 10]],
-	["typescript/core", [11, 17]],
+	["typescript/core", [11, 18]],
 	["python/tools", [0, 2]],
 	["python/core", [3, 9]],
 ]);

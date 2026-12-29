@@ -39,6 +39,11 @@ To test a local candidate before publication, use the absolute installer tarball
 npm.cmd exec --yes --package 'C:\path\to\boxbox-plugin-<version>.tgz' -- boxbox
 ```
 
+Before changing host registration, the installer runs a real TypeScript preview using the permanent launcher
+and a private temporary folder. It checks the parser, preset approval, three proposed edits, convergence and
+unchanged input. A failed preview stops installation before registration of that host. The test does not grant
+hook trust or exercise live host events. The diagnostic `--engine-only` path skips this host-installation check.
+
 ## If you added the marketplace first
 
 Adding this repository as a Claude or Codex marketplace installs the plugin without an engine. The installer refuses to replace a same-named marketplace from another source, so remove that registration first, then rerun the installer. Removing a marketplace also removes its plugins, so only do this for a registration that points at this repository. Run the lines for your host:
@@ -101,14 +106,19 @@ the intended marketplace root, version, cached manifest and engine paths to agre
 ambiguous plugin scope is refused. Older installer archives do not gain these checks: use the documented exact plugin
 and marketplace removal commands below before reinstalling an older archive for rollback. Restart Claude after a change.
 
-Restart each selected host. In Codex, select the BoxBox `boxbox` skill in the picker; in Claude Code, select the installed
-BoxBox skill from its skill list. Name one TypeScript or Python file and request a read-only check first. The
+Restart each selected host and review the hooks below. In a fresh session, request an ordinary code change.
+No skill selection or mode command is needed for default automatic inspection. The optional
 [first check and alignment](https://github.com/Woo-JongHo/boxbox/blob/main/docs/user/modes.md#first-check-and-alignment)
 walkthrough uses one TypeScript sample from inspection through preview and verification.
 
 For automatic checks, review the current hook definitions in your host. In Codex, use `/hooks` to review and explicitly
 trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
 Start a fresh session after enabling hooks. A successful CLI check does not establish hook delivery.
+
+The 0.3.0 candidate queries only the BoxBox marketplace and checks the installed version and source.
+It leaves disabled registrations untouched and refuses to replace foreign or shared registrations.
+For troubleshooting, run the installed launcher with `doctor --codex --json` from the target project.
+This reads hook registration and trust. Confirm delivery separately using a fresh session and actual edit receipts.
 
 ### Codex hook approval recovery
 
@@ -138,8 +148,9 @@ upstream report. Reinstallation changes the plugin fingerprint again, so it is a
 first response.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
-including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters default to
-read-only inspection, store receipts in host plugin data, and refuse a hook when the host omits its data directory.
+including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters store receipts in host plugin data and refuse a hook when the host omits its data directory.
+In 0.3.0 Auto, direct edits can align changed, approved groups and trigger reinspection. Competing formatters,
+uncertain scope and unmatched events do not authorize automatic writes.
 An explicit `boxbox mode align` enables only approved horizontal alignment after matched PostToolUse calls, followed
 by reinspection; `check` and `refactor` keep hooks read-only, `off` skips inspection, and Stop never writes source.
 SessionStart registers the session without scanning the launch directory. PreToolUse resolves target project scopes

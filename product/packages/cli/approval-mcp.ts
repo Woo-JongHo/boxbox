@@ -1,3 +1,4 @@
+import { codexWorkspace, type WorkspaceBinding } from "./codex-workspace.ts";
 import      { randomUUID         } from "node:crypto"                                ;
 import      { isAbsolute         } from "node:path"                                  ;
 import      { fileURLToPath      } from "node:url"                                   ;
@@ -31,7 +32,7 @@ export interface RuleApprovalForm {
 
 export interface RuleApprovalHandlers {
 	prepare(root: string, file: string, key: string, signal: AbortSignal): Promise<RuleApprovalForm>;
-	commit(root: string, form: RuleApprovalForm, signal: AbortSignal): Promise<string>;
+	commit(root: string, form: RuleApprovalForm, signal: AbortSignal, recheck?: () => Promise<void>): Promise<string>;
 }
 
 const parameters = {
@@ -115,7 +116,7 @@ function formChoice(value: unknown): Choice | undefined {
 /** The local host owns stdio. Decisions arrive on its outstanding form request, never in tool arguments. */
 export async function runApprovalMcp(prepare: Prepare, decide: Decide, current = "0.0.0", transport: Transport = {
 	input: process.stdin, output: process.stdout, deadlineMs: 30_000,
-}, rule?: RuleApprovalHandlers): Promise<number> {
+}, rule?: RuleApprovalHandlers, bind = codexWorkspace): Promise<number> {
 	const lines = createInterface({ input: transport.input, crlfDelay: Infinity })                                   ;
 	const send  = (message: object) => transport.output.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n") ;
 	const error = (id: Id | null, code: number, message: string) => send({ id, error: { code, message } })           ;
@@ -147,15 +148,19 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, current =
 	}
 
 	async function call(id: Id, params: unknown, signal: AbortSignal): Promise<void> {
+		let binding: WorkspaceBinding | undefined;
 		try {
 			const { file, key, isRule } = inputOf(params, rule);
-			const ruleFallback = "Rule approval requires a supported host form and a stable workspace. No rule was approved; request a new approval in the host session.";
-			if (isRule && (!roots || !form)) {
+			if (isRule && !roots && form && object(params)) {
+				binding = await bind(params._meta, signal).catch(() => undefined);
+			}
+			const ruleFallback = "No rule was approved. Continue with read-only Check. Register a rule only with one stable local workspace and an interactive host form.";
+			if (isRule && ((!roots && !binding) || !form)) {
 				const missing = [roots ? undefined : "workspace roots", form ? undefined : "interactive form"].filter(Boolean);
-				send({ id, result: textResult(`This host does not advertise ${missing.join(" or ")}. ${ruleFallback}`) });
+				send({ id, result: textResult(`This host does not advertise ${missing.join(" or ")}. ${ruleFallback} Do not retry on this connection.`) });
 				return;
 			}
-			const root = roots && form ? workspace(await exchange("roots/list", {}, signal)) : undefined;
+			const root = binding ? await binding.read() : roots && form ? workspace(await exchange("roots/list", {}, signal)) : undefined;
 			if (signal.reason instanceof WorkspaceChanged) throw signal.reason;
 			if (signal.aborted) return;
 			if (!root) {
@@ -177,11 +182,14 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, current =
 					send({ id, result: textResult(choice === "keep-preview" ? "Rule approval declined; nothing was approved." : ruleFallback) });
 					return;
 				}
-				const current = workspace(await exchange("roots/list", {}, signal));
+				const current = binding ? await binding.read() : workspace(await exchange("roots/list", {}, signal));
 				if (signal.reason instanceof WorkspaceChanged) throw signal.reason;
 				if (signal.aborted) return;
 				if (current !== root) { send({ id, result: textResult(ruleFallback) }); return; }
-				const summary = await rule.commit(root, request, signal);
+				const bound = binding;
+				const summary = bound ? await rule.commit(root, request, signal, async () => {
+					if (await bound.read() !== root) throw new WorkspaceChanged("Host workspace changed. No rule was approved.");
+				}) : await rule.commit(root, request, signal);
 				if (!transport.output.destroyed && !transport.output.writableEnded) send({ id, result: textResult(summary) });
 				return;
 			}
@@ -202,7 +210,7 @@ export async function runApprovalMcp(prepare: Prepare, decide: Decide, current =
 			if (signal.reason instanceof WorkspaceChanged) {
 				if (!transport.output.destroyed && !transport.output.writableEnded) send({ id, result: textResult("Host workspace changed. No rule was approved; request a new preview.", true) });
 			} else if (!signal.aborted) send({ id, result: textResult(failure instanceof Error ? failure.message : String(failure), true) });
-		}
+		} finally { binding?.close(); }
 	}
 
 	for await (const line of lines) {

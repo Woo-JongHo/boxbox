@@ -12,7 +12,7 @@ unapproved. [FORMAT1](plan.md#planned-scope-expansion--format1-json-and-yaml) re
 | Item | Implementation baseline | Real support verdict |
 |---|---|---|
 | Languages | TypeScript, Python, JSON, YAML, CSS | all five enter Check, Guide, Align and Format through the shared CLI; CSS is bounded to PostCSS-classified adjacent single-line declarations |
-| Default write approvals | TypeScript, Python | the recommended preset contains five approved rules and ten examples; JSON/YAML/CSS writes require a complete separately supplied applicable approval proof and otherwise refuse. Issue #26's additional TypeScript detection and authoring guidance does not add approved rules or widen automatic fixes |
+| Default write approvals | TypeScript, Python | the 0.3.0-rc.7 recommended preset contains ten approved rules and twenty examples; JSON/YAML/CSS writes require a complete separately supplied applicable approval proof and otherwise refuse. Issue #26's additional TypeScript detection and authoring guidance does not add approved rules or widen automatic fixes |
 | Runtime | Node >=22.22.3 with npm | measured Node 22.22.3 on macOS/WSL and 24.12.0 on native Windows; Bun stays a development and build tool |
 | OS | macOS, native Windows and Linux/WSL candidate verification | clean CI `ebfe6a…` passed six host lifecycle cells; Linux/Windows hosted smoke passed and hosted macOS smoke is queued |
 | Hosts | Codex and Claude Code | `boxbox-plugin@0.2.8` has clean isolated published-registry installation for both hosts, native macOS and Windows engine journeys, and Windows Claude exec-form hook acceptance; authenticated Claude inference still has a separate evidence gate |

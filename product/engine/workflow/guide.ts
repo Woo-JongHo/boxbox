@@ -8,6 +8,7 @@ import      {
                                      } from "@/engine/rules/authoring-guide.ts"                              ;
 import      { resolveConfig          } from "@/engine/operations/config.ts"                                  ;
 import      { AXIS_NOTES, KIND_AXES  } from "@/engine/inspection/languages/typescript/core/13_grid-kinds.ts" ;
+import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/inspection/languages/typescript/imports/declarations.ts" ;
 import type { FileWorkflowRequest    } from "@/engine/workflow/file-request.ts"                              ;
 import      { CommandError           } from "@/engine/workflow/file-request.ts"                              ;
 import      { approvalContext        } from "@/engine/rules/approval-context.ts"                             ;
@@ -34,7 +35,11 @@ export async function guideFile(parsed: FileWorkflowRequest, root: string) {
 			return output;
 		}
 		const approvedKeys = advice.rules.map(rule => rule.key);
-		const sets = parsed.language === "typescript" ? columnSetGuide(KIND_AXES, AXIS_NOTES, approvedKeys)
+		const sets = parsed.language === "typescript" ? columnSetGuide(
+			{ ...KIND_AXES, "import-declarations": { gap: Object.keys(TYPE_SCRIPT_IMPORT_AXES), insert: [] } },
+			{ ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES }                                                     ,
+			approvedKeys
+		)
 			: parsed.language === "python" ? pythonColumnSetGuide(approvedKeys)
 			: parsed.language === "css" ? cssColumnSetGuide(approvedKeys)
 			: { columnSets: [], axisNotes: {} };

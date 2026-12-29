@@ -2,8 +2,8 @@
 
 BoxBox helps an agent compose code as comparable rows and columns, then checks the result. Choose a workflow by the
 change you want to permit. The public engine checks and has alignment implementations for TypeScript, Python, strict
-JSON, YAML 1.2 and CSS. Write authorization remains rule-specific; the default preset contains only a few approved
-TypeScript and Python rules. CSS writes require complete applicable project approval proof.
+JSON, YAML 1.2 and CSS. Write authorization remains rule-specific; the default preset contains nine TypeScript rules and one
+Python rule. CSS writes require complete applicable project approval proof.
 
 | Workflow | Use it for | Who changes the file? |
 |---|---|---|
@@ -36,7 +36,12 @@ invocation selects Write for the target's auto mode without requiring the agent 
 The post-tool hook checks changed files and Stop rechecks the watched projects. Project settings and approval requests
 remain scoped to their actual projects, even when the host starts in a parent workspace.
 
-Recognized read-only commands do not create source baselines. Shell commands may write to paths that are not visible
+Recognized read-only commands do not create source baselines. Literal read batches may use separate lines.
+On Unix, common queries such as `find . -name file.ts`, `nl -ba file.ts`, `wc -l file.ts` and `shasum -a 256 file.ts` qualify.
+A literal trailing `2>/dev/null` is allowed on Unix. Other redirects, expansions, unknown stages and unguarded Git diffs still require conservative inspection.
+For a read-only diff use `git diff --no-ext-diff --no-textconv -- file.ts`.
+The private coverage marker distinguishes shell uncertainty, missing before-state, remote tools and
+unknown tool scopes without storing arguments. Shell commands may write to paths that are not visible
 in their input, so BoxBox snapshots identified project scopes and literal standalone write targets within the hook
 budget. An unresolved scope is reported as incomplete, with a deduplicated session notice if any such tools occurred. Run an
 explicit check on other affected files. A missing before-state is never reconstructed from only the post-tool state.
@@ -49,12 +54,55 @@ and explicit edit targets still use the project's inspection rules.
 
 ## First check and alignment
 
-During normal coding in Auto, BoxBox can ask the assistant to offer a preview after the current task, once per
-host installation data directory. A direct edit must have a single approved alignment candidate. BoxBox verifies the horizontal whitespace
-changes on a working copy before requesting the offer. Viewing the preview leaves the source intact. Applying it
-uses the existing approval flow.
+After installation, ask “Which rows can BoxBox align in this file?” for a read-only check. Ask “Preview the spacing changes” to see a diff. A preview needs permission to create a temporary lock beside the file. If the directory is read-only, use the source check alone. For a repeatable exercise, use the three-step walkthrough below.
 
-After installation, restart your host and select the BoxBox skill. In a project folder, save the `Before` lines from the
+Once the host accepts the hooks, start a fresh session and request an ordinary code change.
+Auto supplies writing guidance and checks matched edits without requiring a skill invocation or a mode command.
+In the 0.3.0 candidate, Auto aligns approved groups touched by the current direct Write, Edit, MultiEdit or
+apply_patch call, then rechecks the file. This can change horizontal spacing on other rows of the same group.
+An unrelated group in the same file stays unchanged. Automatic alignment needs external host data, matching
+pre/post tool events and a new row fingerprint. Moved or duplicate rows, deletions alone, ambiguous scopes,
+shell edits, missing before-state and detected competing formatters receive inspection only. Fingerprint capture
+is bounded to 1 MiB and 20,000 rows per file and 40,000 rows per call. Existing mode choices are preserved.
+
+Ask “Is BoxBox working in this Codex session?” to run `boxbox doctor --codex` in the project. Interpret the signals separately.
+
+| Signal | What it tells you |
+|---|---|
+| Mode | Which behavior the project requests. Auto alone cannot confirm activity. |
+| Hook registration and trust | Whether Codex reports all five hooks and allows them to run. Review changed hooks in `/hooks` and start a new session after approval. |
+| Current session | `checks.codexHooks.delivery` in JSON summarizes recent evidence for this project and session, bounded to 20 records. A registration lookup can fail even when a receipt exists. Missing evidence leaves delivery unconfirmed. |
+| Applied change | Verify the corresponding edit and source diff. A check can finish without changing any code. |
+
+In Codex, `checks.codexHooks.registrationOk` reports trust for all five events. The separate
+`delivery` summary reads at most 20 recent receipts for the active project and session. It excludes missing or mismatched engine versions and marks the sample incomplete. It counts file checks
+(including repeat checks) and individual automatic edits. A registered session alone does not confirm delivery.
+The Codex check succeeds only with an enabled mode, trusted registration, observed delivery and no known gap
+in that sample. A successful check does not imply any file was changed. A standalone terminal without a session
+ID cannot confirm delivery. Run plain `doctor` for runtime checks alone.
+
+With complete delivery evidence and unknown registration, `doctor --codex` reports `partial`.
+The command retains a nonzero exit status. `registrationAccessDenied` indicates an explicit permission
+error. Missing receipts, coverage gaps and known disabled or untrusted hooks remain `not-ready`.
+
+A sandbox can prevent `doctor` from starting a nested Codex app-server. If registration is `unknown`
+while delivery is `observed`, inspect the five BoxBox entries in the host's `/hooks` view. Compare the
+session's `alignedEdits` with the actual diff. Keep the combined diagnostic unresolved until both checks
+succeed. Do not relax sandbox permissions or reinstall just to clear an unknown registration result.
+
+For a shell scope warning, check known changed paths with `boxbox check --source --file <path>`.
+A check without `--source` can invoke a configured formatter. A shell command can affect additional files,
+so a successful check of a single path does not prove full coverage.
+
+Rule registration requires an interactive host form and a stable workspace. When MCP roots are absent,
+the installed macOS Codex adapter can query the same profile’s local app-server for the live thread.
+It requires one local environment with one runtime workspace root matching the thread and server working
+directories. It checks again after assent and before publication. Multiple roots, detached threads,
+unavailable sockets and unsupported hosts fall back to inspection. Never substitute a path or retry
+a failed roots lookup through another channel. This compatibility path was exercised with Codex 0.180.0.
+It trusts the local account, its private Codex daemon and host-supplied thread metadata.
+
+For an optional manual walkthrough, select the BoxBox skill. In a project folder, save the `Before` lines from the
 [README example](../../README.md) as `sample.ts`. Try these requests in order.
 
 1. “Use BoxBox to check `sample.ts` and tell me which rows can be aligned.” Expect one misaligned group with a preset
@@ -68,6 +116,14 @@ original lines and `+` for the proposed or applied lines. A Check with missing a
 and reason. If the launcher cannot start, ask the agent to run BoxBox `doctor` and report the setup issue.
 
 ## Start with an existing file
+
+In `.ts` files, try two or more single-line named imports ending in semicolons, a group of
+compatible declarations inside a function, or a function declaration with at least three
+parameters written one per line. Parameter groups with and without defaults have separate
+rules. BoxBox keeps line breaks, indentation and tokens intact. Auto only aligns approved
+groups touched by your direct edit. Ask for an Align preview to compare existing groups
+across the file. If no group is approved, Check may offer a read-only comparison through
+`formatReadiness.previewArgs`. It leaves the file and its approval status unchanged.
 
 Try “Use BoxBox to show me what could be easier to read in this file.” With one clear target,
 the agent checks it first. If several files are plausible, it asks you to choose. The result
@@ -284,7 +340,7 @@ The session mode controls how hooks respond to the workflow you request.
 
 | Mode | Hook behavior |
 |---|---|
-| `auto` | Dynamic sessions flag new or changed rows after edits even if the agent skipped the guide. Explicit Quiet records findings silently. Align requests provide advice. |
+| `auto` | In Write, align approved groups touched by this direct edit and recheck. Quiet records silently. Inferred Align provides advice. |
 | `off` | Skip inspection |
 | `check` | Record inspections without changing source |
 | `align` | After a matched tool call, attempt approved horizontal-only alignment and inspect again; Stop remains read-only |
@@ -313,9 +369,9 @@ advisory notes. In automatic Write and Align, edit notes cover groups that inter
 session. Auto stores a private baseline copy of tracked supported files in the hook data folder to compare rows.
 In a project without Git, row notes cover new files. Routine inspection receipts stay in local hook data.
 During dynamic host sessions, the agent reports changes and outstanding findings in normal conversation. Confirmed alignment and inspection outcomes are supplied as factual context for the agent; repeated
-checks of the same source and routine reads remain quiet. Explicit-root integrations retain the compact alignment
-summary with affected folders, files and changed lines. Replacing a line contributes one addition and one removal
-to the displayed diff counts. Supported terminals color these counts; set `NO_COLOR` or `BOXBOX_COLOR=0` for plain output. Stop records its read-only check without repeating the summary. Off skips snapshots and
+checks of the same source and routine reads remain quiet. Alignment summaries count the lines and files whose spacing changed.
+A separate sentence describes remaining groups, including untouched ones. Auto reports the first relevant range and suppresses repeated layout reminders at the same location during a session. Use `check --source` for all ranges. Machine-readable receipts keep their original states.
+Stop records its read-only check without repeating the summary. Off skips snapshots and
 inspection. After turning Off back on, start a fresh session to receive edit notes.
 
 Run these commands through the host's configured plugin launcher if `boxbox` is unavailable in a separate terminal.
@@ -392,6 +448,5 @@ unsupported findings. Quiet and Align workflows stay silent at this gate, and th
 groups is not a whole-file style certificate. The agent reports refused and unsupported regions, relevant tests and any
 checks not run. Structural changes require behavior verification and performance evidence when the changed work warrants it.
 
-Plugin hooks inspect session changes after matched tool calls and at session boundaries. Their default is read-only;
-only an explicit `align` session mode enables the approved PostToolUse alignment path described above. For installation,
+Plugin hooks inspect session changes after matched tool calls and at session boundaries. Auto limits writes to touched approved groups. Explicit `align` uses the full file. Stop is read-only. For installation,
 see [the main README](../../README.md).

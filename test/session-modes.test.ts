@@ -173,15 +173,15 @@ test("align records actual changed lines from the approved callback and rechecks
 	const record       = latest(value)                                                                                                                      ;
 	const changedLines = source.split("\n").filter((line, index) => line !== readFileSync(join(value.root, "sample.ts"), "utf8").split("\n")[index]).length ;
 	expect(output.decision).toBeUndefined();
-	expect(record                                                               ).toMatchObject  ({ mode: "align", state: "PASS", automaticFixPerformed: true, aligned: [{ file: "sample.ts", edits: changedLines }] }) ;
-	expect(record.checked[0]?.result.summary.misaligned                         ).toBe           (0                                                                                                                   ) ;
-	expect(Number(trace(value).find(item => item.operation === "summary")?.file)).toBeGreaterThan(changedLines                                                                                                        ) ;
-	expect(trace(value).filter(item => item.operation === "inspect")            ).toHaveLength   (2                                                                                                                   ) ;
-	expect(output.systemMessage                                                 ).toContain      (`Code     ${changedLines} lines changed (+${changedLines} / −${changedLines})`                                      ) ;
-	expect(output.systemMessage                                                 ).toContain      ("Folders  1 affected"                                                                                               ) ;
-	expect(output.systemMessage                                                 ).toContain      ("Files    1 updated"                                                                                                ) ;
-	expect(hook(value, "stop", "align")                                         ).toEqual        ({}                                                                                                                  ) ;
-	expect(baseline(value)                                                      ).toBe           (before                                                                                                              ) ;
+	expect(record                                                               )    .toMatchObject  ({ mode: "align", state: "PASS", automaticFixPerformed: true, aligned: [{ file: "sample.ts", edits: changedLines }] }) ;
+	expect(record.checked[0]?.result.summary.misaligned                         )    .toBe           (0                                                                                                                   ) ;
+	expect(Number(trace(value).find(item => item.operation === "summary")?.file))    .toBeGreaterThan(changedLines                                                                                                        ) ;
+	expect(trace(value).filter(item => item.operation === "inspect")            )    .toHaveLength   (2                                                                                                                   ) ;
+	expect(output.systemMessage                                                 )    .toContain      (`Aligned spacing on ${changedLines} lines in 1 file.`                                                               ) ;
+	expect(output.systemMessage                                                 ).not.toContain      ("lines changed"                                                                                                     ) ;
+	expect(output.systemMessage                                                 )    .toContain      ("in 1 file."                                                                                                        ) ;
+	expect(hook(value, "stop", "align")                                         )    .toEqual        ({}                                                                                                                  ) ;
+	expect(baseline(value)                                                      )    .toBe           (before                                                                                                              ) ;
 }, 60_000);
 
 test("conversational feedback reports confirmed alignment without a routine warning", () => {
@@ -201,38 +201,16 @@ test("conversational feedback reports confirmed alignment without a routine warn
 	expect(JSON.stringify(record)).not.toContain("before"                                                     ) ;
 	expect(JSON.stringify(record)).not.toContain("comparisons"                                                ) ;
 	expect(output.systemMessage).toBeUndefined();
-	expect(JSON.stringify(output)               ).toContain(`Confirmed alignment: 1 files, ${record.aligned[0]?.edits} lines changed`) ;
+	expect(JSON.stringify(output)               ).toContain(`Aligned spacing on ${record.aligned[0]?.edits} lines in 1 file.`        ) ;
 	expect(hook(value, "post", "align", { env })).toEqual  ({}                                                                       ) ;
 	expect(hook(value, "stop", "align", { env })).toEqual  ({}                                                                       ) ;
 }, 60_000);
 
-test("alignment summaries style diff counts on Codex terminals and retain plain-text fallbacks", () => {
-	const script = `
-import { alignmentSummary } from ${JSON.stringify(modulePath("engine/results/feedback.ts"))};
-delete process.env.NO_COLOR;
-const aligned = [{ file: "src/sample.py", edits: 2 }];
-const styled = alignmentSummary(aligned);
-process.env.NO_COLOR = "1";
-const noColor = alignmentSummary(aligned);
-delete process.env.NO_COLOR;
-process.env.TERM = "dumb";
-const dumb = alignmentSummary(aligned);
-delete process.env.PLUGIN_DATA;
-process.env.TERM = "xterm-256color";
-const otherHost = alignmentSummary(aligned);
-console.log(JSON.stringify({ styled, noColor, dumb, otherHost }));
-`;
-	const run = spawnSync(process.execPath, ["-e", script], {
-		encoding: "utf8",
-		env: { ...process.env, PLUGIN_DATA: "/boxbox-test", TERM: "xterm-256color", BOXBOX_COLOR: "1" },
-	});
-	expect(run.status, run.stderr).toBe(0);
-
-	const { styled, noColor, dumb, otherHost } = JSON.parse(run.stdout);
-	expect(styled   ).toContain("\x1b[32m+2\x1b[0m / \x1b[31m−2\x1b[0m") ;
-	expect(noColor  ).toContain("(+2 / −2)"                            ) ;
-	expect(dumb     ).toBe     (noColor                                ) ;
-	expect(otherHost).toBe     (noColor                                ) ;
+test("spacing summaries count physical lines without implying additions or removals", async () => {
+	const { alignmentSummary } = await import("@/engine/results/feedback.ts");
+	expect(alignmentSummary([])).toBeUndefined();
+	expect(alignmentSummary([{ file: "src/private.py", edits: 1 }])).toBe("[boxbox] Aligned spacing on 1 line in 1 file.");
+	expect(alignmentSummary([{ file: "a.ts", edits: 1 }, { file: "b.ts", edits: 2 }])).toBe("[boxbox] Aligned spacing on 3 lines in 2 files.");
 });
 
 test("unapproved align callbacks preserve bytes and keep failed Bash feedback advisory", () => {
@@ -261,7 +239,7 @@ test("a completed approved file and a refused file retain their separate outcome
 	expect(record.checked.find(item => item.file === "unapproved.py")?.result.summary.misaligned)    .toBeGreaterThan(0                                                                                           ) ;
 	expect(readFileSync(join(value.root, "approved.py"), "utf8")                                ).not.toBe           (SOURCE                                                                                      ) ;
 	expect(readFileSync(join(value.root, "unapproved.py"), "utf8")                              )    .toBe           (DENIED                                                                                      ) ;
-	expect(output.systemMessage                                                                 )    .toContain      ("Files    1 updated"                                                                        ) ;
+	expect(output.systemMessage                                                                 )    .toContain      ("in 1 file."                                                                                ) ;
 }, 60_000);
 
 test("align Stop reports findings without calling the writer or blocking", () => {
@@ -306,7 +284,7 @@ test("a concurrent other-file write is not blessed by an approved alignment's ha
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
 	const output = hook(value, "post", "align", { scenario: "other-file-drift" });
 	expect(JSON.stringify(output)).toContain("Source changed during alignment");
-	expect(output.systemMessage).toContain("Files    1 updated");
+	expect(output.systemMessage).toContain("in 1 file.");
 	expect(output.decision).toBeUndefined();
 	expect(records(value)                                         )    .toEqual([]                        ) ;
 	expect(readFileSync(join(value.root, "concurrent.py"), "utf8"))    .toBe   ("external_change = True\n") ;

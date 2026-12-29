@@ -20,20 +20,30 @@ const retries   = 3        ;
 const timeoutMs = 1000     ;
 ```
 
-위 정렬 예시는 실제 TypeScript 엔진의 출력이며, 테스트로 이를 유지합니다. 현재 자동 쓰기 범위는 승인된 규칙 몇 개로 의도적으로 좁아서, 그 밖의 패턴은 대부분 변경하지 않고 보고만 합니다. 이름, 값, 실행 순서는 유지하면서 대응하는 구문을 더 쉽게 비교할 수 있게 합니다.
+위 정렬 예시는 실제 TypeScript 엔진의 출력이며, 테스트로 이를 유지합니다. 기본 프리셋은 승인된 규칙 10개에 따라 자동 정렬합니다. 그 밖의 패턴은 변경하지 않고 보고합니다. 이름, 값, 실행 순서는 유지하면서 대응하는 구문을 더 쉽게 비교할 수 있게 합니다.
 
 제품명은 **BoxBox**이며, 핵심 CLI·스킬·플러그인 ID는 `boxbox`입니다(2026-10-16 확정). 공개 npm 설치 패키지는 [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin)이며 `npx boxbox-plugin`으로 설치합니다. [Windows 플러그인 설치 안내](product/installer/README.md)를 참고하세요.
 
 | 중요한 항목 | BoxBox 0.2.8 |
 | --- | --- |
 | 결정적 언어 처리 범위 | TypeScript, Python, 엄격한 JSON, YAML 1.2 |
-| 기본 쓰기 승인 | 의도적으로 제한한 규칙 5개 |
+| 기본 쓰기 승인 | 범위가 정해진 규칙 10개 |
 | 엔진과 훅의 모델 호출 | **0회** |
 | npm 다운로드 | 압축 384,104바이트, 압축 해제 607,186바이트 |
 
 BoxBox는 범용 포매터가 아니며 바이트 보존 여부를 모델에게 판단시키지 않습니다. 엔진이 로컬에서 측정·계획·
 구문 분석·검증을 수행합니다. 모델의 판단은 실제로 판단이 필요한 Write, Refactor, 선택형 읽기 전용
 inspector 작업에만 사용합니다.
+
+## 설치 후 처음 써 보기
+
+파일을 쓸 수 있는 프로젝트에 위 `Before`의 선언 세 줄만 `sample.ts`로 저장하고 에이전트에게 차례로 요청하세요.
+
+1. “BoxBox로 `sample.ts`를 검사해 줘. 어느 줄을 정렬할 수 있어?”
+2. “파일을 바꾸지 말고 정렬 결과를 미리 보여 줘.”
+3. “적용하고 다시 검사해 줘.” 위 `After`와 같아지고 정렬이 필요한 그룹이 0개가 되면 성공입니다.
+
+TypeScript, Python, JSON, YAML, CSS를 검사합니다. 기본 규칙은 TypeScript 선언, 이름을 지정한 import, 함수 매개변수와 Python 단순 대입 중 일부를 정렬합니다. JSON, YAML, CSS를 자동 정렬하려면 프로젝트 승인이 필요합니다. [첫 사용 안내](docs/user/modes.md#first-check-and-alignment)를 참고하세요.
 
 ## 코드를 표로 읽는 이유
 
@@ -81,8 +91,8 @@ Check와 Format은 반복 `--file` 또는 범위가 제한된 재귀 `--director
 Check는 작업 사본에서 포매터 다음 BoxBox를 실행한 최종 바이트를 검증하고, 원본 소스의 조사 결과와 `canonical`
 검증을 구분합니다. 여러 파일의 포맷은 파일마다 원자적으로 적용하며, 다른 파일이 실패해도 앞서 완료한 쓰기를
 보고합니다. Align은 독립적으로 적용할 수 있는 승인 그룹을 정렬하고 건너뛴 범위를 보고합니다. 세션 훅은 기본적으로
-`auto` 모드로 시작하며, 에이전트가 Write나 Align을 고르면 변경 범위를 안내합니다. Quiet는 기록만 남깁니다.
-검사를 끄려면 `boxbox mode off`를 사용합니다. 명시적 `boxbox mode align`은 편집 후 정렬을 허용합니다.
+`auto` 모드로 시작합니다. 0.3.0 후보에서는 이번 직접 편집으로 바뀐 승인 그룹만 정렬하고 파일을 다시 검사합니다.
+Quiet는 기록만 남깁니다. 검사만 하려면 `boxbox mode check`, 끄려면 `boxbox mode off`, 파일 전체의 승인 그룹을 정렬하려면 `boxbox mode align`을 사용합니다.
 [작업 모드 선택과 검증의 한계](docs/user/modes.md)를 참고하세요.
 
 0.2.11 출시 후보의 CLI는 TypeScript, Python, 엄격한 JSON, YAML 1.2, CSS를 검사하며 구문 상태를 valid, invalid, parser error로
@@ -107,7 +117,9 @@ Node.js 22.22.3 이상, npm, Codex 또는 Claude Code CLI가 필요합니다. �
 npx boxbox-plugin
 ```
 
-호스트를 다시 시작하고 BoxBox 스킬을 선택한 뒤 파일 하나를 검사해 달라고 요청하세요. [첫 검사와 정렬](docs/user/modes.md#first-check-and-alignment)의 예제로 미리보기, 적용, 재검사까지 따라 할 수 있습니다.
+호스트를 다시 시작하고 BoxBox 훅을 검토·승인한 뒤 새 세션에서 평소처럼 코드 변경을 요청하세요. 기본 Auto 모드는 별도 스킬 호출 없이 지원하는 편집을 검사합니다. [첫 검사와 정렬](docs/user/modes.md#first-check-and-alignment) 예제는 선택 사항입니다.
+
+0.3.0 후보에서 편집 후 Codex에 아무 표시가 없으면 에이전트에게 `boxbox doctor --codex`를 실행해 달라고 하세요. 프로젝트 모드를 확인하고 `/hooks`에서 변경된 BoxBox 훅을 검토하세요. 승인 후에는 새 세션을 시작하세요. 신뢰 상태는 실행 권한을 뜻합니다. 실제 동작 여부는 지원되는 편집 후 훅 기록으로 확인하세요.
 
 이 저장소를 Claude나 Codex 마켓플레이스로 추가하면 엔진 없이 플러그인만 설치됩니다. 이 경우 명령은 설정 안내를 내고 멈추며 검사는 실행되지 않습니다. 훅은 차단하지 않고, 세션 시작 훅만 그 안내를 출력합니다. 이미 그렇게 추가했다면 사용하는 호스트의 줄을 실행해 등록을 먼저 지운 뒤 설치 프로그램을 실행하세요.
 
@@ -223,7 +235,7 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 | 구분 | 지원 범위 |
 | --- | --- |
 | 구현된 체크아웃 CLI Check/Align 엔진 | TypeScript, Python, 엄격한 JSON, YAML 1.2 (`.yaml`/`.yml`), CSS (`.css`, 0.2.11 후보) |
-| 기본 프리셋 쓰기 승인 | TypeScript 선언 형태 4개와 Python 단순 대입, 다섯 규칙만 승인 |
+| 기본 프리셋 쓰기 승인 | TypeScript 규칙 9개와 Python 대입 규칙 1개 |
 | 개발용 정렬 엔진 | 위와 같은 5개 언어(그 밖의 라인 엔진 언어는 2026-10-22에 제거) |
 | TypeScript 탐지 | TypeScript 7 AST 도구와 표 종류 레지스트리 |
 | JSON/YAML 탐지 | 같은 단계에서 인접한 단일 행 스칼라 매핑 항목 3개 이상 |
@@ -236,7 +248,7 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 프로젝트 설정은 `.boxbox/`에 저장됩니다. 설정은 Base → Preset → User → Project 순서로 적용되며, 안전 불변 조건은 항상 지켜야 합니다.
 
-권장 프리셋에는 승인된 규칙 5개, 합성 예제 10개, 결정 기록 5개가 있습니다. 규칙은 TypeScript 최상위 선언인 같은 함수 호출, 그 밖의 호출, 빈 호출, 단순 값(2행 이상)과 Python 단순 대입(3행 이상)입니다. 연구 후보는 별도로 보관하며 자동으로 승인하지 않습니다. 현재 규칙은 [가독성 계약](product/rules/references/readability-contract.md), 에이전트 작업 흐름은 [플러그인 스킬](product/plugin/skills/boxbox/SKILL.md)을 참고하세요.
+권장 프리셋에는 승인된 규칙 10개, 합성 예제 20개, 결정 기록 10개가 있습니다. `.ts` 파일에서는 최상위 선언(같은 함수 호출, 그 밖의 호출, 빈 호출, 단순 값), 블록 안의 일반 선언과 일부 호출 선언, 세미콜론으로 끝나는 한 줄 named import가 같은 구조로 2행 이상 모이면 정렬합니다. 함수 선언에서 한 줄에 하나씩 쓴 매개변수는 기본값 유무에 따라 두 규칙으로 나눠 3행 이상일 때 정렬합니다. Python 단순 대입도 3행 이상이어야 합니다. 연구 후보는 별도로 보관하며 자동으로 승인하지 않습니다. 현재 규칙은 [가독성 계약](product/rules/references/readability-contract.md), 에이전트 작업 흐름은 [플러그인 스킬](product/plugin/skills/boxbox/SKILL.md)을 참고하세요.
 
 ## 개발 현황
 

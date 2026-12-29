@@ -25,6 +25,7 @@ mkdirSync(resolve(output, "dist"), { recursive: true });
 cpSync(resolve(template, "README.md"), resolve(output, "README.md"));
 cpSync(resolve(root, "LICENSE"), resolve(output, "LICENSE"));
 const bundledPackages = [
+	{ name : "ws"            , version : "8.23.4" , license : "MIT"          },
 	{ name : "yaml"          , version : "2.9.1"  , license : "ISC"          },
 	{ name : "postcss"       , version : "8.5.34" , license : "MIT"          },
 	{ name : "nanoid"        , version : "3.3.20" , license : "MIT"          },

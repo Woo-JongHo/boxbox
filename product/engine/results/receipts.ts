@@ -218,7 +218,10 @@ export function validateLifecycleReceipt(value: unknown, where = "lifecycle rece
 	});
 	if (new Set(aligned.map(item => item.file)).size !== aligned.length) throw new Error(`${where}.aligned: duplicate file`);
 	if (receipt.automaticFixPerformed !== (aligned.length > 0)) throw new Error(`${where}.automaticFixPerformed: must match aligned files`);
-	if (aligned.length > 0 && (receipt.mode !== "align" || shared.event !== "PostToolUse")) throw new Error(`${where}.aligned: writes require align mode and PostToolUse`);
+	const directAuto = receipt.mode === "auto" && ["Write", "Edit", "MultiEdit", "apply_patch"].includes(shared.tool ?? "");
+	if (aligned.length > 0 && (shared.event !== "PostToolUse" || (receipt.mode !== "align" && !directAuto))) {
+		throw new Error(`${where}.aligned: writes require PostToolUse in Align or a direct Auto edit`);
+	}
 
 	return { schemaVersion: 2, ...shared, deleted, coverage: parsedCoverage, mode: receipt.mode, aligned, automaticFixPerformed: receipt.automaticFixPerformed };
 }
@@ -256,13 +259,14 @@ export function recordInspection(
 		readonly cacheMisses       : number ;
 		readonly inspected         : number ;
 		readonly inspectionStarted : number ;
-	}
+	},
+	engineVersion?: string
 ): string {
 	const receipt = join(directory, `${Date.now()}-${randomUUID()}.json`);
 
 	writeFileSync(receipt, encodeLifecycleReceipt(record), { flag: "wx", mode: 0o600 });
 	try {
-		writeFileSync(`${receipt}.inspection`, JSON.stringify({ schemaVersion: 1, event: record.event, cacheHits: reused, cacheMisses, inspections: inspected, elapsedMs: performance.now() - inspectionStarted }), { flag: "wx", mode: 0o600 });
+		writeFileSync(`${receipt}.inspection`, JSON.stringify({ schemaVersion: 1, engineVersion, event: record.event, cacheHits: reused, cacheMisses, inspections: inspected, elapsedMs: performance.now() - inspectionStarted }), { flag: "wx", mode: 0o600 });
 	} catch { /* Optional performance evidence never changes hook behavior. */ }
 
 	return receipt;

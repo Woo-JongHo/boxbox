@@ -1,9 +1,8 @@
 import      { createHash                                    } from "node:crypto"                             ;
 import      { closeSync, openSync                           } from "node:fs"                                 ;
-import      { dirname, join                                 } from "node:path"                               ;
+import      { join                                          } from "node:path"                               ;
 import type { FileResult, ResultGroup                       } from "@/engine/results/file-result.ts"         ;
 import type { SyntaxValidation                              } from "@/engine/inspection/syntax.ts"           ;
-import      { colorEnabled                                  } from "@/engine/operations/mode.ts"             ;
 import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"            ;
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
 import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;
@@ -78,26 +77,23 @@ function sessionNotes(
 		const syntax = ranges.length ? syntaxLabel(syntaxByFile.get(file), before[file] === undefined, ranges, result) : undefined ;
 		const rows   = result.groups.filter(group => findingsOnRows(group, ranges))                                                ;
 		if (!syntax && !rows.length) continue;
-		const fingerprint = createHash("sha256").update(JSON.stringify([workflow, file, after[file], syntax, rows])).digest("hex");
+		const fingerprint = createHash("sha256").update(JSON.stringify([workflow, file, syntax, syntax ? after[file] : rows.map(row => [row.kind, row.semanticKind, row.state, row.startLine, row.endLine, row.reason])])).digest("hex");
 		if (claimMarker(join(directory, `note-${fingerprint}`))) notes.push({ file, syntax, rows });
 	}
 	notes.sort((a, b) => Number(Boolean(b.syntax)) - Number(Boolean(a.syntax)));
 	if (notes.length === 0) return "";
 
-	const labels = notes.slice(0, 5).map(({ file, syntax, rows }) => {
+	const labels = notes.slice(0, 1).map(({ file, syntax, rows }) => {
 		const location = JSON.stringify(file);
 		if (syntax) return `${location} ${syntax}`;
-		const groups = rows.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} (${group.state}, ${group.kind === "structure" ? group.semanticKind ?? group.kind : group.kind})`);
+		const groups = rows.slice(0, 1).map(group => `L${group.startLine}-${group.endLine} (${group.state}, ${group.kind === "structure" ? group.semanticKind ?? group.kind : group.kind})`);
 		if (rows.length > groups.length) groups.push(`+${rows.length - groups.length} ranges`);
 		return `${location} ${groups.join(", ")}`;
 	});
 	if (notes.length > labels.length) labels.push(`+${notes.length - labels.length} files`);
-	const hint = notes.some(note => note.syntax) ? "Review syntax diagnostics first."
-		: workflow === "author" ? "Review the row shape on the changed lines." : "Use align --dry-run to preview approved changes.";
-	const completion = notes.some(note => note.rows.some(group => group.kind === "structure"))
-		? " After Python Write/Refactor rerun check --source --authoring; resolve or explicitly report remaining findings before claiming completion."
-		: "";
-	return `[boxbox] ${labels.join(". ")}. ${hint}${completion}`;
+	const hint = notes.some(note => note.rows.some(group => group.kind === "structure"))
+		? " Check Python with --source --authoring." : "";
+	return `[boxbox] ${labels.join(". ")}.${hint}`;
 }
 
 /** A bounded read-only Stop reminder; it never blocks the host or applies a structural edit. */
@@ -121,26 +117,33 @@ function authoringStopFeedback(context: FeedbackContext): HookResponse {
 }
 
 
+function counted(count: number, noun: string): string {
+	return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 export function alignmentSummary(aligned: LifecycleReceiptV2["aligned"]): string | undefined {
-	if (aligned.length === 0) return undefined;
+	if (!aligned.length) return undefined;
+	const lines = aligned.reduce((total, item) => total + item.edits, 0);
+	return `[boxbox] Aligned spacing on ${counted(lines, "line")} in ${counted(aligned.length, "file")}.`;
+}
 
-	const folders = new Set(aligned.map(item => dirname(item.file)))       ;
-	const lines   = aligned.reduce((total, item) => total + item.edits, 0) ;
-
-	// A horizontal-only replacement preserves the number of physical lines.
-	const added   = `+${lines}`                                                                             ;
-	const removed = `−${lines}`                                                                             ;
-	const term    = process.env.TERM                                                                        ;
-	const color   = process.env.PLUGIN_DATA && term && term !== "dumb" && colorEnabled()                    ;
-	const diff    = color ? `\x1b[32m${added}\x1b[0m / \x1b[31m${removed}\x1b[0m` : `${added} / ${removed}` ;
-
-	return [
-		"┌─ BoxBox alignment",
-		`│ Folders  ${folders.size} affected`,
-		`│ Files    ${aligned.length} updated`,
-		`│ Code     ${lines} lines changed (${diff})`,
-		"└─",
-	].join("\n");
+function inspectionOutcome(record: LifecycleReceiptV2): string {
+	if (record.state === "FAIL") {
+		const refused   = record.checked.some  (item => item.result.summary.refused > 0           ) ;
+		const remaining = record.checked.reduce((n, item) => n + item.result.summary.misaligned, 0) ;
+		if (refused) return "Some changes were refused. Review the reported ranges.";
+		if (remaining) return `${counted(remaining, "group")} still ${remaining === 1 ? "needs" : "need"} alignment.`;
+		return "Some ranges need review.";
+	}
+	const descriptions = {
+		PASS         : "Checked groups are aligned."       ,
+		UNSUPPORTED  : "Some files could not be checked."  ,
+		SUGGEST      : "Layout suggestions are available." ,
+		NO_GROUPS    : "No comparable groups found."       ,
+		DELETED_ONLY : "Only deletions were recorded."     ,
+		NO_CHANGES   : "No changes found."
+	};
+	return descriptions[record.state];
 }
 
 interface FeedbackContext {
@@ -165,13 +168,19 @@ function inspectionFeedback(context: FeedbackContext): string {
 	const fingerprint = createHash("sha256").update(JSON.stringify([record.mode, record.state, files])).digest("hex") ;
 	if (!claimMarker(join(directory, `inspection-${fingerprint}`)))                                   return "";
 
-	return `[boxbox] Inspection result: ${record.state}; ${record.checked.length} checked files, ${record.unsupported.length} unsupported, ${record.deleted.length} deleted. Use this evidence in the task's conversational summary when relevant.`;
+	return [
+		`[boxbox] Checked ${counted(record.checked.length, "file")}.`,
+		inspectionOutcome(record),
+		record.unsupported.length ? `${record.unsupported.length} unsupported.` : "",
+		record.deleted.length ? `${record.deleted.length} deleted.` : "",
+	].filter(Boolean).join(" ");
 }
 
 export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const { directory, mode, before, after, record, syntaxByFile, changedRanges, conversation } = context;
 	const { mode: setting, checked, aligned } = record;
-	const authorExample = context.comparison?.actor === "agent" ? comparisonNotice(context.comparison) : "";
+	const showExample   = process.env.BOXBOX_SHOW_EXCERPTS === "1"                                                         ;
+	const authorExample = context.comparison?.actor === "agent"                ? comparisonNotice(context.comparison) : "" ;
 	const inspectionNote = conversation && mode === "post"
 		? [inspectionFeedback(context), authorExample].filter(Boolean).join("\n") : "";
 	const summary        = alignmentSummary(aligned)                                          ;
@@ -181,25 +190,26 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`                           ;
 		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail ;
 		if (conversation && mode === "post") {
-			const lines    = aligned.reduce((total, item) => total + item.edits, 0)               ;
-			const evidence = context.comparison ? " " + comparisonNotice(context.comparison) : "" ;
-			return { context: `[boxbox] Confirmed alignment: ${aligned.length} files, ${lines} lines changed. Inspection result: ${record.state}. Report the actual result once in normal conversation. ${message}${evidence}` };
+			const evidence  = showExample && context.comparison ? " " + comparisonNotice(context.comparison) : ""                    ;
+			const remaining = record.state === "PASS" ? "" : " " + inspectionOutcome(record)                                         ;
+			const review    = checked.some(item => item.result.summary.refused) ? " Review refused ranges with check --source." : "" ;
+			return { context: `${summary}${remaining} Re-read ${files} before editing.${review}${evidence}` };
 		}
 		return { systemMessage: summary, context: message };
 	}
 
-	if (mode === "stop")                                                    return authoringStopFeedback(context);
-	if (mode !== "post")                                                    return {};
+	if (mode === "stop")      return authoringStopFeedback(context);
+	if (mode !== "post")      return {};
 
-	if (setting !== "auto")                                                 return inspectionNote ? { context: inspectionNote } : {};
+	if (setting !== "auto")   return inspectionNote ? { context: inspectionNote } : {};
 
 	const workflow = context.currentWorkflow();
-	if (workflow === "quiet")                                               return {};
+	if (workflow === "quiet") return {};
 
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
-	if (!note)                                                              return inspectionNote ? { context: inspectionNote } : {};
+	if (!note)                return authorExample ? { context: authorExample } : {};
 
-	if (conversation && !checked.some(item => item.result.summary.refused)) return { context: [note, authorExample].filter(Boolean).join("\n") };
+	if (conversation)         return { context: [note, authorExample].filter(Boolean).join("\n") };
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
 	return { context: [inspectionNote, recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note].filter(Boolean).join("\n") };
 }

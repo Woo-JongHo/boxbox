@@ -33,6 +33,10 @@ describe("approved first-run declaration shapes", () => {
 		["different arity"    , "const a = f(1);\nconst bb = f(1, 2);\n"                                         , "const a  = f(1   ) ;\nconst bb = f(1, 2) ;\n"                                                   , "ts-sourcefile-call-envelope-declarations"],
 		["non-null calls"     , "const a = f(1)!;\nconst bb = g(22)!;\n"                                         , "const a  = f(1 )! ;\nconst bb = g(22)! ;\n"                                                     , "ts-sourcefile-call-envelope-declarations"],
 		["empty calls"        , "const app = createApp();\nconst router = createRouter();\n"                     , "const app    = createApp   () ;\nconst router = createRouter() ;\n"                               , "ts-sourcefile-empty-call-declarations"],
+		["block expressions", 'function configure(values: string[]) {\n\tconst key = values[0];\n\tconst enabled = key !== "";\n\tconst limit = values.length;\n}\n', 'function configure(values: string[]) {\n\tconst key     = values[0]     ;\n\tconst enabled = key !== ""    ;\n\tconst limit   = values.length ;\n}\n', "ts-block-declarations"],
+		["named imports", 'import { a } from "./a";\nimport { longer } from "./b";\n', 'import      { a      } from "./a" ;\nimport      { longer } from "./b" ;\n', "ts-named-imports"],
+		["typed parameters", "function save(\n\tid: number,\n\tlabel: string,\n\tenabled: boolean\n) {}\n", "function save(\n\tid      : number ,\n\tlabel   : string ,\n\tenabled : boolean\n) {}\n", "ts-function-parameters"],
+		["block member calls", "function build(value: string) {\n\tconst key = value.trim();\n\tconst length = Number(key);\n\tconst active = Boolean(length);\n}\n", "function build(value: string) {\n\tconst key    = value.trim()       ;\n\tconst length = Number    (key   ) ;\n\tconst active = Boolean   (length) ;\n}\n", "ts-block-member-calls"],
 	];
 	for (const [name, before, after, rule] of approved) {
 		test(`${name} are written under ${rule}`, () => {

@@ -37,6 +37,20 @@ import      {
               preparedPipelineContext
                                         } from "@/engine/rules/approval-context.ts"                               ;
 
+function alignmentNext(syntax: SyntaxValidation, result: FileResult, total: number, approved: number): string {
+	if (syntax.status === "invalid") return "Fix the reported syntax errors and rerun source Check.";
+	if (syntax.status !== "valid")   return "Restore the parser and rerun source Check.";
+
+	if (approved > 0)                return `Preview with align --dry-run. Approved groups: ${approved} of ${total} needing alignment. Safety checks may skip additional groups.`;
+	if (total > 0)                   return "No misaligned group is eligible for Align. Review the reported ranges and keep them unchanged.";
+
+	if (result.summary.refused || result.summary.suggested || result.unsupported?.length) {
+		return "Review the reported ranges separately. No automatic alignment is proposed.";
+	}
+	if (!result.groups.length) return "No comparable groups detected. Check the intended file and row structure.";
+	return "All detected groups are aligned. No alignment is needed.";
+}
+
 function formatReadiness(parsed: FileWorkflowRequest, root: string, result: FileResult, syntax: SyntaxValidation) {
 	const mode          = resolveConfig(root).effective.formatters[parsed.language] ? "formatter" : "standalone" ;
 	const eligible      = result.groups.filter(group => group.state === "PASS" || group.state === "FIXABLE")     ;
@@ -73,13 +87,14 @@ function formatReadiness(parsed: FileWorkflowRequest, root: string, result: File
 		}])).values()];
 		const approvedFixableGroups = groups.filter(({ result }, index) => {
 			const group = eligible[index]!;
-			return group.state === "FIXABLE" && group.kind !== "import-declarations" && result.status === "approved" && result.writable;
+			return group.state === "FIXABLE" && result.status === "approved" && result.writable;
 		}).length;
 
-		const reasons = [...new Set(groups.flatMap(group => group.result.reasons))];
-		if (eligible.some(group => group.kind === "import-declarations" && group.state === "FIXABLE")) {
-			reasons.push("import declaration alignment is available as a Check diagnostic");
-		}
+		const review = syntax.status === "valid" && approvedFixableGroups === 0
+			? groups.find(({ result }, index) => eligible[index]!.state === "FIXABLE" && result.status === "unknown" && !result.conventionId)
+			: undefined;
+		const next    = alignmentNext(syntax, result, fixableGroups, approvedFixableGroups) ;
+		const reasons = [...new Set(groups.flatMap(group => group.result.reasons))]         ;
 
 		const recovery = syntax.status !== "valid" ? operationRecovery(parsed.file, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")) : mergeRecovery([
 			resultRecovery({ ...result, groups: result.groups.filter(group => group.state !== "PASS" && group.state !== "FIXABLE") }),
@@ -95,15 +110,16 @@ function formatReadiness(parsed: FileWorkflowRequest, root: string, result: File
 		}
 		if (groups.length === 0) reasons.push("no verified approval rule applies to this file");
 		return {
-			mode                                    ,
-			approvalEligible : reasons.length === 0 ,
-			verification     : "not-run"            ,
-			fixableGroups                           ,
-			approvedFixableGroups                   ,
-			approvalFacts                           ,
-			recovery                                ,
-			reasons                                 ,
-			next             : "align --dry-run verifies horizontal whitespace only; format --dry-run includes the configured formatter. Both verify parser, preservation and fixed point before writing"
+			mode                                                                                                                ,
+			approvalEligible : reasons.length === 0                                                                             ,
+			verification     : "not-run"                                                                                        ,
+			fixableGroups                                                                                                       ,
+			approvedFixableGroups                                                                                               ,
+			approvalFacts                                                                                                       ,
+			recovery                                                                                                            ,
+			reasons                                                                                                             ,
+			next             : review ? next + " Try previewArgs for a read-only comparison. It cannot authorize edits." : next ,
+			...(review ? { previewArgs: ["approval-preview", "--file", parsed.file, "--key", review.query.key, "--json"] } : {})
 		};
 	} catch (error) {
 		return {

@@ -46,7 +46,7 @@ describe("matrix authoring and alignment modes", () => {
 			expect(result.code                                     ).toBe         (0                                                                                ) ;
 			expect(result.value                                    ).toMatchObject({ basis: "authoring", language, verification: "not-run", writeAuthorized: false }) ;
 			const rule = result.value.rules.find((entry: { id: string }) => entry.id === id);
-			expect(result.value.rules               ).toHaveLength (language === "python" ? 1 : 4                                                    ) ;
+			expect(result.value.rules               ).toHaveLength (language === "python" ? 1 : 9                                                    ) ;
 			expect(rule                             ).toMatchObject({ id, scope: language === "python" ? "**/*.py" : "**/*.ts" }                     ) ;
 			expect(rule.examples                    ).toHaveLength (1                                                                                ) ;
 			expect(rule.counterexamples[0].verdict  ).toBe         ("bad"                                                                            ) ;

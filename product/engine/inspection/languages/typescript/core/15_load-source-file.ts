@@ -5,11 +5,34 @@ import      {
               realpathSync       ,
               statSync
                                    } from "node:fs"                                       ;
-import      { relative, resolve    } from "node:path"                                     ;
+import      { basename, dirname, relative, resolve } from "node:path"                                     ;
 
 import      { API                  } from "typescript/unstable/async"                     ;
 import      { inspectionFileSystem } from "@/engine/inspection/cache/inspection-cache.ts" ;
 import type { SourceFile           } from "typescript/unstable/ast"                       ;
+
+import type { FileSystem           } from "typescript/unstable/fs"              ;
+import      { typescriptExecutable } from "@/engine/inspection/cache/context.ts" ;
+
+/**
+ * On macOS the native parser can stall reading its bundled libraries during snapshot creation.
+ * Supply the exact declarations through the API callback. Project and virtual reads retain priority.
+ */
+export function parserFileSystem(base?: FileSystem): FileSystem | undefined {
+	if (process.platform !== "darwin") return base;
+	const library = dirname(typescriptExecutable());
+	return {
+		...base,
+		readFile(path) {
+			const result = base?.readFile?.(path);
+			if (result !== undefined) return result;
+			if (dirname(path) !== library || !/^lib(?:[.][a-z0-9]+)*[.]d[.]ts$/u.test(basename(path))) return undefined;
+			// Missing or unreadable libraries must follow the native lookup path, not fail the RPC.
+			try { return readFileSync(path, "utf8"); }
+			catch { return undefined; }
+		},
+	};
+}
 
 export interface LoadedSource {
 	readonly source   : SourceFile;
@@ -81,7 +104,7 @@ export async function loadSourceFile(root: string, value: string): Promise<Loade
 	const target = repositoryFile  (root, value          ) ;
 	const cached = reusableSnapshot(root, target.absolute) ;
 	if (cached) return { source: cached.source, relative: target.relative };
-	const api = new API({ cwd: root, fs: inspectionFileSystem(root) });
+	const api = new API({ cwd: root, fs: parserFileSystem(inspectionFileSystem(root)) });
 	// The returned AST is plain client data, so the server closes right away — one unclosed server per call
 	// leaks gigabytes across a test run or a corpus scan.
 	try {
@@ -101,7 +124,7 @@ export async function loadSourceFile(root: string, value: string): Promise<Loade
  * server. Validation can request parser messages while preservation compares only stable keys.
  */
 export async function syntacticDiagnostics(root: string, absolute: string, text: string, format: "key" | "message" = "key"): Promise<readonly string[]> {
-	const api = new API({ cwd: root, fs: inspectionFileSystem(root) });
+	const api = new API({ cwd: root, fs: parserFileSystem(inspectionFileSystem(root)) });
 
 	let source      : SourceFile | undefined        ;
 	let diagnostics : readonly string[] | undefined ;
