@@ -8,7 +8,7 @@ if (major < 22 || (major === 22 && (minor < 22 || (minor === 22 && patch < 3))))
 	process.exit(1);
 }
 const archive = join(__dirname, "boxbox-plugin-0.3.0-rc.8.tgz");
-const expected = "831085dca99a18079be905fa780e6aa0938305ee1c1853ea0811671a3a93d351";
+const expected = "@ARCHIVE_SHA256@";
 try {
 	const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
 	if (hash !== expected) throw new Error("Checksum mismatch");

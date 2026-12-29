@@ -56,6 +56,11 @@ export function claudeLauncherArgs(command: unknown): readonly string[] | undefi
 function readOnlyBoxBox(args: readonly string[] | undefined): boolean {
 	if (!args)               return false;
 	const [command, ...rest] = args;
+	// Running the installed diagnostic must not mark the next report as incomplete.
+	if (command === "doctor") {
+		return (rest.length === 1 && rest[0] === "--json")
+			|| (rest.length === 2 && rest[0] === "--codex" && rest[1] === "--json");
+	}
 	if (command === "mode")  return rest.length === 1 && rest[0] === "--json";
 	if (command === "guide") return rest.includes("--file") && rest.includes("--authoring");
 	// The non-source check can invoke a user-configured external formatter. Keep that case conservative.

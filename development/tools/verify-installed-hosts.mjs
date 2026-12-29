@@ -9,7 +9,7 @@ import { verifyCandidate } from "./release-smoke.mjs";
 import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
 
 const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
-assert.equal(metadata.source.commit, process.env.CANDIDATE_COMMIT ?? process.env.GITHUB_SHA ?? metadata.source.commit);
+assert.equal(metadata.source.commit, process.env.GITHUB_SHA ?? metadata.source.commit);
 const root = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "boxbox native ")));
 const env = {};
 for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
@@ -44,9 +44,11 @@ report.claude = await run(claude.executable, [...claude.args, "--version"]);
 save();
 const folder = join(root, "BoxBox 설치");
 mkdirSync(folder);
-for (const file of ["Install.cmd", "Install.command", "verify.cjs"]) {
+for (const file of ["Install.cmd", "Install.command"]) {
 	copyFileSync(resolve("development/tools/rc8",file), join(folder,file));
 }
+const verifier = readFileSync(resolve("development/tools/rc8/verify.cjs.in"), "utf8");
+writeFileSync(join(folder,"verify.cjs"), verifier.replace("@ARCHIVE_SHA256@", metadata.sha256));
 copyFileSync(archive, join(folder,metadata.filename));
 env.npm_config_cache = join(root, "npm-cache");
 const windows = process.platform === "win32";

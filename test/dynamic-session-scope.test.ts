@@ -132,10 +132,10 @@ test("only configured host launcher read commands avoid project scans", () => {
 	try {
 		const configured = (process.platform === "win32" ? "& " : "") + `'${node}' '${launcher}'`;
 		expect(authoringGuideScope(root, "Bash", { command: configured + " guide --file new.ts --authoring" })).toBe(root);
-		for (const tail of ["mode --json", "guide --file new.ts --authoring --brief --json", "check --source --file a.ts", `hooks workflow ${"a".repeat(64)}.Zm9v author`]) {
+		for (const tail of ["mode --json", "doctor --json", "doctor --codex --json", "guide --file new.ts --authoring --brief --json", "check --source --file a.ts", `hooks workflow ${"a".repeat(64)}.Zm9v author`]) {
 			expect(resolveToolScopes(root, "Bash", { command: `${configured} ${tail}` })).toEqual({ roots: [], incomplete: false, files: [] });
 		}
-		for (const command of [`${configured} mode off`, `${configured} align --file a.ts`, `${configured} check --file a.ts`, `${configured} guide --file a.ts --authoring && touch a.ts`, `'${node}' '${join(root, "boxbox.mjs")}' mode --json`, `node '${launcher}' mode --json`]) {
+		for (const command of [`${configured} doctor --codex --json && touch a.ts`, `${configured} doctor --json > a.ts`, `node '${launcher}' doctor --codex --json`, `${configured} doctor --json extra`, `${configured} mode off`, `${configured} align --file a.ts`, `${configured} check --file a.ts`, `${configured} guide --file a.ts --authoring && touch a.ts`, `'${node}' '${join(root, "boxbox.mjs")}' mode --json`, `node '${launcher}' mode --json`]) {
 			expect(resolveToolScopes(root, "Bash", { command }).incomplete).toBe(true);
 		}
 	} finally {
