@@ -10,7 +10,7 @@ import { findCommand, installationRoot } from "../../product/installer/platform.
 
 const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
 assert.equal(metadata.source.commit, process.env.GITHUB_SHA ?? metadata.source.commit);
-const root = realpathSync(mkdtempSync(join(tmpdir(), "boxbox native ")));
+const root = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "boxbox native ")));
 const env = {};
 for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
 	if (process.env[k]) env[k] = process.env[k];
@@ -71,14 +71,16 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 	const server = createServer(async (req,res) => {
 		for await (const chunk of req) void chunk;
 		if (req.method !== "POST" || !req.url.startsWith("/v1/messages") || turns >= 3) { res.writeHead(404);res.end();return; }
-		const edit = turns++ === 0;
-		const payload = {file_path:file,old_string:"import { old }",new_string:"import { read }"};
+		const read = turns++ === 0;
+		const edit = turns === 2;
+		const tool = read || edit;
+		const payload = read ? {file_path:file} : {file_path:file,old_string:"import { old }",new_string:"import { read }"};
 		const events = [
 			{type:"message_start",message:{id:"msg_demo"+turns,type:"message",role:"assistant",content:[],model:"claude-sonnet-4-6",stop_reason:null,stop_sequence:null,usage:{input_tokens:15,output_tokens:1}}},
-			{type:"content_block_start",index:0,content_block:edit ? {type:"tool_use",id:"toolu_edit",name:"Edit",input:{}} : {type:"text",text:""}},
-			{type:"content_block_delta",index:0,delta:edit ? {type:"input_json_delta",partial_json:JSON.stringify(payload)} : {type:"text_delta",text:"Done."}},
+			{type:"content_block_start",index:0,content_block:tool ? {type:"tool_use",id:"toolu_"+turns,name:read ? "Read" : "Edit",input:{}} : {type:"text",text:""}},
+			{type:"content_block_delta",index:0,delta:tool ? {type:"input_json_delta",partial_json:JSON.stringify(payload)} : {type:"text_delta",text:"Done."}},
 			{type:"content_block_stop",index:0},
-			{type:"message_delta",delta:{stop_reason:edit ? "tool_use":"end_turn",stop_sequence:null},usage:{output_tokens:12}},
+			{type:"message_delta",delta:{stop_reason:tool ? "tool_use":"end_turn",stop_sequence:null},usage:{output_tokens:12}},
 			{type:"message_stop"}
 		];
 		res.writeHead(200,{"Content-Type":"text/event-stream"});
@@ -89,12 +91,19 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 	env.ANTHROPIC_API_KEY = "local-test-only";
 	try {
 		const output = await run(claude.executable,[...claude.args,"-p","--no-session-persistence","--model","sonnet","--output-format","stream-json","--verbose","--permission-mode","acceptEdits","--tools","Read,Edit","--allowedTools","Read,Edit","--","Rename old to read in sample.ts."],cwd);
-		assert(turns >= 2);
+		for (const line of output.split("\n")) {
+			const row = JSON.parse(line);
+			for (const block of row.message?.content ?? []) {
+				if (block.is_error) console.error("Tool failure", block.tool_use_id, JSON.stringify(block.content).slice(0,450));
+			}
+			if (row.type === "system" && row.hook_event && row.exit_code) console.error(row.hook_event, row.exit_code, row.stderr?.slice(-400));
+		}
+		assert.equal(turns,3);
 		assert.match(output,/"hook_event":"SessionStart"/);
 		assert.equal(readFileSync(file,"utf8"), (shouldAlign ? aligned : before.replace("{ old }","{ read }"))+adjacent);
 		const data = join(env.CLAUDE_CONFIG_DIR,"plugins/data/boxbox-boxbox-plugins/hooks");
 		const paths = readdirSync(data,{recursive:true}).filter(p=>p.endsWith("registration.json"));
-		const match = paths.map(p=>resolve(data,p,"..")).find(p=>realpathSync(JSON.parse(readFileSync(join(p,"registration.json"))).root)===realpathSync(cwd));
+		const match = paths.map(p=>resolve(data,p,"..")).find(p=>realpathSync.native(JSON.parse(readFileSync(join(p,"registration.json"))).root)===realpathSync.native(cwd));
 		assert(match, "Session missing");
 		const receipts = readdirSync(match).filter(f=>/^\d+-.+\.json$/.test(f)).map(f=>JSON.parse(readFileSync(join(match,f))));
 		const post = receipts.find(r=>r.event==="PostToolUse" && r.tool==="Edit");
