@@ -13,6 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: f06208f8a56c16d539ee69969dede85c22b70cca
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -27,6 +28,7 @@ jobs:
         run: |
           test -z "$(git status --porcelain)"
           bun development/tools/release-candidate.ts
+          echo "5af1e599835a83b6cd73c15b3bc71f789cd545e60a29ca8bbb4c042c29cb96aa  dist/release-candidate/boxbox-plugin-0.3.0-rc.8.tgz" | sha256sum -c -
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name             : native-candidate
@@ -44,6 +46,7 @@ jobs:
     env:
       CANDIDATE_SHA256   : ${{ needs.package.outputs.sha256 }}
       BOXBOX_UPDATE_CHECK: "0"
+      CANDIDATE_COMMIT   : "f06208f8a56c16d539ee69969dede85c22b70cca"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -61,6 +64,7 @@ jobs:
           path: dist/release-candidate
       - run: node development/tools/release-smoke.mjs dist/release-candidate
       - run: npm install -g --no-audit --no-fund @openai/codex@0.180.0 @anthropic-ai/claude-code@2.1.331
+      - run: npm install --prefix "${{ runner.temp }}/boxbox-pty" --no-audit --no-fund node-pty@1.1.0
       - run: node development/tools/verify-installed-hosts.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

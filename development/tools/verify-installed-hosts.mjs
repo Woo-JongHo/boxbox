@@ -1,4 +1,5 @@
-// Run the installed CLIs in a disposable profile. No login, hook trust changes or external inference.
+// Use a fresh profile and local fixture responses. Trust only the five reviewed BoxBox commands.
+import { verifyCodex } from "./verify-codex-edit.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
@@ -9,7 +10,7 @@ import { verifyCandidate } from "./release-smoke.mjs";
 import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
 
 const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
-assert.equal(metadata.source.commit, process.env.GITHUB_SHA ?? metadata.source.commit);
+assert.equal(metadata.source.commit, process.env.CANDIDATE_COMMIT ?? process.env.GITHUB_SHA ?? metadata.source.commit);
 const root = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "boxbox native ")));
 const env = {};
 for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
@@ -134,6 +135,7 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 		save();
 	} finally { server.close();server.closeAllConnections(); }
 }
+await verifyCodex({root,env,codex,run,launcher,report,save,metadata});
 report.ok = true;
 save();
 console.log(JSON.stringify(report));
