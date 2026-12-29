@@ -91,6 +91,9 @@ function sessionNotes(
 		return `${location} ${groups.join(", ")}`;
 	});
 	if (notes.length > labels.length) labels.push(`+${notes.length - labels.length} files`);
+	if (workflow === "align" && !notes[0]!.syntax && notes[0]!.rows[0]?.state === "FIXABLE") {
+		return `[boxbox] ${labels.join(". ")}. Preview with align --dry-run.`;
+	}
 	const hint = notes.some(note => note.rows.some(group => group.kind === "structure"))
 		? " Check Python with --source --authoring." : "";
 	return `[boxbox] ${labels.join(". ")}.${hint}`;
@@ -209,6 +212,7 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 	const note = sessionNotes(directory, before, after, workflow, changedRanges, checked, syntaxByFile);
 	if (!note)                return authorExample ? { context: authorExample } : {};
 
+	if (workflow === "align") return { context: note };
 	if (conversation)         return { context: [note, authorExample].filter(Boolean).join("\n") };
 	const recovery = mergeRecovery(checked.map(item => resultRecovery(item.result, item.file)));
 	return { context: [inspectionNote, recovery.issues.length ? `${note} Recovery:\n${renderRecovery(recovery)}` : note].filter(Boolean).join("\n") };

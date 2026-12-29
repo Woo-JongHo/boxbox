@@ -91,15 +91,19 @@ for (const scenario of ["single","mixed","formatter","unapproved"]) {
 	env.ANTHROPIC_API_KEY = "local-test-only";
 	try {
 		const output = await run(claude.executable,[...claude.args,"-p","--no-session-persistence","--model","sonnet","--output-format","stream-json","--verbose","--permission-mode","acceptEdits","--tools","Read,Edit","--allowedTools","Read,Edit","--","Rename old to read in sample.ts."],cwd);
+		let started = false;
 		for (const line of output.split("\n")) {
 			const row = JSON.parse(line);
 			for (const block of row.message?.content ?? []) {
-				if (block.is_error) console.error("Tool failure", block.tool_use_id, JSON.stringify(block.content).slice(0,450));
+				assert(!block.is_error, "Tool failure " + block.tool_use_id + " " + JSON.stringify(block.content).slice(0,450));
 			}
-			if (row.type === "system" && row.hook_event && row.exit_code) console.error(row.hook_event, row.exit_code, row.stderr?.slice(-400));
+			if (row.type === "system" && row.subtype === "hook_response") {
+				assert(row.exit_code === 0 && row.outcome === "success", row.hook_event + " hook failed: " + row.stderr?.slice(-400));
+				if (row.hook_event === "SessionStart") started = true;
+			}
 		}
 		assert.equal(turns,3);
-		assert.match(output,/"hook_event":"SessionStart"/);
+		assert(started, "Missing successful SessionStart response");
 		assert.equal(readFileSync(file,"utf8"), (shouldAlign ? aligned : before.replace("{ old }","{ read }"))+adjacent);
 		const data = join(env.CLAUDE_CONFIG_DIR,"plugins/data/boxbox-boxbox-plugins/hooks");
 		const paths = readdirSync(data,{recursive:true}).filter(p=>p.endsWith("registration.json"));

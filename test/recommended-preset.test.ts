@@ -131,32 +131,40 @@ describe("the approved recommended preset", () => {
 	});
 
 	for (const id of expandedTypeScript) {
-		test(id + " aligns only its approved rows and reaches a fixed point", async () => {
-			const root            = workspace            ()                          ;
+		describe(id, () => {
 			const data            = registry             ()                          ;
 			const resolveDocument = documentResolver     (PRESET                  )  ;
 			const rule            = data.conventions.find(entry => entry.id === id)! ;
-			expect(evaluateApproval(data, { key: rule.key, file: "src/example.tsx" }, resolveDocument).writable).toBe(false);
+			test("excludes TSX from the approved scope", () => {
+				expect(evaluateApproval(data, { key: rule.key, file: "src/example.tsx" }, resolveDocument).writable).toBe(false);
+			});
 			for (const exampleId of rule.examples!) {
-				const example  = data.examples.get(exampleId)!                                                                         ;
-				const file     = "sample.ts"                                                                                           ;
-				const target   = join(root, file)                                                                                      ;
-				const expected = example.verdict === "bad" ? example.before : example.after                                            ;
-				const options  = { root, file, language: "typescript" as const, registry: data, resolveDocument, alignmentOnly: true } ;
-				writeFileSync(target, example.before);
-				if (example.verdict === "bad") {
-					await expect(runFormatPipeline(options)).rejects.toThrow("no verified approval rule applies");
+				test(exampleId + " respects approval and preserves the fixed point", async () => {
+					const root = workspace();
+
+					const example  = data.examples.get(exampleId)!                                                                         ;
+					const file     = "sample.ts"                                                                                           ;
+					const target   = join(root, file)                                                                                      ;
+					const expected = example.verdict === "bad" ? example.before : example.after                                            ;
+					const options  = { root, file, language: "typescript" as const, registry: data, resolveDocument, alignmentOnly: true } ;
+					writeFileSync(target, example.before);
+					if (example.verdict === "bad") {
+						const failure = await runFormatPipeline(options).catch((error: unknown) => error);
+						expect(failure).toBeInstanceOf(Error);
+						expect(failure).toMatchObject({ message: expect.stringContaining("no verified approval rule applies") });
+
+						expect(readFileSync(target, "utf8")).toBe(example.before);
+						return;
+					}
+					await runFormatPipeline({ ...options, dryRun: true });
 					expect(readFileSync(target, "utf8")).toBe(example.before);
-					continue;
-				}
-				await runFormatPipeline({ ...options, dryRun: true });
-				expect(readFileSync(target, "utf8")).toBe(example.before);
-				await runFormatPipeline(options);
-				expect(readFileSync(target, "utf8")).toBe(expected);
-				await runFormatPipeline(options);
-				expect(readFileSync(target, "utf8")).toBe(expected);
+					await runFormatPipeline(options);
+					expect(readFileSync(target, "utf8")).toBe(expected);
+					await runFormatPipeline(options);
+					expect(readFileSync(target, "utf8")).toBe(expected);
+				}, 30_000);
 			}
-		}, 30_000);
+		});
 	}
 
 	test("all shipped approval proofs survive a CRLF document checkout", () => {
