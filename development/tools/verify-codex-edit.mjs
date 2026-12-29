@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { zstdDecompressSync, gunzipSync } from "node:zlib";
 import { createServer } from "node:http";
-import { readFileSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
@@ -8,8 +9,7 @@ import { createRequire } from "node:module";
 import { engineCommand } from "../../product/installer/platform.mjs";
 
 export async function verifyCodex({root,env,codex,run,launcher,report,save,metadata}) {
-	const cwd = join(root,"codex-edit");
-	mkdirSync(cwd);
+	const cwd = mkdtempSync(join(process.env.RUNNER_TEMP,"codex-edit-"));
 	assert.equal(env.CODEX_HOME,join(root,".codex"));
 	const cache = join(env.CODEX_HOME,"plugins/cache/boxbox-plugins/boxbox",metadata.version);
 	const hooks = JSON.parse(readFileSync(join(cache,"hooks/hooks.json"))).hooks;
@@ -63,7 +63,14 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	const patch='*** Begin Patch\n*** Update File: sample.ts\n@@\n-import { old } from "./io";\n+import { read } from "./io";\n*** End Patch';
 	let n=0;
 	const server = createServer(async(req,res)=>{
-		for await(const chunk of req) void chunk;
+		const chunks=[];
+		for await(const chunk of req) chunks.push(chunk);
+		if(n===1){
+			const bytes=Buffer.concat(chunks);
+			const body=req.headers["content-encoding"]==="zstd" ? zstdDecompressSync(bytes) : req.headers["content-encoding"]==="gzip" ? gunzipSync(bytes) : bytes;
+			const output=JSON.parse(body.toString()).input?.findLast(i=>i.type==="custom_tool_call_output" && i.call_id==="call_edit")?.output;
+			if(output) console.log("Patch result",JSON.stringify(output).slice(-950));
+		}
 		if(!req.url.startsWith("/v1/responses") || n>=2){res.writeHead(404);res.end();return;}
 		const item = n++===0 ? {type:"custom_tool_call",id:"ctc_01",call_id:"call_edit",name:"apply_patch",input:patch} : {type:"message",id:"msg_ok",role:"assistant",content:[{type:"output_text",text:"Done.",annotations:[]}]};
 		const response={id:"resp_demo"+n,object:"response",model:"gpt-6.3-astra",status:"completed",output:[item]};
@@ -73,7 +80,7 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	});
 	await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
 	try {
-		const log=await run(codex.executable,[...codex.args,"exec","--ephemeral","--skip-git-repo-check","--sandbox","workspace-write","--json",...config("http://127.0.0.1:"+server.address().port),"Rename old to read in sample.ts."],cwd);
+		const log=await run(codex.executable,[...codex.args,"exec","--ephemeral","--skip-git-repo-check","--cd",cwd,"--sandbox","workspace-write","--json",...config("http://127.0.0.1:"+server.address().port),"Rename old to read in sample.ts."],cwd);
 		assert.equal(n,2);
 		const changes = log.split("\n").map(line=>JSON.parse(line)).filter(e=>e.type==="item.completed" && e.item?.type==="file_change");
 		assert(changes.some(e=>e.item.status==="completed"),log.slice(-1400));
