@@ -29,10 +29,10 @@ jobs:
           bun development/tools/release-candidate.ts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: native-candidate
-          path: dist/release-candidate/
+          name             : native-candidate
+          path             : dist/release-candidate/
           if-no-files-found: error
-          retention-days: 7
+          retention-days   : 7
   hosts:
     needs: package
     strategy:
