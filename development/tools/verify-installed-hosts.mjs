@@ -2,14 +2,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { realpathSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { copyFileSync, realpathSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { verifyCandidate } from "./release-smoke.mjs";
 import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
 
 const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
-assert.equal(metadata.source.commit, process.env.GITHUB_SHA ?? metadata.source.commit);
+assert.equal(metadata.source.commit, process.env.CANDIDATE_COMMIT ?? process.env.GITHUB_SHA ?? metadata.source.commit);
 const root = realpathSync.native(mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "boxbox native ")));
 const env = {};
 for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
@@ -42,8 +42,21 @@ assert(claude && codex, "Both host CLIs must be installed");
 report.codex = await run(codex.executable, [...codex.args, "--version"]);
 report.claude = await run(claude.executable, [...claude.args, "--version"]);
 save();
-await run("tar", ["-xzf", archive, "-C", root]);
-await run(process.execPath, [join(root,"package/bin/boxbox.mjs"),"--codex","--claude"]);
+const folder = join(root, "BoxBox 설치");
+mkdirSync(folder);
+for (const file of ["Install.cmd", "Install.command", "verify.cjs"]) {
+	copyFileSync(resolve("development/tools/rc8",file), join(folder,file));
+}
+copyFileSync(archive, join(folder,metadata.filename));
+env.npm_config_cache = join(root, "npm-cache");
+const windows = process.platform === "win32";
+const installer = windows ? "Install.cmd" : "Install.command";
+const transcript = windows
+	? await run(env.ComSpec, ["/d", "/c", installer], folder)
+	: await run("bash", [installer], folder);
+for (const host of ["Claude Code", "Codex"]) assert(transcript.includes(metadata.version + " installed for " + host), transcript.slice(-600));
+report.checks.push({ installer, verified: true });
+save();
 const plugins = JSON.parse(await run(claude.executable,[...claude.args,"plugin","list","--json"]));
 assert(plugins.some(p => p.id === "boxbox@boxbox-plugins" && p.enabled && p.version === metadata.version));
 report.checks.push({ claudePluginEnabled: true });
