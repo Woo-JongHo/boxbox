@@ -4,7 +4,7 @@ import { tmpdir                                        } from "node:os"   ;
 import { join, resolve                                 } from "node:path" ;
 
 const roots: string[] = [];
-const { codexRegistration } = await import(resolve(import.meta.dir, "../product/installer/codex-registration.mjs"));
+const { codexRegistration, registrationPath } = await import(resolve(import.meta.dir, "../product/installer/codex-registration.mjs"));
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 const metadata = { host: "codex", name: "boxbox", marketplace: "boxbox-plugins", version: "0.2.7" };
@@ -122,4 +122,19 @@ test("Codex must report the requested version after the add command succeeds", (
 	const registration = codexRegistration(value.current, { ...metadata, version: "0.3.0" }, host.invoke) ;
 	registration.preflight();
 	expect(() => registration.transition()).toThrow("did not confirm");
+});
+
+test("Windows catalog paths resolve full drive roots and short aliases before comparison", () => {
+	const canonical      = String.raw`C:\Users\runneradmin\AppData\Local\BoxBox\Codex\0.3.0-rc.8`     ;
+	const short          = String.raw`C:\Users\RUNNER~1\AppData\Local\BoxBox\Codex\0.3.0-rc.8`        ;
+	const extended       = String.raw`\\?\C:\Users\runneradmin\AppData\Local\BoxBox\Codex\0.3.0-rc.8` ;
+	const seen: string[] = []                                                                         ;
+	const resolveExisting = (path: string) => {
+		seen.push(path);
+		return canonical;
+	};
+	expect(registrationPath(short, true, resolveExisting)     ).toBe   (canonical        ) ;
+	expect(registrationPath(extended, true, resolveExisting)  ).toBe   (canonical        ) ;
+	expect(seen                                               ).toEqual([short, extended]) ;
+	expect(() => registrationPath("C:", true, resolveExisting)).toThrow("absolute"       ) ;
 });

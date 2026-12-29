@@ -9,6 +9,7 @@ import { verifyCandidate } from "./release-smoke.mjs";
 import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
 
 const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
+assert.equal(metadata.source.commit, process.env.GITHUB_SHA ?? metadata.source.commit);
 const root = realpathSync(mkdtempSync(join(tmpdir(), "boxbox native ")));
 const env = {};
 for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
@@ -28,10 +29,10 @@ function run(command, args, cwd = root, statuses = [0]) {
 		child.stdout.on("data", b => stdout += b);
 		child.stderr.on("data", b => stderr += b);
 		child.on("error", fail);
-		child.on("close", code => statuses.includes(code) ? ok(stdout.trim()) : fail(Error(command + " exit " + code + " " + stderr.slice(-900))));
+		child.on("close", code => statuses.includes(code) ? ok(stdout.trim()) : fail(Error(command + " exit " + code + " " + stdout.slice(-450) + " " + stderr.slice(-900))));
 	});
 }
-const report = { sha256: metadata.sha256, version: metadata.version, os: process.platform, arch: process.arch, node: process.version, checks: [], authenticated: false };
+const report = { source: metadata.source.commit, sha256: metadata.sha256, version: metadata.version, os: process.platform, arch: process.arch, node: process.version, checks: [], authenticated: false };
 const reportPath = resolve("native-hosts.json");
 const save = () => writeFileSync(reportPath, JSON.stringify(report,null,2));
 save();
