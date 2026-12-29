@@ -1,0 +1,110 @@
+// Run the installed CLIs in a disposable profile. No login, hook trust changes or external inference.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { realpathSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { verifyCandidate } from "./release-smoke.mjs";
+import { findCommand, installationRoot } from "../../product/installer/platform.mjs";
+
+const { archive, metadata } = verifyCandidate(resolve("dist/release-candidate"), process.env.CANDIDATE_SHA256);
+const root = realpathSync(mkdtempSync(join(tmpdir(), "boxbox native ")));
+const env = {};
+for (const k of ["PATH","SystemRoot","ComSpec","PATHEXT","TEMP","TMP","TMPDIR","WINDIR","ProgramFiles","ProgramFiles(x86)","LANG","USER","USERNAME"]) {
+	if (process.env[k]) env[k] = process.env[k];
+}
+Object.assign(env, {
+	HOME: root, USERPROFILE: root, CODEX_HOME: join(root, ".codex"), CLAUDE_CONFIG_DIR: join(root, ".claude"),
+	XDG_CONFIG_HOME: join(root, "config"), XDG_DATA_HOME: join(root, "data"), XDG_CACHE_HOME: join(root, "cache"),
+	LOCALAPPDATA: join(root, "Local"), APPDATA: join(root, "Roaming"), BOXBOX_UPDATE_CHECK: "0",
+	CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1"
+});
+for (const dir of [env.CODEX_HOME, env.CLAUDE_CONFIG_DIR, env.LOCALAPPDATA, env.APPDATA]) mkdirSync(dir);
+function run(command, args, cwd = root, statuses = [0]) {
+	return new Promise((ok, fail) => {
+		const child = spawn(command, args, { cwd, env, windowsHide: true, timeout: 120000, stdio: ["ignore","pipe","pipe"] });
+		let stdout = "", stderr = "";
+		child.stdout.on("data", b => stdout += b);
+		child.stderr.on("data", b => stderr += b);
+		child.on("error", fail);
+		child.on("close", code => statuses.includes(code) ? ok(stdout.trim()) : fail(Error(command + " exit " + code + " " + stderr.slice(-900))));
+	});
+}
+const report = { sha256: metadata.sha256, version: metadata.version, os: process.platform, arch: process.arch, node: process.version, checks: [], authenticated: false };
+const reportPath = resolve("native-hosts.json");
+const save = () => writeFileSync(reportPath, JSON.stringify(report,null,2));
+save();
+const claude = findCommand("claude");
+const codex = findCommand("codex");
+assert(claude && codex, "Both host CLIs must be installed");
+report.codex = await run(codex.executable, [...codex.args, "--version"]);
+report.claude = await run(claude.executable, [...claude.args, "--version"]);
+save();
+await run("tar", ["-xzf", archive, "-C", root]);
+await run(process.execPath, [join(root,"package/bin/boxbox.mjs"),"--codex","--claude"]);
+const plugins = JSON.parse(await run(claude.executable,[...claude.args,"plugin","list","--json"]));
+assert(plugins.some(p => p.id === "boxbox@boxbox-plugins" && p.enabled && p.version === metadata.version));
+report.checks.push({ claudePluginEnabled: true });
+save();
+const launcher = join(installationRoot(metadata.version,"codex",{environment:env}),"plugin/scripts/boxbox.mjs");
+const diagnostic = JSON.parse(await run(process.execPath,[launcher,"doctor","--codex","--json"],root,[0,1]));
+const hooks = diagnostic.checks.codexHooks;
+report.checks.push({ codexRegistration: hooks.events, delivery: hooks.delivery.status });
+save();
+assert.equal(hooks.events.length,5);
+assert(hooks.events.every(row => ["trusted","managed","untrusted"].includes(row.status)),hooks.detail);
+
+for (const scenario of ["single","mixed","formatter","unapproved"]) {
+	const cwd = join(root,scenario);
+	mkdirSync(cwd);
+	const file = join(cwd,"sample.ts");
+	const original = 'import { old } from "./io";\nimport type { Settings } from "./config";\nimport { save } from "./store";\n';
+	const before = scenario === "unapproved" ? original.replaceAll(";","") : original;
+	const adjacent = scenario === "single" ? "" : "\nconst x = 1;\nconst longer = 2;\n";
+	const shouldAlign = scenario === "single" || scenario === "mixed";
+	const aligned = 'import      { read     } from "./io"     ;\nimport type { Settings } from "./config" ;\nimport      { save     } from "./store"  ;\n';
+	if (scenario === "formatter") writeFileSync(join(cwd,".prettierrc"),"{}");
+	writeFileSync(file,before + adjacent);
+	let turns = 0;
+	const server = createServer(async (req,res) => {
+		for await (const chunk of req) void chunk;
+		if (req.method !== "POST" || !req.url.startsWith("/v1/messages") || turns >= 3) { res.writeHead(404);res.end();return; }
+		const edit = turns++ === 0;
+		const payload = {file_path:file,old_string:"import { old }",new_string:"import { read }"};
+		const events = [
+			{type:"message_start",message:{id:"msg_demo"+turns,type:"message",role:"assistant",content:[],model:"claude-sonnet-4-6",stop_reason:null,stop_sequence:null,usage:{input_tokens:15,output_tokens:1}}},
+			{type:"content_block_start",index:0,content_block:edit ? {type:"tool_use",id:"toolu_edit",name:"Edit",input:{}} : {type:"text",text:""}},
+			{type:"content_block_delta",index:0,delta:edit ? {type:"input_json_delta",partial_json:JSON.stringify(payload)} : {type:"text_delta",text:"Done."}},
+			{type:"content_block_stop",index:0},
+			{type:"message_delta",delta:{stop_reason:edit ? "tool_use":"end_turn",stop_sequence:null},usage:{output_tokens:12}},
+			{type:"message_stop"}
+		];
+		res.writeHead(200,{"Content-Type":"text/event-stream"});
+		res.end(events.map(e=>"event: "+e.type+"\ndata: "+JSON.stringify(e)+"\n\n").join(""));
+	});
+	await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
+	env.ANTHROPIC_BASE_URL = "http://127.0.0.1:"+server.address().port;
+	env.ANTHROPIC_API_KEY = "local-test-only";
+	try {
+		const output = await run(claude.executable,[...claude.args,"-p","--no-session-persistence","--model","sonnet","--output-format","stream-json","--verbose","--permission-mode","acceptEdits","--tools","Read,Edit","--allowedTools","Read,Edit","--","Rename old to read in sample.ts."],cwd);
+		assert(turns >= 2);
+		assert.match(output,/"hook_event":"SessionStart"/);
+		assert.equal(readFileSync(file,"utf8"), (shouldAlign ? aligned : before.replace("{ old }","{ read }"))+adjacent);
+		const data = join(env.CLAUDE_CONFIG_DIR,"plugins/data/boxbox-boxbox-plugins/hooks");
+		const paths = readdirSync(data,{recursive:true}).filter(p=>p.endsWith("registration.json"));
+		const match = paths.map(p=>resolve(data,p,"..")).find(p=>realpathSync(JSON.parse(readFileSync(join(p,"registration.json"))).root)===realpathSync(cwd));
+		assert(match, "Session missing");
+		const receipts = readdirSync(match).filter(f=>/^\d+-.+\.json$/.test(f)).map(f=>JSON.parse(readFileSync(join(match,f))));
+		const post = receipts.find(r=>r.event==="PostToolUse" && r.tool==="Edit");
+		const stop = receipts.find(r=>r.event==="Stop");
+		assert(post && stop && !stop.automaticFixPerformed);
+		assert.equal(post.automaticFixPerformed,shouldAlign);
+		assert.deepEqual(post.aligned,shouldAlign ? [{file:"sample.ts",edits:3}] : []);
+		report.checks.push({scenario,claudeEdit:true,aligned:post.aligned,stop:stop.state,exactBytes:true});
+		save();
+	} finally { server.close();server.closeAllConnections(); }
+}
+report.ok = true;
+save();
+console.log(JSON.stringify(report));
