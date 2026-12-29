@@ -72,7 +72,7 @@ save();
 assert.equal(hooks.events.length,5);
 assert(hooks.events.every(row => ["trusted","managed","untrusted"].includes(row.status)),hooks.detail);
 
-if(process.env.CODEX_TEST_ONLY !== "1") for (const scenario of ["single","mixed","formatter","unapproved"]) {
+for (const scenario of ["single","mixed","formatter","unapproved"]) {
 	const cwd = join(root,scenario);
 	mkdirSync(cwd);
 	const file = join(cwd,"sample.ts");
