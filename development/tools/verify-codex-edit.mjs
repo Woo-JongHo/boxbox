@@ -1,3 +1,4 @@
+import { runPatch } from "./verify-codex-patch.mjs";
 import assert from "node:assert/strict";
 import { zstdDecompressSync, gunzipSync } from "node:zlib";
 import { createServer } from "node:http";
@@ -80,10 +81,9 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	});
 	await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
 	try {
-		const log=await run(codex.executable,[...codex.args,"exec","--ephemeral","--skip-git-repo-check","--cd",cwd,"--sandbox","workspace-write","--json",...config("http://127.0.0.1:"+server.address().port),"Rename old to read in sample.ts."],cwd);
+		const accepted = await runPatch({codex,cwd,env,file,flags:config("http://127.0.0.1:"+server.address().port)});
 		assert.equal(n,2);
-		const changes = log.split("\n").map(line=>JSON.parse(line)).filter(e=>e.type==="item.completed" && e.item?.type==="file_change");
-		assert(changes.some(e=>e.item.status==="completed"),log.slice(-1400));
+		report.checks.push({singleFileApprovals:accepted});
 		assert.equal(readFileSync(file,"utf8").replaceAll("\r\n","\n"),'import      { read     } from "./io"     ;\nimport type { Settings } from "./config" ;\nimport      { save     } from "./store"  ;\n\nconst x = 1;\nconst longer = 2;\n');
 		const data=join(env.CODEX_HOME,"plugins/data/boxbox-boxbox-plugins/hooks");
 		const receipts=readdirSync(data,{recursive:true}).filter(f=>/(^|[\\/])\d+-.+\.json$/.test(f)).map(f=>JSON.parse(readFileSync(join(data,f))));
