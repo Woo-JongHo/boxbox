@@ -30,7 +30,8 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	assert.equal(original.length,5);
 	assert(original.every(e=>e.status==="untrusted"));
 	const pty = createRequire(join(process.env.RUNNER_TEMP,"boxbox-pty","index.js"))("node-pty");
-	const config = url=>["-c",'model_provider="fixture"',"-c",'model_providers.fixture.name="fixture"',"-c",'model_providers.fixture.base_url="'+url+'/v1"',"-c",'model_providers.fixture.wire_api="responses"',"-m","gpt-6.3-astra"];
+	const sandbox = process.platform === "win32" ? ["-c",'windows.sandbox="unelevated"'] : [];
+	const config = url=>[...sandbox,"-c",'model_provider="fixture"',"-c",'model_providers.fixture.name="fixture"',"-c",'model_providers.fixture.base_url="'+url+'/v1"',"-c",'model_providers.fixture.wire_api="responses"',"-m","gpt-6.3-astra"];
 	const tty = pty.spawn(codex.executable,[...codex.args,"--no-alt-screen",...config("http://127.0.0.1:1")],{cwd,env:{...env,TERM:"xterm-256color"},cols:132,rows:45});
 	let screen = "";
 	tty.onData(chunk=>{screen+=chunk;});
@@ -45,7 +46,13 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 		await wait(500);
 		tty.write("\r");
 		await wait(3000);
-	} finally { tty.kill(); }
+	} finally {
+		tty.write("\x03");
+		await wait(500);
+		tty.write("\x03");
+		await wait(800);
+		if(process.platform !== "win32") tty.kill();
+	}
 	const trusted = (await diagnose()).events;
 	assert.equal(trusted.length,5);
 	assert(trusted.every(e=>e.status==="trusted"),JSON.stringify(trusted));
@@ -68,7 +75,8 @@ export async function verifyCodex({root,env,codex,run,launcher,report,save,metad
 	try {
 		const log=await run(codex.executable,[...codex.args,"exec","--ephemeral","--skip-git-repo-check","--sandbox","workspace-write","--json",...config("http://127.0.0.1:"+server.address().port),"Rename old to read in sample.ts."],cwd);
 		assert.equal(n,2);
-		assert(log.includes("file_change"),log.slice(-500));
+		const changes = log.split("\n").map(line=>JSON.parse(line)).filter(e=>e.type==="item.completed" && e.item?.type==="file_change");
+		assert(changes.some(e=>e.item.status==="completed"),log.slice(-1400));
 		assert.equal(readFileSync(file,"utf8").replaceAll("\r\n","\n"),'import      { read     } from "./io"     ;\nimport type { Settings } from "./config" ;\nimport      { save     } from "./store"  ;\n\nconst x = 1;\nconst longer = 2;\n');
 		const data=join(env.CODEX_HOME,"plugins/data/boxbox-boxbox-plugins/hooks");
 		const receipts=readdirSync(data,{recursive:true}).filter(f=>/(^|[\\/])\d+-.+\.json$/.test(f)).map(f=>JSON.parse(readFileSync(join(data,f))));

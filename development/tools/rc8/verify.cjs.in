@@ -7,7 +7,7 @@ if (major < 22 || (major === 22 && (minor < 22 || (minor === 22 && patch < 3))))
 	console.error("Please install Node.js 22.22.3 or newer, then reopen the installer.");
 	process.exit(1);
 }
-const archive = join(__dirname, "boxbox-plugin-0.3.0-rc.8.tgz");
+const archive = join(__dirname, "boxbox-plugin-0.3.0.tgz");
 const expected = "@ARCHIVE_SHA256@";
 try {
 	const hash = createHash("sha256").update(readFileSync(archive)).digest("hex");
@@ -16,4 +16,4 @@ try {
 	console.error("BoxBox archive missing or damaged. Extract the original ZIP again.");
 	process.exit(1);
 }
-console.log("BoxBox 0.3.0-rc.8 | Archive verified. Installing for detected Codex and Claude Code CLIs.");
+console.log("BoxBox 0.3.0 | Archive verified. Installing for detected Codex and Claude Code CLIs.");
