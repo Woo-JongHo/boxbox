@@ -4,8 +4,8 @@ import      { join, relative, resolve           } from "node:path"              
 import      { RESULT_SCHEMA_VERSION, summarize  } from "@/engine/contracts/file-result.ts" ;
 import type { FileResult, ResultEnvelope        } from "@/engine/contracts/file-result.ts" ;
 
-const root                 = resolve(import.meta.dir, "..") ;
-const workspaces: string[] = []                             ;
+const root                 = resolve(import.meta.dir, "..");
+const workspaces: string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });

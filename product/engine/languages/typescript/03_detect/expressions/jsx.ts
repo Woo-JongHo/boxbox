@@ -12,7 +12,7 @@ import      {
               isJsxText               ,
               isStringLiteral         ,
                                         } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile          } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile         } from "typescript/unstable/ast"                               ;
 import      {
               onePhysicalLine         ,
               physicalLine            ,
@@ -20,10 +20,10 @@ import      {
               spacesOnly              ,
               tokenAfter
                                         } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
-import      { callLayer, callSignature  } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import type { RowBoundary, RowKind      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import      { displayWidth              } from "@/engine/inspection/measurement/display-width.ts"     ;
-import type { ResultGroup               } from "@/engine/contracts/file-result.ts"                    ;
+import      { callLayer, callSignature } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import type { RowBoundary, RowKind     } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import      { displayWidth             } from "@/engine/inspection/measurement/display-width.ts"      ;
+import type { ResultGroup              } from "@/engine/contracts/file-result.ts"                     ;
 
 /** Only JSX content counts. Moving text or inserting whitespace can change rendering. */
 export function suggestCompressedJsx(source: SourceFile, node: Node, findings: ResultGroup[]): void {

@@ -14,7 +14,7 @@ import      {
               isSourceFile                   ,
               isVariableStatement            ,
                                                } from "typescript/unstable/ast"                              ;
-import type { CallExpression, Node, SourceFile } from "typescript/unstable/ast"                              ;
+import type { CallExpression, Node, SourceFile } from "typescript/unstable/ast"                                ;
 import      {
               LINE_REST                      ,
               onePhysicalLine                ,
@@ -23,7 +23,7 @@ import      {
               tokenAfter
                                                } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import      { displayColumn                    } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import type { ResultGroup                      } from "@/engine/contracts/file-result.ts"                    ;
+import type { ResultGroup                      } from "@/engine/contracts/file-result.ts"                      ;
 
 type Anchor = { label: string; position: number };
 type Row = { line: number; role: string; anchors: Anchor[]; awaitedCall?: CallExpression };

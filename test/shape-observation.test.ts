@@ -44,24 +44,24 @@ afterEach(() => {
 
 describe("code shape observation", () => {
 	test("produces the same JSONL regardless of file order and repeated runs", async () => {
-		const root   = fixture({ "a.ts": "function a() { const x = 1; return x; }\n", "b.ts": "function b() { run(); }\n" }) ;
-		const first  = await observeShapes({ root, files: ["b.ts", "a.ts"], writeCache: false })                             ;
-		const second = await observeShapes({ root, files: ["a.ts", "b.ts"], writeCache: false })                             ;
+		const root   = fixture({ "a.ts": "function a() { const x = 1; return x; }\n", "b.ts": "function b() { run(); }\n" });
+		const first  = await observeShapes({ root, files: ["b.ts", "a.ts"], writeCache: false });
+		const second = await observeShapes({ root, files: ["a.ts", "b.ts"], writeCache: false });
 		expect(first.jsonl).toBe(second.jsonl);
 	});
 
 	test("the real parser version and config fingerprint are part of the snapshot invalidation input", async () => {
-		const root  = fixture({ "a.ts": "function a() {}\n" })                                                                    ;
-		const left  = await observeShapes({ root, files: ["a.ts"], fingerprints: { config: "sha256:left" }, writeCache: false })  ;
-		const right = await observeShapes({ root, files: ["a.ts"], fingerprints: { config: "sha256:right" }, writeCache: false }) ;
+		const root  = fixture({ "a.ts": "function a() {}\n" });
+		const left  = await observeShapes({ root, files: ["a.ts"], fingerprints: { config: "sha256:left" }, writeCache: false });
+		const right = await observeShapes({ root, files: ["a.ts"], fingerprints: { config: "sha256:right" }, writeCache: false });
 		expect(SHAPE_PARSER_VERSION           )    .toContain(typescriptVersion) ;
 		expect(left.header.fingerprints.config)    .toBe     ("sha256:left"    ) ;
 		expect(left.jsonl                     ).not.toBe     (right.jsonl      ) ;
 	});
 
 	test("assignment is CHANGE, comparison and control flow are unknown, and debugger is notApplicable", async () => {
-		const root   = fixture({ "a.ts": "function sample(x: number) { x = 1; x === 1; if (x) run(); debugger; }\n" }) ;
-		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false })                               ;
+		const root   = fixture({ "a.ts": "function sample(x: number) { x = 1; x === 1; if (x) run(); debugger; }\n" });
+		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false });
 		expect(result.units[0]!.segments.map(segment => segment.classification)).toEqual(["CHANGE", "unknown", "notApplicable"]);
 		expect(result.units[0]!.segments[1]!.count).toBe(2);
 	});
@@ -74,8 +74,8 @@ describe("code shape observation", () => {
 	});
 
 	test("distinguishes same-named, nested and same-line functions by range and parent", async () => {
-		const root   = fixture({ "a.ts": "function same(){ function same(){ return 1; } return 2; } function same(){ return 3; }\n" }) ;
-		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false })                                               ;
+		const root   = fixture({ "a.ts": "function same(){ function same(){ return 1; } return 2; } function same(){ return 3; }\n" });
+		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false });
 		expect(result.units                                                       ).toHaveLength(3                  ) ;
 		expect(new Set(result.units.map(unit => unit.id)).size                    ).toBe        (3                  ) ;
 		expect(result.units[1]!.parentUnitId                                      ).toBe        (result.units[0]!.id) ;
@@ -107,17 +107,17 @@ describe("code shape observation", () => {
 	});
 
 	test("arrows and bodiless declarations do not become units and are counted as unsupported", async () => {
-		const root   = fixture({ "a.ts": "declare function external(): void;\nconst arrow = () => 1;\nfunction kept() {}\n" }) ;
-		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false })                                       ;
+		const root   = fixture({ "a.ts": "declare function external(): void;\nconst arrow = () => 1;\nfunction kept() {}\n" });
+		const result = await observeShapes({ root, files: ["a.ts"], writeCache: false });
 		expect(result.units.map(unit => unit.displayName)).toEqual(["kept"]) ;
 		expect(result.files[0]!.unsupportedArrows        ).toBe   (1       ) ;
 		expect(result.files[0]!.unsupportedNoBody        ).toBe   (1       ) ;
 	});
 
 	test("only reads the source and approval DB and refuses paths outside the root and cache symbolic links", async () => {
-		const root           = fixture({ "a.ts": "function kept() {}\n", ".boxbox/conventions.jsonl": "convention\n", ".boxbox/examples.jsonl": "example\n", ".boxbox/decisions.jsonl": "decision\n" }) ;
-		const sourceBefore   = readFileSync(join(root, "a.ts"), "utf8")                                                                                                                                 ;
-		const approvedBefore = ["conventions.jsonl", "examples.jsonl", "decisions.jsonl"].map(name => readFileSync(join(root, ".boxbox", name), "utf8"))                                                ;
+		const root           = fixture({ "a.ts": "function kept() {}\n", ".boxbox/conventions.jsonl": "convention\n", ".boxbox/examples.jsonl": "example\n", ".boxbox/decisions.jsonl": "decision\n" });
+		const sourceBefore   = readFileSync(join(root, "a.ts"), "utf8");
+		const approvedBefore = ["conventions.jsonl", "examples.jsonl", "decisions.jsonl"].map(name => readFileSync(join(root, ".boxbox", name), "utf8"));
 		await expect(observeShapes({ root, files: ["../outside.ts"], writeCache: false })).rejects.toThrow("inside the repository");
 		symlinkSync(realpathSync(root), join(root, ".boxbox/cache"));
 		await expect(observeShapes({ root, files: ["a.ts"] })).rejects.toThrow("not a real directory");

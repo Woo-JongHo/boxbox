@@ -3,7 +3,7 @@ import      {
               isArrayLiteralExpression ,
               isVariableStatement
                                          } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile           } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile          } from "typescript/unstable/ast"                               ;
 import      {
               onePhysicalLine          ,
               ownLineOf                ,
@@ -11,8 +11,8 @@ import      {
               syntaxKindName           ,
               tokenAfter               ,
                                          } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
-import      { COMMA_REST, isLiteralItem  } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import type { RowBoundary, RowKind       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
+import      { COMMA_REST, isLiteralItem } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import type { RowBoundary, RowKind      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 /** A vertical array of scalar literals is a row table; compact and mixed-value arrays stay with their parent syntax. */
 function literalArrayRows(node: Node): readonly Node[] | undefined {

@@ -36,8 +36,8 @@ const CACHE = join(process.env["HOME"] ?? "", ".cache", "boxbox", "corpus") ;
 const OUT = join(ROOT, "TEST_COMPLETED", "corpus"                       ) ;
 const LOG = join(ROOT, "development", "corpus"        , "verdicts.jsonl") ;
 
-export const QUEUE    = join(CACHE, "review-queue.jsonl")                                ;
-export const VERDICTS = ["correct", "different-role", "missing-kind", "taste", "unsure"] ;
+export const QUEUE    = join(CACHE, "review-queue.jsonl");
+export const VERDICTS = ["correct", "different-role", "missing-kind", "taste", "unsure"];
 
 interface TableSpot {
 	readonly source    : string ;
@@ -70,10 +70,10 @@ interface VerdictRecord {
 
 /** Short unique directory name for a type: rank, sanitized kind, depth, signature hash. */
 export function typeSlug(signature: string, rank: number): string {
-	const parts = signature.split("|")                                           ;
-	const kind  = (parts[2] ?? "type").replace(/[^A-Za-z0-9]+/gu, "-")           ;
-	const depth = (parts[4] ?? "d0").replace(/\D/gu, "") || "0"                  ;
-	const hash  = createHash("sha1").update(signature).digest("hex").slice(0, 8) ;
+	const parts = signature.split("|");
+	const kind  = (parts[2] ?? "type").replace(/[^A-Za-z0-9]+/gu, "-");
+	const depth = (parts[4] ?? "d0").replace(/\D/gu, "") || "0";
+	const hash  = createHash("sha1").update(signature).digest("hex").slice(0, 8);
 	return `${String(rank).padStart(3, "0")}-${kind.slice(0, 32)}-d${depth}-${hash}`;
 }
 
@@ -116,9 +116,9 @@ export function latestSuggestions(logLines: readonly string[]): ReadonlyMap<stri
 export function renderSummary(types: readonly { readonly signature: string; readonly count: number; readonly edits: number }[], verdicts: ReadonlyMap<string, VerdictRecord>, suggestions: ReadonlyMap<string, Suggestion> = new Map()): string {
 	const lines = [`corpus judging — ${types.length} types`, `verdicts: ${VERDICTS.join(" | ")}`];
 	types.forEach((type, index) => {
-		const record = verdicts.get(type.signature)                                                                               ;
-		const state  = record === undefined ? "unjudged" : record.verdict === "correct" ? "approved" : `judged-${record.verdict}` ;
-		const ai     = suggestions.get(type.signature)?.verdict                                                                   ;
+		const record = verdicts.get(type.signature);
+		const state  = record === undefined ? "unjudged" : record.verdict === "correct" ? "approved" : `judged-${record.verdict}`;
+		const ai     = suggestions.get(type.signature)?.verdict;
 		lines.push(`${String(index + 1).padStart(3, "0")}  ${state.padEnd(18)} ${`ai=${ai ?? "-"}`.padEnd(17)} count=${String(type.count).padStart(5)} edits=${String(type.edits).padStart(5)}  ${type.signature}`) ;
 	})                                                                                                  ;
 	return `${lines.join("\n")}\n`                                                                      ;
@@ -130,8 +130,8 @@ function alignedSlice(language: string, absolute: string, before: string, startL
 		: join(ROOT, "product/engine/tools", "python", "02_align-tables.ts");
 	const result = spawnSync("bun", [aligner, "--file", absolute, "--write"], { encoding: "utf8", timeout: 300_000 });
 	if (result.status !== 0) return { lines: [], note: `alignment failed: ${result.stderr.toString().split("\n")[0]}` };
-	const afterLines  = readFileSync(absolute, "utf8").split("\n") ;
-	const beforeLines = before.split("\n")                         ;
+	const afterLines  = readFileSync(absolute, "utf8").split("\n");
+	const beforeLines = before.split("\n");
 	if (afterLines.length === beforeLines.length) {
 		return { lines: afterLines.slice(startLine - 1, endLine).map(line => line.replace(/\r$/u, "")), note: "" };
 	}
@@ -147,21 +147,21 @@ function exportRepresentatives(limit: number, reps: number): void {
 	mkdirSync(work, { recursive: true })                                                                                 ;
 	try {
 		for (const [index, type] of types.entries()) {
-			const rank = index + 1                                                ;
-			const dir  = join(OUT, type.language, typeSlug(type.signature, rank)) ;
+			const rank = index + 1;
+			const dir  = join(OUT, type.language, typeSlug(type.signature, rank));
 			mkdirSync(dir, { recursive: true });
 			writeFileSync(join(dir, "context.txt"), `${JSON.stringify({ signature: type.signature, count: type.count, edits: type.edits, states: type.states, representatives: type.examples.slice(0, reps) }, null, 2)}\n`);
 			for (const [position, spot] of type.examples.slice(0, reps).entries()) {
 				const originalPath = join(CACHE, spot.source, spot.file)                                                 ;
 				if (!existsSync(originalPath)) continue                                                                  ;
-				const before        = readFileSync(originalPath, "utf8")                                                               ;
-				const originalLines = before.split("\n").slice(spot.startLine - 1, spot.endLine).map(line => line.replace(/\r$/u, "")) ;
-				const tag           = `rep${position + 1}`                                                                             ;
+				const before        = readFileSync(originalPath, "utf8");
+				const originalLines = before.split("\n").slice(spot.startLine - 1, spot.endLine).map(line => line.replace(/\r$/u, ""));
+				const tag           = `rep${position + 1}`;
 				writeFileSync(join(dir, `${tag}-original.txt`), `${originalLines.join("\n")}\n`);
 				const tempFile = join(work, `${typeSlug(type.signature, rank)}-${tag}`.replace(/[^\w.-]+/gu, "_") + (spot.file.endsWith(".py") ? ".py" : ".ts"));
 				copyFileSync(originalPath, tempFile);
-				const aligned = alignedSlice(type.language, tempFile, before, spot.startLine, spot.endLine)                       ;
-				const body    = aligned.note === "" ? aligned.lines.join("\n") : `# ${aligned.note}\n${originalLines.join("\n")}` ;
+				const aligned = alignedSlice(type.language, tempFile, before, spot.startLine, spot.endLine);
+				const body    = aligned.note === "" ? aligned.lines.join("\n") : `# ${aligned.note}\n${originalLines.join("\n")}`;
 				writeFileSync(join(dir, `${tag}-aligned.txt`), `${body}\n`);
 			}
 		}
@@ -171,9 +171,9 @@ function exportRepresentatives(limit: number, reps: number): void {
 }
 
 function renderTypeSummary(): string {
-	const report = readCensusReport<SignatureType>()                                ;
-	const log    = existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n") : []     ;
-	const queue  = existsSync(QUEUE) ? readFileSync(QUEUE, "utf8").split("\n") : [] ;
+	const report = readCensusReport<SignatureType>();
+	const log    = existsSync(LOG) ? readFileSync(LOG, "utf8").split("\n") : [];
+	const queue  = existsSync(QUEUE) ? readFileSync(QUEUE, "utf8").split("\n") : [];
 	return renderSummary(report.types, latestVerdicts(log), latestSuggestions(queue));
 }
 
@@ -188,8 +188,8 @@ function recordVerdict(rank: number, verdict: string, note: string): void {
 }
 
 function main(): void {
-	const args = process.argv.slice(2)                                                                                ;
-	const flag = (name: string): string | undefined => args.includes(name) ? args[args.indexOf(name) + 1] : undefined ;
+	const args = process.argv.slice(2);
+	const flag = (name: string): string | undefined => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 	if (args.includes("--verdict")) {
 		const rank    = Number(flag("--verdict"))                 ;
 		const verdict = args[args.indexOf("--verdict") + 2] ?? "" ;
@@ -197,9 +197,9 @@ function main(): void {
 	} else if (args.includes("--status")) {
 		console.log(renderTypeSummary());
 	} else {
-		const limit  = Number(flag("--limit") ?? Number.MAX_SAFE_INTEGER) ;
-		const reps   = Number(flag("--reps") ?? 2)                        ;
-		const report = readCensusReport<SignatureType>()                  ;
+		const limit  = Number(flag("--limit") ?? Number.MAX_SAFE_INTEGER);
+		const reps   = Number(flag("--reps") ?? 2);
+		const report = readCensusReport<SignatureType>();
 		exportRepresentatives(limit, reps)                                                                               ;
 		writeFileSync(join(OUT, "SUMMARY.txt"), renderTypeSummary())                                                     ;
 		console.log(`corpus-judge exported ${Math.min(limit, report.types.length)} types to ${OUT}`)                     ;

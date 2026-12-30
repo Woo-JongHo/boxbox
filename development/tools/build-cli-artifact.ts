@@ -1,6 +1,6 @@
-import      { spawnSync                              } from "node:child_process" ;
-import      { createHash                             } from "node:crypto"        ;
-import      { chmodSync, cpSync, mkdirSync, rmSync   } from "node:fs"            ;
+import      { spawnSync                            } from "node:child_process" ;
+import      { createHash                           } from "node:crypto"        ;
+import      { chmodSync, cpSync, mkdirSync, rmSync } from "node:fs"            ;
 import      { resolve                              } from "node:path"          ;
 
 import      { preparePublicPreset                  } from "./public-preset.ts" ;
@@ -34,8 +34,8 @@ const bundledPackages = [
 ] as const;
 const notices: string[] = [];
 for (const bundled of bundledPackages) {
-	const directory = resolve(root, "node_modules", bundled.name)                                                                         ;
-	const manifest  = await Bun.file(resolve(directory, "package.json")).json() as { readonly version: string; readonly license: string } ;
+	const directory = resolve(root, "node_modules", bundled.name);
+	const manifest  = await Bun.file(resolve(directory, "package.json")).json() as { readonly version: string; readonly license: string };
 	if (manifest.version !== bundled.version || manifest.license !== bundled.license) throw new Error(`unexpected bundled ${bundled.name} license identity: ${manifest.version} ${manifest.license}`);
 	const license = await Bun.file(resolve(directory, "LICENSE")).text();
 	notices.push(`${bundled.name} ${manifest.version} (${manifest.license})\n\n${license.trimEnd()}`);
@@ -54,15 +54,15 @@ for (const file of publicPreset) {
 
 const analyzer = await Bun.file(resolve(root, "product/engine/languages/python/02_parse/analyze.py")).text();
 const build = await Bun.build({
-	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) },
-	entrypoints : [resolve(template, "entry.ts")] ,
-	outdir      : resolve(output, "dist")         ,
-	target      : "node"                          ,
-	format      : "esm"                           ,
-	external    : ["typescript", "typescript/*"]  ,
-	minify      : false                           ,
-	sourcemap   : "none"                          ,
-	naming      : "cli.js"                        ,
+	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) } ,
+	entrypoints : [resolve(template, "entry.ts")]                               ,
+	outdir      : resolve(output, "dist")                                       ,
+	target      : "node"                                                        ,
+	format      : "esm"                                                         ,
+	external    : ["typescript", "typescript/*"]                                ,
+	minify      : false                                                         ,
+	sourcemap   : "none"                                                        ,
+	naming      : "cli.js"                                                      ,
 });
 if (!build.success) throw new Error(build.logs.map(log => log.message).join("\n"));
 

@@ -6,8 +6,8 @@ const align = (source: string): ReturnType<typeof alignSource> => alignSource(so
 
 describe("edge inputs", () => {
 	test("CRLF python files align and keep their line endings", () => {
-		const source = "DEFAULT = 3\r\nLONG_TIMEOUT = 90\r\nDEBUG = False\r\n" ;
-		const result = align(source)                                           ;
+		const source = "DEFAULT = 3\r\nLONG_TIMEOUT = 90\r\nDEBUG = False\r\n";
+		const result = align(source);
 		expect(result.misaligned).toBe(2)                                                 ; // LONG_TIMEOUT is already the widest name
 		expect(result.output.split("\n")).toEqual([
 			"DEFAULT      = 3\r",
@@ -18,8 +18,8 @@ describe("edge inputs", () => {
 	});
 
 	test("CRLF dict rows are no longer refused by the trailing \r", () => {
-		const source = "defaults = {\r\n    \"host\": \"localhost:8080\",\r\n    \"port\": 8080,\r\n    \"debug\": True,\r\n}\r\n" ;
-		const result = align(source)                                                                                               ;
+		const source = "defaults = {\r\n    \"host\": \"localhost:8080\",\r\n    \"port\": 8080,\r\n    \"debug\": True,\r\n}\r\n";
+		const result = align(source);
 		expect(result.tables ).toBe     (1                                  ) ;
 		expect(result.refused).toEqual  ([]                                 ) ;
 		expect(result.output ).toContain("\"host\"  : \"localhost:8080\",\r") ;

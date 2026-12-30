@@ -1,7 +1,7 @@
-import      { describe, expect, test                } from "bun:test"                                            ;
-import      { readdirSync, readFileSync             } from "node:fs"                                             ;
-import      { join                                  } from "node:path"                                           ;
-import      { alignSource                           } from "@/engine/inspection/planning/table-engine.ts"        ;
+import      { describe, expect, test                } from "bun:test"                                              ;
+import      { readdirSync, readFileSync             } from "node:fs"                                               ;
+import      { join                                  } from "node:path"                                             ;
+import      { alignSource                           } from "@/engine/inspection/planning/table-engine.ts"          ;
 import      {
               GENRES                              ,
               PARAGRAPH_PURPOSES                  ,
@@ -9,8 +9,8 @@ import      {
               ROLES                               ,
               UNITS
                                                     } from "@/engine/inspection/grouping/grammar-ids.ts"         ;
-import      { patternOf, surfaceOf, validateSurface } from "@/engine/inspection/grouping/surface.ts"             ;
-import      { PYTHON_ALIGNER                        } from "@/engine/languages/python/04_plan/profile.ts"        ;
+import      { patternOf, surfaceOf, validateSurface } from "@/engine/inspection/grouping/surface.ts"               ;
+import      { PYTHON_ALIGNER                        } from "@/engine/languages/python/04_plan/profile.ts"          ;
 import      { KIND_AXES                             } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 const ROOT    = join        (import.meta.dir, ".."                                    ) ;
@@ -83,8 +83,8 @@ describe("surface forms — TypeScript", () => {
 
 describe("surface forms — Python", () => {
 	test("every table in the fixture maps to a pattern", () => {
-		const dirs = [join(ROOT, "test/fixtures/python")] ;
-		let tables = 0                                    ;
+		const dirs = [join(ROOT, "test/fixtures/python")];
+		let tables = 0;
 		for (const dir of dirs) {
 			for (const file of readdirSync(dir, { recursive: true }).map(String).filter(name => name.endsWith(".py"))) {
 				const result = alignSource(readFileSync(join(dir, file), "utf8"), PYTHON_ALIGNER, { minRows: 3, apply: false });

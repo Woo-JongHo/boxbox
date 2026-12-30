@@ -11,9 +11,9 @@ export interface Comparison {
 }
 
 export function alignmentComparisons(file: string, before: string, after: string, groups: readonly ResultGroup[]): Comparison[] {
-	const original                 = before.split(/\r\n|[\r\n\u2028\u2029]/u) ;
-	const updated                  = after.split(/\r\n|[\r\n\u2028\u2029]/u)  ;
-	const examples  : Comparison[] = []                                       ;
+	const original                 = before.split(/\r\n|[\r\n\u2028\u2029]/u);
+	const updated                  = after.split(/\r\n|[\r\n\u2028\u2029]/u);
+	const examples  : Comparison[] = [];
 
 	if (original.length !== updated.length) return [];
 
@@ -45,9 +45,9 @@ export function comparisonNotice(example: Comparison): string {
 }
 
 export function representative(examples: readonly Comparison[], requested?: { file?: string; kind?: string }): Comparison | undefined {
-	const matches = examples.filter(item => (!requested?.file || item.file === requested.file) && (!requested?.kind || item.kind === requested.kind)) ;
-	const pool    = matches.length ? matches : examples                                                                                               ;
-	const counts  = new Map<string, number>()                                                                                                         ;
+	const matches = examples.filter(item => (!requested?.file || item.file === requested.file) && (!requested?.kind || item.kind === requested.kind));
+	const pool    = matches.length ? matches : examples;
+	const counts  = new Map<string, number>();
 
 	for (const item of pool) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
 

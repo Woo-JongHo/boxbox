@@ -1,6 +1,6 @@
 /** Compare argument widths and render only the outliers selected by the call layer. */
-import type { Node, SourceFile } from "typescript/unstable/ast"                      ;
-import type { DetectedRow      } from "@/engine/languages/typescript/03_detect/rows.ts"                    ;
+import type { Node, SourceFile } from "typescript/unstable/ast"                          ;
+import type { DetectedRow      } from "@/engine/languages/typescript/03_detect/rows.ts"  ;
 import      { displayWidth     } from "@/engine/inspection/measurement/display-width.ts" ;
 
 /** An argument cell this much wider than the second widest in its column is an outlier (import rule B); the layer is not applied. */
@@ -58,17 +58,17 @@ export function itemWidths(source: SourceFile, itemsPerRow: readonly (readonly N
  * after the statement stay in place. Only whitespace and inserted line breaks change.
  */
 export function verticalCallText(source: SourceFile, row: DetectedRow, equalsTarget: number, newline: string): string {
-	const call      = row.vertical!                                                                                                                                             ;
-	const node      = row.node                                                                                                                                                  ;
-	const start     = node.getStart(source)                                                                                                                                     ;
-	const lineStart = source.getPositionOfLineAndCharacter(source.getLineAndCharacterOfPosition(start).line, 0)                                                                 ;
-	const indent    = source.text.slice(lineStart, start)                                                                                                                       ;
-	const equals    = row.boundaries.find(boundary => boundary.axis === "equals")!                                                                                              ;
-	const callee    = (call as unknown as { readonly expression: Node }).expression                                                                                             ;
-	const texts     = callArguments(call).map(item => source.text.slice(item.getStart(source), item.getEnd()))                                                                  ;
-	const widest    = Math.max(...texts.map(text => displayWidth(text)))                                                                                                        ;
-	const pad       = Math.max(1, equalsTarget - displayColumn(source, equals.from))                                                                                            ;
-	const lines     = [`${source.text.slice(lineStart, equals.from)}${" ".repeat(pad)}= ${source.text.slice(callee.getStart(source), callee.getEnd()).replace(/\s+/gu, " ")}(`] ;
+	const call      = row.vertical!;
+	const node      = row.node;
+	const start     = node.getStart(source);
+	const lineStart = source.getPositionOfLineAndCharacter(source.getLineAndCharacterOfPosition(start).line, 0);
+	const indent    = source.text.slice(lineStart, start);
+	const equals    = row.boundaries.find(boundary => boundary.axis === "equals")!;
+	const callee    = (call as unknown as { readonly expression: Node }).expression;
+	const texts     = callArguments(call).map(item => source.text.slice(item.getStart(source), item.getEnd()));
+	const widest    = Math.max(...texts.map(text => displayWidth(text)));
+	const pad       = Math.max(1, equalsTarget - displayColumn(source, equals.from));
+	const lines     = [`${source.text.slice(lineStart, equals.from)}${" ".repeat(pad)}= ${source.text.slice(callee.getStart(source), callee.getEnd()).replace(/\s+/gu, " ")}(`];
 	lines.push(...texts.map((text, index) => `${indent}\t${index + 1 < texts.length ? `${text}${" ".repeat(widest - displayWidth(text))},` : text}`));
 	lines.push(`${indent});`);
 	return lines.join(newline);

@@ -1,9 +1,9 @@
-import type { ActiveSession        } from "@/engine/workflow/session/baseline.ts" ;
-import      { sessionInstruction   } from "@/engine/workflow/session/state.ts"    ;
-import type { SessionInput         } from "@/engine/workflow/session/state.ts"    ;
-import      { openSession          } from "@/engine/workflow/session/baseline.ts" ;
-import      { updateNotice         } from "@/engine/operations/update.ts"         ;
-import type { Mode                 } from "@/engine/operations/mode.ts"           ;
+import type { ActiveSession      } from "@/engine/workflow/session/baseline.ts" ;
+import      { sessionInstruction } from "@/engine/workflow/session/state.ts"    ;
+import type { SessionInput       } from "@/engine/workflow/session/state.ts"    ;
+import      { openSession        } from "@/engine/workflow/session/baseline.ts" ;
+import      { updateNotice       } from "@/engine/operations/update.ts"         ;
+import type { Mode               } from "@/engine/operations/mode.ts"           ;
 
 export function prepareConnection(root: string | undefined, readInput: () => SessionInput, version?: string, lightweight = false) {
 	let session: ReturnType<typeof openSession>;

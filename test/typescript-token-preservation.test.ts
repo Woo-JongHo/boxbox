@@ -1,17 +1,17 @@
-import      { describe, expect, test             } from "bun:test"                                                    ;
+import      { describe, expect, test } from "bun:test"                                                   ;
 import      {
               horizontalWhitespaceRanges       ,
               preservesTokens                  ,
               preservesTokensWithBreaks        ,
               tokenStream                      ,
                                                  } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import      { loadSourceFile                     } from "@/engine/languages/typescript/02_parse/load-source-file.ts"   ;
-import      { assertAlignmentOnly                } from "@/engine/pipeline/06_verify.ts"                              ;
-import      { SyntaxKind                         } from "typescript/unstable/ast"                                     ;
-import      { createHash                         } from "node:crypto"                                                 ;
+import      { loadSourceFile         } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
+import      { assertAlignmentOnly    } from "@/engine/pipeline/06_verify.ts"                             ;
+import      { SyntaxKind             } from "typescript/unstable/ast"                                    ;
+import      { createHash             } from "node:crypto"                                                ;
 import      { mkdtempSync, rmSync, writeFileSync } from "node:fs"                                                     ;
-import      { tmpdir                             } from "node:os"                                                     ;
-import      { join                               } from "node:path"                                                   ;
+import      { tmpdir                 } from "node:os"                                                    ;
+import      { join                   } from "node:path"                                                  ;
 import      {
               captureLifecycleBaseline         ,
               compareBaselineFootprints
@@ -129,11 +129,11 @@ describe("TypeScript skipped Unicode line breaks", () => {
 		});
 
 		test(`classifies ${name} return-boundary loss as content in lifecycle metadata`, () => {
-			const root   = mkdtempSync(join(tmpdir(), "boxbox-ts-linebreak-"))                                  ;
-			const file   = join(root, "sample.ts")                                                              ;
-			const before = `function f(){return${separator}x;}`                                                 ;
-			const after  = "function f(){return x;}"                                                            ;
-			const hashes = (text: string) => ({ "sample.ts": createHash("sha256").update(text).digest("hex") }) ;
+			const root   = mkdtempSync(join(tmpdir(), "boxbox-ts-linebreak-"));
+			const file   = join(root, "sample.ts");
+			const before = `function f(){return${separator}x;}`;
+			const after  = "function f(){return x;}";
+			const hashes = (text: string) => ({ "sample.ts": createHash("sha256").update(text).digest("hex") });
 
 			try {
 				writeFileSync(file, before);
@@ -325,9 +325,9 @@ describe("parser-confirmed TypeScript slash roles", () => {
 	}, 30_000);
 
 	test("one immutable parser snapshot verifies multiple cumulative candidates", async () => {
-		const before     = 'const result = !/a  b/.test("a  b");'                                              ;
-		const parsed     = await parserSnapshot(before)                                                        ;
-		const candidates = [before.replace("result =", "result  ="), before.replace("result =", "result   =")] ;
+		const before     = 'const result = !/a  b/.test("a  b");';
+		const parsed     = await parserSnapshot(before);
+		const candidates = [before.replace("result =", "result  ="), before.replace("result =", "result   =")];
 
 		for (const candidate of candidates) {
 			expect(preservesTokens(before, candidate, parsed)).toBe(true);
@@ -348,8 +348,8 @@ describe("parser-confirmed TypeScript slash roles", () => {
 	}, 30_000);
 
 	test("reuses one parser-bound original analysis while fully validating every candidate", async () => {
-		const before = 'const view = <div title="a  b">hello  world {`head  tail ${value}`} {!/a  b/.test(value)}</div>; // note  here' ;
-		const parsed = await parserSnapshot(before, "sample.tsx")                                                                       ;
+		const before = 'const view = <div title="a  b">hello  world {`head  tail ${value}`} {!/a  b/.test(value)}</div>; // note  here';
+		const parsed = await parserSnapshot(before, "sample.tsx");
 
 		expect(preservesTokens(before, before.replace("view =", "view  ="), parsed)).toBe(true);
 

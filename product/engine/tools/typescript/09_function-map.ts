@@ -11,10 +11,10 @@ import      {
               isFunctionExpression  ,
               isVariableStatement   ,
                                       } from "typescript/unstable/ast"                                   ;
-import type { Node, SourceFile        } from "typescript/unstable/ast"                                   ;
+import type { Node, SourceFile } from "typescript/unstable/ast"                                    ;
 
-import      { displayWidth            } from "@/engine/inspection/measurement/display-width.ts"          ;
-import      { loadSourceFile          } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
+import      { displayWidth     } from "@/engine/inspection/measurement/display-width.ts"           ;
+import      { loadSourceFile   } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 interface MapRow {
 	readonly line : number;

@@ -1,8 +1,8 @@
 import      { isBlock, isIfStatement, isSourceFile    } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                        } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile     } from "typescript/unstable/ast"                                        ;
 import      { onePhysicalLine, spacesOnly, tokenAfter } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
-import type { RowBoundary, RowKind                    } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import      { detectGuard                             } from "@/engine/languages/typescript/03_detect/control-flow/guards.ts" ;
+import type { RowBoundary, RowKind } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"          ;
+import      { detectGuard          } from "@/engine/languages/typescript/03_detect/control-flow/guards.ts" ;
 
 /** A guard candidate is legacy-owned only when its contiguous guard table reaches the three-row floor. */
 function isValidGuardMember(source: SourceFile, node: Node): boolean {

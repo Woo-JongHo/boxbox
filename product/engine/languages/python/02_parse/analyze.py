@@ -41,8 +41,8 @@ def byte(row, col):
 
 def loc(n): return [byte(n.lineno, n.col_offset), byte(n.end_lineno, n.end_col_offset)]
 
-tokens    = []
-formatted = []
+tokens      = []
+formatted   = []
 line_tokens = {}
 
 starts = {getattr(token, name, None) for name in ('FSTRING_START', 'TSTRING_START')}
@@ -98,23 +98,23 @@ def initialization_slots(n):
 	if n.lineno != n.end_lineno: return None
 	if isinstance(n, ast.Assign):
 		if len(n.targets) != 1 or not isinstance(n.targets[0], ast.Name): return None
-		target = n.targets[0]
+		target     = n.targets[0]
 		target_end = loc(target)[1]
-		style = 'plain'
+		style      = 'plain'
 	elif isinstance(n, ast.AnnAssign):
 		if not isinstance(n.target, ast.Name) or n.value is None or n.simple != 1: return None
 		def reference(a):
 			return isinstance(a, ast.Name) or isinstance(a, ast.Attribute) and reference(a.value)
 		def annotation(a):
-			if reference(a): return True
-			if isinstance(a, ast.Subscript): return annotation(a.value) and annotation(a.slice)
-			if isinstance(a, ast.Tuple): return bool(a.elts) and all(annotation(e) for e in a.elts)
-			if isinstance(a, ast.BinOp) and isinstance(a.op, ast.BitOr): return annotation(a.left) and annotation(a.right)
+			if reference(a)                                             : return True
+			if isinstance(a, ast.Subscript)                             : return annotation(a.value) and annotation(a.slice)
+			if isinstance(a, ast.Tuple)                                 : return bool(a.elts) and all(annotation(e) for e in a.elts)
+			if isinstance(a, ast.BinOp) and isinstance(a.op, ast.BitOr) : return annotation(a.left) and annotation(a.right)
 			return isinstance(a, ast.Constant) and (isinstance(a.value, str) or a.value is None)
 		if not annotation(n.annotation): return None
-		target = n.target
+		target     = n.target
 		target_end = loc(n.annotation)[1]
-		style = 'annotated'
+		style      = 'annotated'
 	else: return None
 
 	value = n.value
@@ -184,7 +184,7 @@ def return_guard_cells(n, items):
 
 layout_assignments = []
 layout_suggestions = []
-semicolon_lines = set()
+semicolon_lines    = set()
 
 def layout_statement(n, owner):
 	if not isinstance(n, (ast.Assign, ast.AnnAssign, ast.AugAssign)): return
@@ -198,12 +198,12 @@ def layout_statement(n, owner):
 		target = n.targets[0]
 		ta, tb = loc(target)
 		va, vb = loc(n.value)
-		items = line_tokens.get(n.lineno, [])
-		equals = [t for t in items if tb <= t[2] and t[3] <= va and t[:2] == (token.OP, '=')]
+		items      = line_tokens.get(n.lineno, [])
+		equals     = [t for t in items if tb <= t[2] and t[3] <= va and t[:2] == (token.OP, '=')]
 		whole_line = not any(t[2] < a or t[3] > b for t in items)
 		if len(equals) == 1 and whole_line and ta == a and vb == b:
-			equal = equals[0]
-			slots = [ta, tb, equal[2], equal[3], va, vb]
+			equal  = equals[0]
+			slots  = [ta, tb, equal[2], equal[3], va, vb]
 			reason = ''
 		else:
 			reason = ('Python assignment shares a physical line with another statement; split it in Refactor'
@@ -236,14 +236,14 @@ def layout_call(n):
 
 	layout_suggestions.append([n.lineno - 1, n.end_lineno - 1, count, 'compact-keyword-call', 'Consider one argument per row and local keyword columns in Refactor; preserve argument order, unpacking, comments and final comma presence'])
 
-structure_seen = set()
-structure_width = 120
+structure_seen   = set()
+structure_width  = 120
 expression_width = 80
 
 def structure_note(n, count, kind, reason, row=None):
 	first = n.lineno if row is None else row
-	end = first if row is not None or kind in ('one-line-suite', 'statement-paragraph') else n.end_lineno
-	key = (first, end, kind)
+	end   = first if row is not None or kind in ('one-line-suite', 'statement-paragraph') else n.end_lineno
+	key   = (first, end, kind)
 	if key in structure_seen: return
 
 	structure_seen.add(key)
@@ -307,14 +307,14 @@ def structure_node(n):
 		for field, keyword in (('orelse', 'else'), ('finalbody', 'finally')):
 			clause = getattr(n, field, [])
 			if not clause: continue
-			first = clause[0]
-			items = line_tokens.get(first.lineno, [])
+			first  = clause[0]
+			items  = line_tokens.get(first.lineno, [])
 			before = [t for t in items if t[3] <= loc(first)[0]]
 			if before and before[0][:2] == (token.NAME, keyword) and before[-1][:2] == (token.OP, ':'):
 				structure_note(first, len(clause) + 1, 'one-line-suite', 'Put the ' + keyword + ' header and its body on separate physical rows in Refactor; retain branch ownership and execution order')
 	if isinstance(n, getattr(ast, 'match_case', ())):
-		first = n.body[0]
-		items = line_tokens.get(first.lineno, [])
+		first  = n.body[0]
+		items  = line_tokens.get(first.lineno, [])
 		before = [t for t in items if t[3] <= loc(first)[0]]
 		if before and before[0][:2] == (token.NAME, 'case') and before[-1][:2] == (token.OP, ':'):
 			structure_note(first, len(n.body) + 1, 'one-line-suite', 'Put the case header and its body on separate physical rows in Refactor; retain pattern captures, guards and case order')
@@ -349,8 +349,8 @@ def structure_names(target):
 
 def structure_paragraphs(owner, nodes):
 	if isinstance(owner, (ast.Module, ast.ClassDef)) or len(nodes) < 6: return
-	seen = set()
-	roles = []
+	seen        = set()
+	roles       = []
 	definitions = []
 	for n in nodes:
 		names = set()
@@ -399,8 +399,8 @@ def special_slots(n, kind):
 	return [[axis, items[first][2], items[last][3]] for axis, first, last in cells]
 
 def add_special(n, owner, kind):
-	a = byte(n.lineno, n.col_offset)
-	b = cp(n.lineno, len(lines[n.lineno - 1].rstrip('\r\n')))
+	a     = byte(n.lineno, n.col_offset)
+	b     = cp(n.lineno, len(lines[n.lineno - 1].rstrip('\r\n')))
 	slots = special_slots(n, kind)
 	if slots: b = slots[-1][2]
 
@@ -419,9 +419,9 @@ def visit(n):
 			elif isinstance(n, ast.Call) and field == 'args'              : kind = 'positional'
 			else: kind = None
 
-			owner = newowner(n, field, kind) if kind else None
+			owner      = newowner(n, field, kind) if kind else None
 			positional = newowner(n, field, 'positional') if kind == 'bundle' else owner
-			special = {}
+			special    = {}
 			if kind == 'statement': layout_suite(value)
 			if kind == 'statement': structure_paragraphs(n, value)
 

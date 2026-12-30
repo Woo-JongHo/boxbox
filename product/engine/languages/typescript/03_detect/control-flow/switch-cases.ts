@@ -5,7 +5,7 @@ import      {
               isReturnStatement              ,
               isSwitchStatement              ,
                                                } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                 } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile                 } from "typescript/unstable/ast"                                ;
 import      { LINE_REST, ownLineOf, tokenAfter } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import type { RowBoundary, RowKind             } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
 

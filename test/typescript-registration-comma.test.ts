@@ -1,17 +1,17 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
+import      { afterEach, describe, expect, test } from "bun:test"                                                      ;
 import      {
               mkdtempSync                     ,
               readFileSync                    ,
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                     ;
-import      { tmpdir                            } from "node:os"                                                     ;
-import      { join, resolve                     } from "node:path"                                                   ;
+import      { tmpdir                            } from "node:os"                                                       ;
+import      { join, resolve                     } from "node:path"                                                     ;
 import      { preservesTokens                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import type { ResultEnvelope                    } from "@/engine/contracts/file-result.ts"                           ;
+import type { ResultEnvelope                    } from "@/engine/contracts/file-result.ts"                             ;
 
-const script               = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts") ;
-const workspaces: string[] = []                                                                                                     ;
+const script               = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts");
+const workspaces: string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
@@ -30,8 +30,8 @@ function run(source: string, flags: readonly string[]): { readonly text: string;
 }
 
 describe("registration rows align their trailing comma", () => {
-	const ragged  = ["const config = {", "\talpha : 1,", "\tbeta  : \"two\",", "\tgamma : [1, 2, 3],", "\tdelta : { nested: true },", "};", ""].join("\n")                                      ;
-	const aligned = ["const config = {", "\talpha : 1                ,", "\tbeta  : \"two\"            ,", "\tgamma : [1, 2, 3]        ,", "\tdelta : { nested: true } ,", "};", ""].join("\n") ;
+	const ragged  = ["const config = {", "\talpha : 1,", "\tbeta  : \"two\",", "\tgamma : [1, 2, 3],", "\tdelta : { nested: true },", "};", ""].join("\n");
+	const aligned = ["const config = {", "\talpha : 1                ,", "\tbeta  : \"two\"            ,", "\tgamma : [1, 2, 3]        ,", "\tdelta : { nested: true } ,", "};", ""].join("\n");
 
 	test("a comma-attached object is reported as misaligned on the comma axis", () => {
 		const { report, exitCode } = run(ragged, []);

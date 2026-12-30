@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                   ;
+import      { afterEach, describe, expect, test } from "bun:test"                            ;
 import      {
               existsSync                      ,
               mkdirSync                       ,
@@ -8,13 +8,13 @@ import      {
               symlinkSync                     ,
               writeFileSync
                                                 } from "node:fs"                    ;
-import      { join, resolve                     } from "node:path"                  ;
-import      { tmpdir                            } from "node:os"                    ;
+import      { join, resolve                     } from "node:path"                           ;
+import      { tmpdir                            } from "node:os"                             ;
 import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts" ;
 
-const repository           = resolve(import.meta.dir, "..")                  ;
-const cli                  = join(repository, "product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                              ;
+const repository           = resolve(import.meta.dir, "..");
+const cli                  = join(repository, "product/packages/cli/cli.ts");
+const workspaces: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-authoring-modes-"));
@@ -77,8 +77,8 @@ describe("matrix authoring and alignment modes", () => {
 	test("authoring scope and project rejection override the shipped rule without falling back", () => {
 		const root = workspace();
 		mkdirSync(join(root, ".boxbox"));
-		const preset = JSON.parse(readFileSync(join(repository, "product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n")[1]!) ;
-		const record = { ...preset, id: "local-python", scope: "blocked/**", versions: APPROVAL_VERSIONS }                                              ;
+		const preset = JSON.parse(readFileSync(join(repository, "product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n")[1]!);
+		const record = { ...preset, id: "local-python", scope: "blocked/**", versions: APPROVAL_VERSIONS };
 		for (const status of ["rejected", "candidate", "approved"]) {
 			writeFileSync(join(root, ".boxbox/conventions.jsonl"), JSON.stringify({ ...record, status }) + "\n");
 			const denied  = invoke(root, ["guide", "--file", "blocked/code.py", "--authoring", "--json"]) ;
@@ -131,11 +131,11 @@ describe("matrix authoring and alignment modes", () => {
 	});
 
 	test("align previews and applies approved whitespace changes without executing a configured formatter", () => {
-		const root      = workspace()                                                           ;
-		const path      = join(root, "code.py")                                                 ;
-		const before    = "if enabled:\r\n  alpha = 1\r\n  much_longer = 22\r\n  mid = 333\r\n" ;
-		const formatter = join(root, "formatter.mjs")                                           ;
-		const marker    = join(root, "formatter-ran")                                           ;
+		const root      = workspace();
+		const path      = join(root, "code.py");
+		const before    = "if enabled:\r\n  alpha = 1\r\n  much_longer = 22\r\n  mid = 333\r\n";
+		const formatter = join(root, "formatter.mjs");
+		const marker    = join(root, "formatter-ran");
 		mkdirSync(join(root, ".boxbox"));
 		writeFileSync(path, before);
 		writeFileSync(formatter, `import {writeFileSync} from 'node:fs'; writeFileSync(${JSON.stringify(marker)}, 'ran'); process.exit(7);`);

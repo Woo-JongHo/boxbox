@@ -66,8 +66,8 @@ function hashPath(hash: Hash, input: string, budget: Budget): void {
 }
 
 export function typescriptExecutable(typescriptManifest = createRequire(import.meta.url).resolve("typescript/package.json")): string {
-	const packageRequire = createRequire(typescriptManifest)                                                           ;
-	const resolver       = packageRequire(packageRequire.resolve("#getExePath")) as { readonly default: () => string } ;
+	const packageRequire = createRequire(typescriptManifest);
+	const resolver       = packageRequire(packageRequire.resolve("#getExePath")) as { readonly default: () => string };
 	return resolver.default();
 }
 

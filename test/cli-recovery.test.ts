@@ -1,4 +1,4 @@
-import      { afterEach, expect, test    } from "bun:test"                        ;
+import      { afterEach, expect, test    } from "bun:test"                                ;
 import      {
               cpSync                   ,
               mkdirSync                ,
@@ -7,22 +7,22 @@ import      {
               rmSync                   ,
               writeFileSync
                                          } from "node:fs"                         ;
-import      { tmpdir                     } from "node:os"                         ;
-import      { join, resolve              } from "node:path"                       ;
+import      { tmpdir                     } from "node:os"                                 ;
+import      { join, resolve              } from "node:path"                               ;
 import      { alignApprovedHook          } from "@/engine/changes/writing/format-file.ts" ;
-import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"      ;
-import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"      ;
+import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"     ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"  ;
 
-const roots: string[] = []                                                                                              ;
-const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;
-const key             = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
-const control         = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n"                                    ;
-const source          = control + "interface Compact { a: string; b: number; c: boolean }\n"                            ;
+const roots: string[] = [];
+const cli             = resolve(import.meta.dir, "../product/packages/cli/cli.ts");
+const key             = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon";
+const control         = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n";
+const source          = control + "interface Compact { a: string; b: number; c: boolean }\n";
 
 function workspace(): string {
-	const root      = mkdtempSync(join(tmpdir(), "boxbox-cli-recovery-"))              ;
-	const directory = join(root, ".boxbox")                                            ;
-	const document  = "# Rules\n\n## Test declaration\nSynthetic test approval only\n" ;
+	const root      = mkdtempSync(join(tmpdir(), "boxbox-cli-recovery-"));
+	const directory = join(root, ".boxbox");
+	const document  = "# Rules\n\n## Test declaration\nSynthetic test approval only\n";
 	roots.push(root);
 	mkdirSync(directory);
 	writeFileSync(join(root, "sample.ts"), source);
@@ -33,9 +33,9 @@ function workspace(): string {
 		const after  = `after ${index}`  ;
 		return { schemaVersion: 1, id: `example-${index}`, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: ["test-rule"], before, after, contentHash: contentHashOf(before, after), verdict, asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "synthetic-test-approver", date: "2026-11-16" };
 	});
-	const ids        = examples.map(example => example.id)                                                                                                                                                                                                      ;
-	const convention = { schemaVersion: 1, id: "test-rule", key, pattern: "DEFINE", status: "approved", scope: "**", examples: ids, versions: APPROVAL_VERSIONS, approvedBy: "synthetic-test-approver", date: "2026-11-16" }                                    ;
-	const decision   = { schemaVersion: 1, id: "test-rule", kind: "rule", layer: "convention", ref: "rules.md#Test declaration", docHash: sectionHash(document, "Test declaration"), examples: ids, approvedBy: "synthetic-test-approver", date: "2026-11-16" } ;
+	const ids        = examples.map(example => example.id);
+	const convention = { schemaVersion: 1, id: "test-rule", key, pattern: "DEFINE", status: "approved", scope: "**", examples: ids, versions: APPROVAL_VERSIONS, approvedBy: "synthetic-test-approver", date: "2026-11-16" };
+	const decision   = { schemaVersion: 1, id: "test-rule", kind: "rule", layer: "convention", ref: "rules.md#Test declaration", docHash: sectionHash(document, "Test declaration"), examples: ids, approvedBy: "synthetic-test-approver", date: "2026-11-16" };
 	for (const [name, records] of [["conventions", [convention]], ["examples", examples], ["decisions", [decision]]] as const) writeFileSync(join(directory, `${name}.jsonl`), records.map(record => JSON.stringify(record)).join("\n") + "\n");
 	return root;
 }
@@ -76,17 +76,17 @@ test("selective Align reports the compressed member, preserves its bytes and wri
 }, 60_000);
 
 test("Check and Align distinguish partial approval, registration candidates and unsupported rule registration", () => {
-	const root    = workspace()                                                               ;
-	const file    = join(root, "sample.ts")                                                   ;
-	const members = "interface Data {\n  id: string;\n  enabled: boolean;\n  n: number;\n}\n" ;
-	const typed   = "const a: number = 1;\nconst longer: number = 2;\nconst c: number = 3;\n" ;
-	const mixed   = control + "\n" + members + "\n" + typed                                   ;
+	const root    = workspace();
+	const file    = join(root, "sample.ts");
+	const members = "interface Data {\n  id: string;\n  enabled: boolean;\n  n: number;\n}\n";
+	const typed   = "const a: number = 1;\nconst longer: number = 2;\nconst c: number = 3;\n";
+	const mixed   = control + "\n" + members + "\n" + typed;
 
 	writeFileSync(file, mixed);
 	for (const command of [["check", "--source"], ["align", "--dry-run"]]) {
-		const run    = invoke(root, [...command, "--file", "sample.ts", "--json"]) ;
-		const value  = JSON.parse(run.stdout.toString())                           ;
-		const report = value.formatReadiness ?? value                              ;
+		const run    = invoke(root, [...command, "--file", "sample.ts", "--json"]);
+		const value  = JSON.parse(run.stdout.toString());
+		const report = value.formatReadiness ?? value;
 
 		expect(run.exitCode).toBe(command[0] === "check" ? 1 : 0);
 		if (command[0] === "check") expect(report.next).toContain("Approved groups: 1 of 3");

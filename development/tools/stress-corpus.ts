@@ -84,8 +84,8 @@ function ensureClone(config: LanguageConfig): string {
 }
 
 function collectCandidates(config: LanguageConfig, target: string): readonly Candidate[] {
-	const scopes                  = config.dirs.length > 0 ? config.dirs : [""] ;
-	const candidates: Candidate[] = []                                          ;
+	const scopes                  = config.dirs.length > 0 ? config.dirs : [""];
+	const candidates: Candidate[] = [];
 	for (const scope of scopes) {
 		const scopeDir = scope === "" ? target : join(target, scope);
 		const walk = (dir: string): void => {
@@ -96,10 +96,10 @@ function collectCandidates(config: LanguageConfig, target: string): readonly Can
 				if (!entry.endsWith(config.ext)) continue;
 				const relative = scope === "" ? path.slice(target.length + 1) : path.slice(target.length + 1);
 				if (GENERIC_EXCLUDE.test(relative) || config.exclude?.test(relative)) continue;
-				const text  = readFileSync(path, "utf8")                                     ;
-				const heads = text.slice(0, 600)                                             ;
-				const decls = text.split("\n").filter(line => config.decl.test(line)).length ;
-				const lines = text.split("\n").length                                        ;
+				const text  = readFileSync(path, "utf8");
+				const heads = text.slice(0, 600);
+				const decls = text.split("\n").filter(line => config.decl.test(line)).length;
+				const lines = text.split("\n").length;
 				// Exclude generated files and data tables; prefer files with many declarations.
 				if (GENERATED_MARK.test(heads) || lines < MIN_LINES || decls < MIN_DECLS) continue;
 				candidates.push({ path: relative, absolute: path, lines, decls });
@@ -130,14 +130,14 @@ interface FileResult {
 async function processLanguage(language: string, config: LanguageConfig): Promise<readonly FileResult[]> {
 	const dir  = join(OUT, language);
 	mkdirSync(dir, { recursive: true });
-	const target                = ensureClone(config)                                                                                                                            ;
-	const results: FileResult[] = []                                                                                                                                             ;
-	const alignerPath           = join(ROOT, `product/engine/tools/${language}/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`) ;
-	const spawnOptions          = { encoding: "utf8", timeout: 120_000, cwd: ROOT } as const                                                                                     ;
+	const target                = ensureClone(config);
+	const results: FileResult[] = [];
+	const alignerPath           = join(ROOT, `product/engine/tools/${language}/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`);
+	const spawnOptions          = { encoding: "utf8", timeout: 120_000, cwd: ROOT } as const;
 	for (const [index, candidate] of collectCandidates(config, target).entries()) {
-		const tag      = `${String(index + 1).padStart(2, "0")}-${basename(candidate.path)}` ;
-		const original = join(dir, tag)                                                      ;
-		const aligned  = join(dir, `${tag}.aligned${config.ext}`)                            ;
+		const tag      = `${String(index + 1).padStart(2, "0")}-${basename(candidate.path)}`;
+		const original = join(dir, tag);
+		const aligned  = join(dir, `${tag}.aligned${config.ext}`);
 		try {
 			const source = readFileSync(candidate.absolute, "utf8");
 			writeFileSync(original, source);
@@ -145,9 +145,9 @@ async function processLanguage(language: string, config: LanguageConfig): Promis
 			const apply = spawnSync("bun", [alignerPath, "--file", aligned, "--write"], spawnOptions);
 			// Crashes also exit with code 1, so success is judged by the presence of the report header.
 			if (!(apply.stdout ?? "").startsWith("align-tables")) throw new Error(`aligner error: ${(apply.stderr ?? "").split("\n")[0]}`);
-			const edits      = Number(/edits=(\d+)/.exec(apply.stdout ?? "")?.[1] ?? 0)                        ;
-			const verify     = spawnSync("bun", [alignerPath, "--file", aligned], spawnOptions)                ;
-			const diffOutput = spawnSync("diff", ["-u", original, aligned], { encoding: "utf8" }).stdout ?? "" ;
+			const edits      = Number(/edits=(\d+)/.exec(apply.stdout ?? "")?.[1] ?? 0);
+			const verify     = spawnSync("bun", [alignerPath, "--file", aligned], spawnOptions);
+			const diffOutput = spawnSync("diff", ["-u", original, aligned], { encoding: "utf8" }).stdout ?? "";
 			writeFileSync(`${aligned}.diff`, diffOutput);
 			results.push({
 				file   : tag                                ,

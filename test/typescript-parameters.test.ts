@@ -10,24 +10,24 @@ import      {
               rmSync         ,
               writeFileSync
                                } from "node:fs"                                                                ;
-import      { tmpdir           } from "node:os"                                                                ;
-import      { join, resolve    } from "node:path"                                                              ;
+import      { tmpdir          } from "node:os"                                                       ;
+import      { join, resolve   } from "node:path"                                                     ;
 
 import type {
               ResultEnvelope ,
               ResultGroup
                                } from "@/engine/contracts/file-result.ts"                                        ;
-import      { patternOf        } from "@/engine/inspection/grouping/surface.ts"                                  ;
-import type { Node             } from "typescript/unstable/ast"                                                ;
-import      { loadSourceFile   } from "@/engine/languages/typescript/02_parse/load-source-file.ts"   ;
+import      { patternOf       } from "@/engine/inspection/grouping/surface.ts"                       ;
+import type { Node            } from "typescript/unstable/ast"                                       ;
+import      { loadSourceFile  } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;
 
-import      { preservesTokens  } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
+import      { preservesTokens } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
-const ROOT                  = resolve(import.meta.dir, "..")                                                        ;
-const SCRIPT                = join(ROOT, "product/engine/tools/typescript/07_align-tables.ts") ;
-const CLI                   = join(ROOT, "product/packages/cli/entry.ts")                                           ;
-const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts")                           ;
-const workspaces : string[] = []                                                                                    ;
+const ROOT                  = resolve(import.meta.dir, "..");
+const SCRIPT                = join(ROOT, "product/engine/tools/typescript/07_align-tables.ts");
+const CLI                   = join(ROOT, "product/packages/cli/entry.ts");
+const FIXTURE               = join(ROOT, "test/fixtures/vertical-function-parameters.ts");
+const workspaces : string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
@@ -41,8 +41,8 @@ function workspace(source: string): string {
 }
 
 function align(root: string): { readonly text: string; readonly groups: readonly ResultGroup[] } {
-	const result = Bun.spawnSync(["bun", SCRIPT, "--file", "sample.ts", "--write", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" }) ;
-	const report = JSON.parse(result.stdout.toString()) as ResultEnvelope                                                                    ;
+	const result = Bun.spawnSync(["bun", SCRIPT, "--file", "sample.ts", "--write", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" });
+	const report = JSON.parse(result.stdout.toString()) as ResultEnvelope;
 	expect(result.exitCode, result.stderr.toString() || result.stdout.toString()).toBe(report.results[0]!.summary.refused > 0 ? 1 : 0);
 	return { text: readFileSync(join(root, "sample.ts"), "utf8"), groups: report.results[0]!.groups };
 }
@@ -80,28 +80,28 @@ describe("vertical TypeScript function parameters", () => {
 	}, 60_000);
 
 	test("preserves the parser AST and physical lines for the reported parameter shape", async () => {
-		const source = "/** Configure the command. */\n" + readFileSync(FIXTURE, "utf8") ;
-		const root   = workspace(source)                                                 ;
-		const before = astShape((await loadSourceFile(root, "sample.ts")).source)        ;
-		const result = align(root)                                                       ;
-		const after  = astShape((await loadSourceFile(root, "sample.ts")).source)        ;
+		const source = "/** Configure the command. */\n" + readFileSync(FIXTURE, "utf8");
+		const root   = workspace(source);
+		const before = astShape((await loadSourceFile(root, "sample.ts")).source);
+		const result = align(root);
+		const after  = astShape((await loadSourceFile(root, "sample.ts")).source);
 		expect(after                                                    ).toEqual(before                   ) ;
 		expect(result.text.split("\n").length                           ).toBe   (source.split("\n").length) ;
 		expect(result.text.startsWith("/** Configure the command. */\n")).toBe   (true                     ) ;
 	}, 60_000);
 
 	test("keeps CRLF, indentation and an existing final comma", () => {
-		const source = "function values(\r\n  a:number,\r\n  longer:string,\r\n  middle:boolean,\r\n): void {}\r\n" ;
-		const result = align(workspace(source))                                                                     ;
+		const source = "function values(\r\n  a:number,\r\n  longer:string,\r\n  middle:boolean,\r\n): void {}\r\n";
+		const result = align(workspace(source));
 		expect(parameters(result.groups)           ).toHaveLength(1                                                                                                        ) ;
 		expect(result.text                         ).toBe        ("function values(\r\n  a      :number  ,\r\n  longer :string  ,\r\n  middle :boolean ,\r\n): void {}\r\n") ;
 		expect(preservesTokens(source, result.text)).toBe        (true                                                                                                     ) ;
 	}, 60_000);
 
 	test("supports a type and default on the same row and keeps comment-like strings opaque", () => {
-		const source = 'function values(\n\ta:string="//",\n\tlonger:string="/* */",\n\tmiddle:string="x,y"\n): void {}\n' ;
-		const root   = workspace(source)                                                                                   ;
-		const result = align(root)                                                                                         ;
+		const source = 'function values(\n\ta:string="//",\n\tlonger:string="/* */",\n\tmiddle:string="x,y"\n): void {}\n';
+		const root   = workspace(source);
+		const result = align(root);
 		expect(parameters(result.groups)                                                 ).toHaveLength(1                                                         ) ;
 		expect(parameters(result.groups)[0]!.axes.map(axis => axis.replace(/=\d+$/u, ""))).toEqual     (["parameter-colon", "parameter-equals", "parameter-comma"]) ;
 		expect(preservesTokens(source, result.text)                                      ).toBe        (true                                                      ) ;
@@ -147,10 +147,10 @@ describe("vertical TypeScript function parameters", () => {
 			["arrow", "const values = (\n\ta:number,\n\tlonger:string,\n\tmiddle:boolean\n): void => {};\n", 0],
 		] as const;
 		for (const [name, source, count] of cases) {
-			const root    = workspace(source)                                                                                                    ;
-			const run     = Bun.spawnSync(["bun", SCRIPT, "--file", "sample.ts", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" })       ;
-			const report  = JSON.parse(run.stdout.toString()) as ResultEnvelope                                                                  ;
-			const refused = report.results[0]!.groups.filter(group => group.kind === "vertical-function-parameters" && group.state === "REFUSE") ;
+			const root    = workspace(source);
+			const run     = Bun.spawnSync(["bun", SCRIPT, "--file", "sample.ts", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" });
+			const report  = JSON.parse(run.stdout.toString()) as ResultEnvelope;
+			const refused = report.results[0]!.groups.filter(group => group.kind === "vertical-function-parameters" && group.state === "REFUSE");
 			expect(refused, name).toHaveLength(count);
 			if (count > 0) {
 				expect(run.exitCode, name).toBe(1);
@@ -164,28 +164,28 @@ describe("vertical TypeScript function parameters", () => {
 	}, 60_000);
 
 	test("keeps comment-like regex literals opaque", () => {
-		const source = "function values(\n\ta = /[//]/,\n\tlonger = /[/*]/,\n\tmiddle = /x,y/\n): void {}\n" ;
-		const root   = workspace(source)                                                                     ;
-		const result = align(root)                                                                           ;
+		const source = "function values(\n\ta = /[//]/,\n\tlonger = /[/*]/,\n\tmiddle = /x,y/\n): void {}\n";
+		const root   = workspace(source);
+		const result = align(root);
 		expect(parameters(result.groups)           ).toHaveLength(1          ) ;
 		expect(preservesTokens(source, result.text)).toBe        (true       ) ;
 		expect(align(root).text                    ).toBe        (result.text) ;
 	}, 60_000);
 
 	test("keeps template literal text opaque while inspecting interpolation comments", () => {
-		const source = "function values(\n\ta = `// ${1} /* text */`,\n\tlonger = `/* ${2} // text`,\n\tmiddle = `// ${3}`\n): void {}\n" ;
-		const root   = workspace(source)                                                                                                  ;
-		const result = align(root)                                                                                                        ;
+		const source = "function values(\n\ta = `// ${1} /* text */`,\n\tlonger = `/* ${2} // text`,\n\tmiddle = `// ${3}`\n): void {}\n";
+		const root   = workspace(source);
+		const result = align(root);
 		expect(parameters(result.groups)           ).toHaveLength(1          ) ;
 		expect(preservesTokens(source, result.text)).toBe        (true       ) ;
 		expect(align(root).text                    ).toBe        (result.text) ;
 	}, 60_000);
 
 	test("supports generic declarations and optional names without sharing widths between functions", () => {
-		const source = "function wide<T>(\n\ta:T,\n\tlongParameterName:T,\n\tlast?:T\n): void {}\n\nfunction small(\n\tx:number,\n\ty:string,\n\tz?:boolean\n): void {}\n" ;
-		const root   = workspace(source)                                                                                                                                   ;
-		const result = align(root)                                                                                                                                         ;
-		const groups = parameters(result.groups)                                                                                                                           ;
+		const source = "function wide<T>(\n\ta:T,\n\tlongParameterName:T,\n\tlast?:T\n): void {}\n\nfunction small(\n\tx:number,\n\ty:string,\n\tz?:boolean\n): void {}\n";
+		const root   = workspace(source);
+		const result = align(root);
+		const groups = parameters(result.groups);
 		expect(groups                              ).toHaveLength(2                   ) ;
 		expect(groups[0]!.axes                     ).toContain   ("parameter-colon=22") ;
 		expect(groups[1]!.axes                     ).toContain   ("parameter-colon=7" ) ;
@@ -194,10 +194,10 @@ describe("vertical TypeScript function parameters", () => {
 	}, 60_000);
 
 	test("approves typed parameters with defaults in public Check and Align", () => {
-		const source = readFileSync(FIXTURE, "utf8")                                                                             ;
-		const root   = workspace(source)                                                                                         ;
-		const run    = (command: string) => Bun.spawnSync(["bun", CLI, command, "--file", "sample.ts", "--json"], { cwd: root }) ;
-		const check  = run("check")                                                                                              ;
+		const source = readFileSync(FIXTURE, "utf8");
+		const root   = workspace(source);
+		const run    = (command: string) => Bun.spawnSync(["bun", CLI, command, "--file", "sample.ts", "--json"], { cwd: root });
+		const check  = run("check");
 		expect(check.exitCode).toBe(1);
 		expect(JSON.parse(check.stdout.toString()).formatReadiness).toMatchObject({
 			approvalEligible: true, approvedFixableGroups: 1,
@@ -210,9 +210,9 @@ describe("vertical TypeScript function parameters", () => {
 	}, 60_000);
 
 	test("does not extend typed parameter approval to untyped defaults", () => {
-		const source = "function configure(\n\ta = 1,\n\tlonger = 2,\n\tother = 3\n): void {}\n"                                            ;
-		const root   = workspace    (source                                                                                               ) ;
-		const check  = Bun.spawnSync(["bun", CLI, "check", "--file", "sample.ts", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" }) ;
+		const source = "function configure(\n\ta = 1,\n\tlonger = 2,\n\tother = 3\n): void {}\n";
+		const root   = workspace    (source                                                                                               );
+		const check  = Bun.spawnSync(["bun", CLI, "check", "--file", "sample.ts", "--json"], { cwd: root, stderr: "pipe", stdout: "pipe" });
 		expect(check.exitCode).toBe(1);
 		const report = JSON.parse(check.stdout.toString());
 		expect(parameters(report.results[0].groups)   ).toHaveLength(1                                                                                             ) ;

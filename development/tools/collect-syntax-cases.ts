@@ -1,14 +1,14 @@
-import      { createHash      } from "node:crypto"                                       ;
-import      { spawnSync       } from "node:child_process"                                ;
+import      { createHash } from "node:crypto"                                            ;
+import      { spawnSync  } from "node:child_process"                                     ;
 import      {
               mkdirSync     ,
               readFileSync  ,
               writeFileSync ,
                               } from "node:fs"                                           ;
-import      { resolve         } from "node:path"                                         ;
+import      { resolve    } from "node:path"                                              ;
 
-import      { SyntaxKind      } from "typescript/unstable/ast"                           ;
-import      { ROW_KINDS       } from "@/engine/languages/typescript/03_detect/check-order.ts" ;
+import      { SyntaxKind } from "typescript/unstable/ast"                                ;
+import      { ROW_KINDS  } from "@/engine/languages/typescript/03_detect/check-order.ts" ;
 
 interface PythonNode {
 	readonly name                    : string                           ;
@@ -46,9 +46,9 @@ export function collectSyntaxCases(root: string, grammarPath: string) {
 	if (grammarHash !== "34f0f9b2e8a22760ca4e6e7e56857cb22f4c73e0853e5452b7e93e48ddb17361") throw new Error("Python grammar differs from the inspected official v3.14.2 artifact");
 	const productions = [...grammar.matchAll(/^([a-z][a-z_0-9]*)(?:\[[^\]\n]*\])?(?:\([^\)\n]*\))?\s*:/gmu)].map(match => match[1]!);
 	if (productions.length === 0 || new Set(productions).size !== productions.length) throw new Error("Missing or duplicate Python grammar productions");
-	const packageMetadata = JSON.parse(readFileSync(resolve(root, "node_modules/typescript/package.json"), "utf8")) as { version: string } ;
-	const allKinds        = Object.entries(SyntaxKind).flatMap(([name, value]) => typeof value === "number" ? [{ name, value }] : [])      ;
-	const kinds           = allKinds.filter(entry => !/^(?:First|Last)/u.test(entry.name) && entry.name !== "Count")                       ;
+	const packageMetadata = JSON.parse(readFileSync(resolve(root, "node_modules/typescript/package.json"), "utf8")) as { version: string };
+	const allKinds        = Object.entries(SyntaxKind).flatMap(([name, value]) => typeof value === "number" ? [{ name, value }] : []);
+	const kinds           = allKinds.filter(entry => !/^(?:First|Last)/u.test(entry.name) && entry.name !== "Count");
 	if (new Set(kinds.map(kind => kind.value)).size !== kinds.length) throw new Error("Duplicate canonical TypeScript syntax kinds require explicit review");
 
 	return {

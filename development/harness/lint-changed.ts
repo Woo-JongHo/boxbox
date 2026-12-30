@@ -140,22 +140,22 @@ function publish(report: LintReport, cache: string, run: string, ci: boolean): v
 
 export function runChanged(root: string, args: readonly string[]): LintReport {
 	root = realpathSync(root);
-	const cache              = cacheDirectory(root)                                                                                                                       ;
-	const run                = mkdtempSync(join(cache, "run-"))                                                                                                           ;
-	const report: LintReport = { schemaVersion: 1, status: "error", files: [], errors: [], counts: { targets: 0, excluded: 0, deleted: 0, noGroups: 0, unsupported: 0 } } ;
+	const cache              = cacheDirectory(root);
+	const run                = mkdtempSync(join(cache, "run-"));
+	const report: LintReport = { schemaVersion: 1, status: "error", files: [], errors: [], counts: { targets: 0, excluded: 0, deleted: 0, noGroups: 0, unsupported: 0 } };
 	try {
 		const selection = selectChanges(root, comparison(args, process.env, root));
 		report.selection = selection;
 		if (args.includes("--ci") && git(root, ["rev-parse", "HEAD"]).toString().trim() !== selection.target) throw new Error("CI checkout does not match its target commit");
-		const read   = (path: string) => sourceBytes(root, selection, path).toString("utf8") ;
-		const raw    = read(".github/boxbox-lint.json")                                      ;
-		const config = lintConfig(raw, JSON.parse(read("package.json")).version)             ;
+		const read   = (path: string) => sourceBytes(root, selection, path).toString("utf8");
+		const raw    = read(".github/boxbox-lint.json");
+		const config = lintConfig(raw, JSON.parse(read("package.json")).version);
 		report.checker = config.checker;
 		report.configSha256 = sha256(raw);
 		const targets: Change[] = [];
 		for (const change of selection.changes) {
-			const excluded = config.exclude.find(pattern => new Bun.Glob(pattern).match(change.path))                                                    ;
-			const status   = change.status === "D" ? "deleted" : excluded ? "excluded" : !languageOf(change.path) ? "not-supported-language" : "pending" ;
+			const excluded = config.exclude.find(pattern => new Bun.Glob(pattern).match(change.path));
+			const status   = change.status === "D" ? "deleted" : excluded ? "excluded" : !languageOf(change.path) ? "not-supported-language" : "pending";
 			report.files.push({ ...change, change: change.status, status, ...(excluded ? { detail: excluded } : {}) });
 			if (status === "pending") targets.push(change);
 			if (status === "deleted") report.counts.deleted += 1;

@@ -1,9 +1,9 @@
 /** Resolve axis precedence and horizontal whitespace without choosing groups or writing files. */
-import type { SourceFile               } from "typescript/unstable/ast"                             ;
+import type { SourceFile               } from "typescript/unstable/ast"                               ;
 import type { DetectedRow, RowBoundary } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 import      { displayColumn            } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
-import type { Edit                     } from "@/engine/contracts/language.ts"                      ;
+import type { Edit                     } from "@/engine/contracts/language.ts"                        ;
 export type { Edit } from "@/engine/contracts/language.ts";
 
 export interface AlignedRows {

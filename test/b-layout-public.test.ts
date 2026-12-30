@@ -1,28 +1,28 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                                  ;
+import      { afterEach, describe, expect, test } from "bun:test"                                       ;
 import      {
               mkdtempSync                     ,
               readFileSync                    ,
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                   ;
-import      { tmpdir                            } from "node:os"                                                   ;
-import      { join, resolve                     } from "node:path"                                                 ;
+import      { tmpdir                            } from "node:os"                                        ;
+import      { join, resolve                     } from "node:path"                                      ;
 
-import      { assertAlignmentOnly               } from "@/engine/pipeline/06_verify.ts"                        ;
+import      { assertAlignmentOnly               } from "@/engine/pipeline/06_verify.ts"                 ;
 import      {
               documentResolver                ,
               evaluateApproval                ,
               loadApprovalRegistry
                                                 } from "@/engine/rules/registry/registry.ts"                                ;
-import      { runFormatPipeline                 } from "@/engine/pipeline/run.ts"                                 ;
-import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"                   ;
-import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
+import      { runFormatPipeline                 } from "@/engine/pipeline/run.ts"                       ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"      ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"              ;
 import      { runTypeScriptAlign                } from "@/engine/changes/writing/typescript-aligner.ts" ;
 
-const root                  = resolve(import.meta.dir, "..")                                                           ;
-const preset                = join(root, "product/rules/presets/recommended")                                          ;
-const wrapScript            = join(root, "product/engine/tools/typescript/08_wrap-conditions.ts") ;
-const workspaces : string[] = []                                                                                       ;
+const root                  = resolve(import.meta.dir, "..");
+const preset                = join(root, "product/rules/presets/recommended");
+const wrapScript            = join(root, "product/engine/tools/typescript/08_wrap-conditions.ts");
+const workspaces : string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
@@ -55,8 +55,8 @@ describe("public B-layout boundaries", () => {
 			"const third=load(333);",
 			"",
 		].join("\n");
-		const path   = workspace("legacy.ts", source)                                                                   ;
-		const result = await runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approval() }) ;
+		const path   = workspace("legacy.ts", source);
+		const result = await runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approval() });
 
 		expect(result.written                   )    .toBe   (true                               ) ;
 		expect(result.approvals                 )    .toEqual(["ts-sourcefile-call-declarations"]) ;
@@ -79,10 +79,10 @@ describe("public B-layout boundaries", () => {
 			"}",
 			"",
 		].join("\n");
-		const path   = workspace("documented.ts", source)                                     ;
-		const groups = await inspect(path)                                                    ;
-		const data   = groups.find(candidate => candidate.kind === "documented-data-members") ;
-		const legacy = groups.find(candidate => candidate.kind === "declaration-equals")      ;
+		const path   = workspace("documented.ts", source);
+		const groups = await inspect(path);
+		const data   = groups.find(candidate => candidate.kind === "documented-data-members");
+		const legacy = groups.find(candidate => candidate.kind === "declaration-equals");
 
 		expect(data).toBeDefined();
 		expect(legacy).toBeDefined();
@@ -116,8 +116,8 @@ describe("public B-layout boundaries", () => {
 		expect(ordinaryKey).toBe("v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon");
 		expect(dataKey).not.toBe(ordinaryKey);
 
-		const result = await runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approvals }) ;
-		const output = readFileSync(path.target, "utf8")                                                               ;
+		const result = await runFormatPipeline({ ...path, language: "typescript", alignmentOnly: true, ...approvals });
+		const output = readFileSync(path.target, "utf8");
 
 		expect(result).toMatchObject({
 			written       : true                                                                      ,
@@ -140,9 +140,9 @@ describe("public B-layout boundaries", () => {
 			"};",
 			"",
 		].join("\n");
-		const path   = workspace("extended.ts", source)                                 ;
-		const groups = await inspect(path)                                              ;
-		const group  = groups.find(candidate => candidate.kind === "object-properties") ;
+		const path   = workspace("extended.ts", source);
+		const groups = await inspect(path);
+		const group  = groups.find(candidate => candidate.kind === "object-properties");
 
 		expect(group).toBeDefined();
 		expect(groups.some(candidate => candidate.kind === "registration")).toBe(false);
@@ -173,10 +173,10 @@ describe("public B-layout boundaries", () => {
 			"}",
 			"",
 		].join("\n");
-		const path     = workspace("nested.ts", source)                                              ;
-		const groups   = await inspect(path)                                                         ;
-		const outer    = groups.find(candidate => candidate.kind === "declaration-equals")           ;
-		const internal = groups.find(candidate => candidate.kind === "declaration-call-expressions") ;
+		const path     = workspace("nested.ts", source);
+		const groups   = await inspect(path);
+		const outer    = groups.find(candidate => candidate.kind === "declaration-equals");
+		const internal = groups.find(candidate => candidate.kind === "declaration-call-expressions");
 
 		expect(outer   ).toBeDefined();
 		expect(internal).toBeDefined();

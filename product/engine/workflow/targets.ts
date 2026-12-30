@@ -9,7 +9,7 @@ import      {
               sep
                                                   } from "node:path"                          ;
 import      { projectPath                         } from "@/engine/workflow/project-files.ts" ;
-import type { PublicLanguage                      } from "@/engine/contracts/language.ts"      ;
+import type { PublicLanguage                      } from "@/engine/contracts/language.ts"     ;
 import      { CommandError                        } from "@/engine/workflow/file-request.ts"  ;
 
 export function assertRoot(root: string): string {

@@ -1,7 +1,7 @@
-import      { readFileSync            } from "node:fs"                                            ;
-import      { relative, resolve       } from "node:path"                                          ;
+import      { readFileSync            } from "node:fs"                                              ;
+import      { relative, resolve       } from "node:path"                                            ;
 import      { PythonSourceSyntaxError } from "@/engine/languages/python/06_verify/string-ranges.ts" ;
-import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"       ;
+import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"         ;
 import type {
               AlignOptions          ,
               AlignResult           ,
@@ -9,8 +9,8 @@ import type {
               LineProfiler          ,
               PairGroup
                                       } from "@/engine/inspection/planning/table-engine.ts"       ;
-import      { indentDepth             } from "@/engine/inspection/grouping/signature.ts"          ;
-import      { summarize               } from "@/engine/contracts/file-result.ts"                  ;
+import      { indentDepth             } from "@/engine/inspection/grouping/signature.ts"            ;
+import      { summarize               } from "@/engine/contracts/file-result.ts"                    ;
 import type {
               FileResult            ,
               GroupState            ,

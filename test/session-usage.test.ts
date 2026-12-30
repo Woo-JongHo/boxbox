@@ -8,12 +8,12 @@ import      {
 
 const SECRET = "SECRET-PROMPT-TEXT";
 
-const usage      = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({ input_tokens: input, cache_read_input_tokens: cacheRead, cache_creation_input_tokens: cacheWrite, output_tokens: output })                                                                ;
-const assistant  = (id: string, content: unknown[], numbers: ReturnType<typeof usage>, model = "claude-sonnet-5-5", effort = "low") => JSON.stringify({ type: "assistant", sessionId: "s1", effort, uuid: `u-${id}-${content.length}`, message: { id, model, content, usage: numbers } }) ;
-const toolUse    = (id: string, name: string, input: unknown) => ({ type: "tool_use", id, name, input })                                                                                                                                                                                  ;
-const toolResult = (id: string, content: unknown) => JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } })                                                                                                                          ;
-const bridge     = (...subs: string[]) => `cd "C:/p"; B='const [n,l]=JSON.parse(Buffer.from("QUJD","base64").toString("utf8"));'; ${subs.map(sub => `node -e "$B" -- ${sub} --file a.ts --json`).join("; ")}`                                                                             ;
-const launcher   = (sub: string) => `'/usr/bin/node' '/home/x/plugin/scripts/boxbox.mjs' ${sub} --file a.ts --json`                                                                                                                                                                       ;
+const usage      = (input: number, cacheRead: number, cacheWrite: number, output: number) => ({ input_tokens: input, cache_read_input_tokens: cacheRead, cache_creation_input_tokens: cacheWrite, output_tokens: output });
+const assistant  = (id: string, content: unknown[], numbers: ReturnType<typeof usage>, model = "claude-sonnet-5-5", effort = "low") => JSON.stringify({ type: "assistant", sessionId: "s1", effort, uuid: `u-${id}-${content.length}`, message: { id, model, content, usage: numbers } });
+const toolUse    = (id: string, name: string, input: unknown) => ({ type: "tool_use", id, name, input });
+const toolResult = (id: string, content: unknown) => JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, content }] } });
+const bridge     = (...subs: string[]) => `cd "C:/p"; B='const [n,l]=JSON.parse(Buffer.from("QUJD","base64").toString("utf8"));'; ${subs.map(sub => `node -e "$B" -- ${sub} --file a.ts --json`).join("; ")}`;
+const launcher   = (sub: string) => `'/usr/bin/node' '/home/x/plugin/scripts/boxbox.mjs' ${sub} --file a.ts --json`;
 
 describe("categoryOf", () => {
 	test.each([
@@ -28,12 +28,12 @@ describe("categoryOf", () => {
 	});
 
 	test("names the BoxBox step a tool call belongs to", () => {
-		expect(categoryOf("Bash" , { command: launcher("guide") }                                             )                           ).toBe("boxbox:guide"    ) ;
-		expect(categoryOf("Bash" , { command: launcher("check") }                                             )                           ).toBe("boxbox:check"    ) ;
-		expect(categoryOf("Bash" , { command: "bun product/packages/cli/entry.ts format --file a.ts" }        )                           ).toBe("boxbox:format"   ) ;
+		expect(categoryOf("Bash" , { command: launcher("guide") }                                                   )).toBe("boxbox:guide"    ) ;
+		expect(categoryOf("Bash" , { command: launcher("check") }                                                   )).toBe("boxbox:check"    ) ;
+		expect(categoryOf("Bash" , { command: "bun product/packages/cli/entry.ts format --file a.ts" }              )).toBe("boxbox:format"   ) ;
 		expect(categoryOf("Bash" , { command: "bun product/engine/tools/typescript/07_align-tables.ts --file a.ts" })).toBe("boxbox:aligner"  ) ;
-		expect(categoryOf("Skill", { skill: "boxbox:boxbox" }                                                 )                           ).toBe("boxbox:skill"    ) ;
-		expect(categoryOf("Agent", { subagent_type: "boxbox:readability-inspector" }                          )                           ).toBe("boxbox:inspector") ;
+		expect(categoryOf("Skill", { skill: "boxbox:boxbox" }                                                       )).toBe("boxbox:skill"    ) ;
+		expect(categoryOf("Agent", { subagent_type: "boxbox:readability-inspector" }                                )).toBe("boxbox:inspector") ;
 	});
 
 	test("recognizes the numbered source CLI while retaining recorded source CLI commands", () => {

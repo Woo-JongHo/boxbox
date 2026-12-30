@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                ;
+import      { afterEach, describe, expect, test } from "bun:test"                                  ;
 import      {
               chmodSync                       ,
               existsSync                      ,
@@ -11,16 +11,16 @@ import      {
               symlinkSync                     ,
               writeFileSync                   ,
                                                 } from "node:fs"                                 ;
-import      { tmpdir                            } from "node:os"                                 ;
-import      { join, resolve                     } from "node:path"                               ;
+import      { tmpdir                            } from "node:os"                                   ;
+import      { join, resolve                     } from "node:path"                                 ;
 
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"              ;
-import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"              ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"       ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"    ;
 import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts" ;
 
-const repository           = resolve(import.meta.dir, "..")                     ;
-const cli                  = resolve(repository, "product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                                 ;
+const repository           = resolve(import.meta.dir, "..");
+const cli                  = resolve(repository, "product/packages/cli/cli.ts");
+const workspaces: string[] = [];
 
 interface Invocation {
 	readonly status : number ;
@@ -50,19 +50,19 @@ function invoke(root: string, args: readonly string[], environment: Record<strin
 }
 
 function invokeWithInput(root: string, args: readonly string[], input: unknown, environment: Record<string, string> = {}): Invocation {
-	const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`                                                                                ;
-	const result = Bun.spawnSync([process.execPath, "-e", source], { cwd: root, env: { ...process.env, ...environment, BOXBOX_TEST_ARGS: JSON.stringify(args) }, stdin: Buffer.from(JSON.stringify(input)), stdout: "pipe", stderr: "pipe" }) ;
+	const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`;
+	const result = Bun.spawnSync([process.execPath, "-e", source], { cwd: root, env: { ...process.env, ...environment, BOXBOX_TEST_ARGS: JSON.stringify(args) }, stdin: Buffer.from(JSON.stringify(input)), stdout: "pipe", stderr: "pipe" });
 	return { status: result.exitCode, stdout: result.stdout.toString(), stderr: result.stderr.toString() };
 }
 
 test("approval preview derives an exact fixable proposal from current safe source bytes", () => {
-	const root        = workspace()                                                                                                                ;
-	const environment = { XDG_CONFIG_HOME: join(root, "user-config") }                                                                             ;
-	const source      = 'interface Snapshot {\n\tkey: string;\n\tregion: string | null;\n\telapsedMs: number;\n\tsource: "local" | "remote";\n}\n' ;
-	const key         = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"])                             ;
+	const root        = workspace();
+	const environment = { XDG_CONFIG_HOME: join(root, "user-config") };
+	const source      = 'interface Snapshot {\n\tkey: string;\n\tregion: string | null;\n\telapsedMs: number;\n\tsource: "local" | "remote";\n}\n';
+	const key         = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"]);
 	writeFileSync(join(root, "pilot.ts"), source);
-	const requested = invoke(root, ["approval-preview", "--file", "pilot.ts", "--key", key, "--json"], environment) ;
-	const request   = JSON.parse(requested.stdout).delivery.request                                                 ;
+	const requested = invoke(root, ["approval-preview", "--file", "pilot.ts", "--key", key, "--json"], environment);
+	const request   = JSON.parse(requested.stdout).delivery.request;
 	expect(JSON.parse(requested.stdout)).toMatchObject({ ok: true, authorization: false, delivery: { channel: "conversation" } }                                                ) ;
 	expect(request                     ).toMatchObject({ projectRelativeFile: "pilot.ts", ruleKey: key, fileScope: "pilot.ts", groups: [{ kind: "interface-members" }] }        ) ;
 	expect(request.examples            ).toEqual      (expect.arrayContaining([expect.objectContaining({ label: "fixed" }), expect.objectContaining({ label: "preservation" })])) ;
@@ -87,13 +87,13 @@ test("approval preview derives an exact fixable proposal from current safe sourc
 	expect(invoke(root, ["approval-preview", "--file", "linked.ts", "--key", key, "--json"], environment).status).toBe(2);
 
 	writeFileSync(join(root, "refused.ts"), "interface Compact { a: string; longer: number; third: boolean; }\n");
-	const checked    = JSON.parse(invoke(root, ["check", "--source", "--file", "refused.ts", "--json"], environment).stdout) ;
-	const group      = checked.results[0].groups[0]                                                                          ;
-	const refusedKey = lookupKeyOf("typescript", group.context, group.kind, group.axes)                                      ;
+	const checked    = JSON.parse(invoke(root, ["check", "--source", "--file", "refused.ts", "--json"], environment).stdout);
+	const group      = checked.results[0].groups[0];
+	const refusedKey = lookupKeyOf("typescript", group.context, group.kind, group.axes);
 	expect(invoke(root, ["approval-preview", "--file", "refused.ts", "--key", refusedKey, "--json"], environment).status).toBe(2);
 
-	const alignedBody = request.examples.find((example: { label: string }) => example.label === "fixed").after ;
-	const aligned     = `interface Kept {\n${alignedBody}\n}\n`                                                ;
+	const alignedBody = request.examples.find((example: { label: string }) => example.label === "fixed").after;
+	const aligned     = `interface Kept {\n${alignedBody}\n}\n`;
 	writeFileSync(join(root, "mixed.ts"), `${source}\n${aligned}`);
 	const mixed = invoke(root, ["approval-preview", "--file", "mixed.ts", "--key", key, "--json"], environment);
 	expect(mixed.status).toBe(0);
@@ -104,8 +104,8 @@ test("approval preview derives an exact fixable proposal from current safe sourc
 	mkdirSync(join(nested, ".boxbox"), { recursive: true });
 	writeFileSync(join(nested, "pilot.ts"), source);
 	writeFileSync(config, JSON.stringify({ schemaVersion: 2, languages: ["typescript"] }));
-	const nestedArgs   = ["approval-preview", "--file", "nested/pilot.ts", "--key", key, "--json"] ;
-	const nestedResult = invoke(root, nestedArgs, environment)                                     ;
+	const nestedArgs   = ["approval-preview", "--file", "nested/pilot.ts", "--key", key, "--json"];
+	const nestedResult = invoke(root, nestedArgs, environment);
 	expect(nestedResult.status).toBe(0);
 	expect(JSON.parse(nestedResult.stdout).delivery.request).toMatchObject({ projectRelativeFile: "pilot.ts", fileScope: "pilot.ts" });
 	writeFileSync(config, JSON.stringify({ schemaVersion: 2, languages: ["python"] }));
@@ -115,26 +115,26 @@ test("approval preview derives an exact fixable proposal from current safe sourc
 
 	pythonFixture(root);
 	approvedPythonProject(root);
-	const approvedCheck = JSON.parse(invoke(root, ["check", "--source", "--file", "table.py", "--json"], environment).stdout) ;
-	const approvedKey   = approvedCheck.formatReadiness.approvalFacts[0].key                                                  ;
+	const approvedCheck = JSON.parse(invoke(root, ["check", "--source", "--file", "table.py", "--json"], environment).stdout);
+	const approvedKey   = approvedCheck.formatReadiness.approvalFacts[0].key;
 	expect(invoke(root, ["approval-preview", "--file", "table.py", "--key", approvedKey, "--json"], environment).status).toBe(2);
 }, 15_000);
 
 test("a host user reply consumes only its current exact proposal and aligns with independent proof", () => {
-	const root     = workspace()                                                                                                                                                                        ;
-	const data     = workspace()                                                                                                                                                                        ;
-	const env      = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") }                                      ;
-	const hook     = (mode: string, input: object) => JSON.parse(invokeWithInput(root, ["hook", mode], { session_id: "host-pilot", cwd: root, ...input }, env).stdout)                                  ;
-	const start    = hook("session", { hook_event_name: "SessionStart" }).hookSpecificOutput.additionalContext                                                                                          ;
-	const session  = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start)![1]!                                                                                                         ;
-	const target   = join(root, "sample.ts")                                                                                                                                                            ;
-	const values   = "const a=1;\nconst longerName=2;\nconst mid=3;\n"                                                                                                                                  ;
-	const calls    = "const one=fn(1);\nconst wider=fn(22);\nconst m=fn(333);\n"                                                                                                                        ;
-	const source   = values + "\n" + calls                                                                                                                                                              ;
-	const key      = "v1|typescript|SourceFile|declaration-values|equals>semicolon"                                                                                                                     ;
-	const open     = () => JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", key, "--session", session, "--json"], env).stdout).delivery.request                             ;
-	const submit   = (prompt: string, sessionId = "host-pilot") => hook("approval", { hook_event_name: "UserPromptSubmit", session_id: sessionId, prompt }).hookSpecificOutput?.additionalContext ?? "" ;
-	const response = (request: { correlation: string; digest: string }, choice = "Approve") => `BoxBox ${choice} ${request.correlation} ${request.digest}`                                              ;
+	const root     = workspace();
+	const data     = workspace();
+	const env      = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") };
+	const hook     = (mode: string, input: object) => JSON.parse(invokeWithInput(root, ["hook", mode], { session_id: "host-pilot", cwd: root, ...input }, env).stdout);
+	const start    = hook("session", { hook_event_name: "SessionStart" }).hookSpecificOutput.additionalContext;
+	const session  = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start)![1]!;
+	const target   = join(root, "sample.ts");
+	const values   = "const a=1;\nconst longerName=2;\nconst mid=3;\n";
+	const calls    = "const one=fn(1);\nconst wider=fn(22);\nconst m=fn(333);\n";
+	const source   = values + "\n" + calls;
+	const key      = "v1|typescript|SourceFile|declaration-values|equals>semicolon";
+	const open     = () => JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", key, "--session", session, "--json"], env).stdout).delivery.request;
+	const submit   = (prompt: string, sessionId = "host-pilot") => hook("approval", { hook_event_name: "UserPromptSubmit", session_id: sessionId, prompt }).hookSpecificOutput?.additionalContext ?? "";
+	const response = (request: { correlation: string; digest: string }, choice = "Approve") => `BoxBox ${choice} ${request.correlation} ${request.digest}`;
 	writeFileSync(target, source);
 
 	const denied = open();
@@ -160,8 +160,8 @@ test("a host user reply consumes only its current exact proposal and aligns with
 
 	const missing = "interface Missing {\n a: string;\n longer: number;\n mid: boolean;\n}\n";
 	writeFileSync(target, missing);
-	const deniedKey = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"                                                                                 ;
-	const request   = JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", deniedKey, "--session", session, "--json"], env).stdout).delivery.request ;
+	const deniedKey = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon";
+	const request   = JSON.parse(invoke(root, ["approval-preview", "--file", "sample.ts", "--key", deniedKey, "--session", session, "--json"], env).stdout).delivery.request;
 	expect(submit(response(request))).toContain("approval denied");
 	expect(readFileSync(target, "utf8")).toBe(missing);
 }, 60_000);
@@ -173,9 +173,9 @@ function pythonFixture(root: string): string {
 }
 
 test("format reports compressed-interface recovery while selective Align preserves the skipped structure", () => {
-	const root   = workspace()                                                                                                          ;
-	const target = join(root, "sample.ts")                                                                                              ;
-	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\ninterface Compact { a: string; b: number; c: boolean }\n" ;
+	const root   = workspace();
+	const target = join(root, "sample.ts");
+	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\ninterface Compact { a: string; b: number; c: boolean }\n";
 	writeFileSync(target, source);
 	const formatted = invoke    (root, ["format", "--file", "sample.ts", "--json"]) ;
 	const failure   = JSON.parse(formatted.stdout                                 ) ;
@@ -190,9 +190,9 @@ test("format reports compressed-interface recovery while selective Align preserv
 }, 60_000);
 
 test("public Python alignment handles warning literals during preview, write and recheck", () => {
-	const root   = workspace()                                           ;
-	const target = join(root, "warning.py")                              ;
-	const source = 'PAT = "\\d+"\na=1\nlonger=2\nthird=3\ntext=f"{1}"\n' ;
+	const root   = workspace();
+	const target = join(root, "warning.py");
+	const source = 'PAT = "\\d+"\na=1\nlonger=2\nthird=3\ntext=f"{1}"\n';
 	writeFileSync(target, source);
 	const preview = invoke(root, ["align", "--file", "warning.py", "--dry-run", "--json"]);
 	expect(preview.status                    ).toBe(0     ) ;
@@ -217,12 +217,12 @@ function approvedPythonProject(root: string): void {
 		languages     : ["python"]                                                                               ,
 		formatters    : { python: { command: process.execPath, args: [formatter, "{file}"], timeoutMs: 5_000 } } ,
 	}, null, 2)}\n`);
-	const key            = lookupKeyOf("python", undefined, "table", ["name", "equal", "value"]) ;
-	const document       = "# Test rules\n\n## Python table\nTest approval rule\n"               ;
-	const positiveBefore = "a = 1\nlonger = 2\nmid = 3"                                          ;
-	const positiveAfter  = "a      = 1\nlonger = 2\nmid    = 3"                                  ;
-	const counterBefore  = "single = 1"                                                          ;
-	const counterAfter   = "single       = 1"                                                    ;
+	const key            = lookupKeyOf("python", undefined, "table", ["name", "equal", "value"]);
+	const document       = "# Test rules\n\n## Python table\nTest approval rule\n";
+	const positiveBefore = "a = 1\nlonger = 2\nmid = 3";
+	const positiveAfter  = "a      = 1\nlonger = 2\nmid    = 3";
+	const counterBefore  = "single = 1";
+	const counterAfter   = "single       = 1";
 	const example = (id: string, before: string, after: string, verdict: "after-better" | "bad") => ({
 		schemaVersion: 1, id, status: "approved", versions: APPROVAL_VERSIONS, language: "python", regime: "table", patterns: ["DEFINE"], rules: ["test-python-table"],
 		before, after, contentHash: contentHashOf(before, after), verdict, asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "test-approver", date: "2026-10-04",
@@ -288,10 +288,10 @@ describe("public CLI", () => {
 	});
 
 	test("brief authoring guidance lists approved columns without emitting full contracts", () => {
-		const root  = workspace()                                                ;
-		const args  = ["guide", "--file", "src/new.ts", "--authoring", "--json"] ;
-		const full  = invoke(root, args)                                         ;
-		const brief = invoke(root, [...args, "--brief"])                         ;
+		const root  = workspace();
+		const args  = ["guide", "--file", "src/new.ts", "--authoring", "--json"];
+		const full  = invoke(root, args);
+		const brief = invoke(root, [...args, "--brief"]);
 
 		expect(brief.status).toBe(0);
 		expect(brief.stdout.length).toBeLessThan(full.stdout.length / 4);
@@ -413,13 +413,13 @@ describe("public CLI", () => {
 	});
 
 	test("source Check explains a verified exact approval scoped to a different TypeScript file", () => {
-		const root        = workspace()                                                                                                                  ;
-		const directory   = join(root, ".boxbox")                                                                                                        ;
-		const environment = { XDG_CONFIG_HOME: join(root, "user-config") }                                                                               ;
-		const source      = 'interface Snapshot {\n\tkey: string;\n\tregion: string | null;\n\telapsedMs: number;\n\tsource: "local" | "remote";\n}\n'   ;
-		const key         = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"])                               ;
-		const reason      = "exact convention is approved for a different file scope"                                                                    ;
-		const check       = (file: string, json = true) => invoke(root, ["check", "--source", "--file", file, ...(json ? ["--json"] : [])], environment) ;
+		const root        = workspace();
+		const directory   = join(root, ".boxbox");
+		const environment = { XDG_CONFIG_HOME: join(root, "user-config") };
+		const source      = 'interface Snapshot {\n\tkey: string;\n\tregion: string | null;\n\telapsedMs: number;\n\tsource: "local" | "remote";\n}\n';
+		const key         = lookupKeyOf("typescript", "InterfaceDeclaration", "interface-members", ["colon", "semicolon"]);
+		const reason      = "exact convention is approved for a different file scope";
+		const check       = (file: string, json = true) => invoke(root, ["check", "--source", "--file", file, ...(json ? ["--json"] : [])], environment);
 
 		writeFileSync(join(root, "approved.ts"), source);
 		writeFileSync(join(root, "pilot.ts"   ), source);
@@ -430,9 +430,9 @@ describe("public CLI", () => {
 		]);
 
 		mkdirSync(directory);
-		const document = "# Scoped rule\n\nAlign interface fields in the approved file.\n"                       ;
-		const aligned  = source.replace("\tkey:", "\tkey      :")                                                ;
-		const evidence = [["positive", source, aligned, "after-better"], ["counter", "a", " a", "bad"]] as const ;
+		const document = "# Scoped rule\n\nAlign interface fields in the approved file.\n";
+		const aligned  = source.replace("\tkey:", "\tkey      :");
+		const evidence = [["positive", source, aligned, "after-better"], ["counter", "a", " a", "bad"]] as const;
 		const examples     = evidence.map(([id, before, after, verdict]) => ({
 			schemaVersion: 1, id, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table",
 			patterns: ["DEFINE"], rules: ["scoped-interface"], before, after, contentHash: contentHashOf(before, after), verdict,
@@ -556,9 +556,9 @@ describe("public CLI", () => {
 	test("source check locates missing approvals before users request a write", () => {
 		const root = workspace();
 		writeFileSync(join(root, "settings.json"), '{\n  "a": 1,\n  "long_key": 2,\n  "b": 3\n}\n');
-		const args  = ["check", "--source", "--file", "settings.json"] ;
-		const plain = invoke(root, args)                               ;
-		const json  = invoke(root, [...args, "--json"])                ;
+		const args  = ["check", "--source", "--file", "settings.json"];
+		const plain = invoke(root, args);
+		const json  = invoke(root, [...args, "--json"]);
 
 		expect(plain.status               ).toBe     (1                                                                  ) ;
 		expect(plain.stdout.split("\n")[0]).toContain("status=alignment-needed coverage=groups-detected approval=missing") ;
@@ -600,9 +600,9 @@ describe("public CLI", () => {
 		expect(receipt.state                            ).toBe("FAIL") ;
 		expect(receipt.checked[0].result.summary.refused).toBe(1     ) ;
 
-		const hookRoot = workspace()                                                                                              ;
-		const env      = { BOXBOX_MODE: "auto", CLAUDE_PLUGIN_DATA: "", PLUGIN_DATA: "", XDG_CONFIG_HOME: join(hookRoot, "xdg") } ;
-		const session  = invokeWithInput(hookRoot, ["hook", "session", "--root", hookRoot], { session_id: "syntax-review" }, env) ;
+		const hookRoot = workspace();
+		const env      = { BOXBOX_MODE: "auto", CLAUDE_PLUGIN_DATA: "", PLUGIN_DATA: "", XDG_CONFIG_HOME: join(hookRoot, "xdg") };
+		const session  = invokeWithInput(hookRoot, ["hook", "session", "--root", hookRoot], { session_id: "syntax-review" }, env);
 		expect(session.status).toBe(0);
 		const key = /hooks workflow ([\w.-]+)/u.exec(session.stdout)?.[1];
 		expect(key).toBeDefined();
@@ -711,9 +711,9 @@ describe("public CLI", () => {
 			const root = workspace    ()     ;
 			const path = pythonFixture(root) ;
 			approvedPythonProject(root);
-			const conventionPath = join(root, ".boxbox", "conventions.jsonl")                                  ;
-			const decisionPath   = join(root, ".boxbox", "decisions.jsonl")                                    ;
-			const convention     = JSON.parse(readFileSync(conventionPath, "utf8")) as Record<string, unknown> ;
+			const conventionPath = join(root, ".boxbox", "conventions.jsonl");
+			const decisionPath   = join(root, ".boxbox", "decisions.jsonl");
+			const convention     = JSON.parse(readFileSync(conventionPath, "utf8")) as Record<string, unknown>;
 			if (scenario === "candidate") convention.status = "candidate";
 			if (scenario === "rejected") convention.status = "rejected";
 			if (scenario === "conflict") writeFileSync(conventionPath, `${JSON.stringify(convention)}\n${JSON.stringify({ ...convention, id: "test-python-table-conflict" })}\n`);
@@ -722,8 +722,8 @@ describe("public CLI", () => {
 				const decision = JSON.parse(readFileSync(decisionPath, "utf8")) as Record<string, unknown>;
 				writeFileSync(decisionPath, `${JSON.stringify({ ...decision, docHash: "sha256:stale" })}\n`);
 			}
-			const checked = JSON.parse(invoke(root, ["check", "--file", "table.py", "--json"]).stdout) ;
-			const fact    = checked.formatReadiness.approvalFacts[0]                                   ;
+			const checked = JSON.parse(invoke(root, ["check", "--file", "table.py", "--json"]).stdout);
+			const fact    = checked.formatReadiness.approvalFacts[0];
 			expect(fact.status, scenario).toBe(scenario === "rejected" ? "rejected" : scenario === "conflict" ? "conflict" : "unknown");
 			expect(fact.proofComplete, scenario).toBe(false);
 			expect(fact.reasons.length, scenario).toBeGreaterThan(0);
@@ -754,9 +754,9 @@ describe("public CLI", () => {
 		const root = workspace();
 		mkdirSync(join(root, ".boxbox"));
 		writeFileSync(join(root, ".boxbox/config.json"), JSON.stringify({ schemaVersion: 2, languages: ["json"] }));
-		const environment = { PATH: "/definitely/no/python/here" }          ;
-		const doctor      = invoke(root, ["doctor", "--json"], environment) ;
-		const diagnostic  = JSON.parse(doctor.stdout)                       ;
+		const environment = { PATH: "/definitely/no/python/here" };
+		const doctor      = invoke(root, ["doctor", "--json"], environment);
+		const diagnostic  = JSON.parse(doctor.stdout);
 
 		expect(doctor.status                     ).toBe   (0       ) ;
 		expect(diagnostic.runtimeUsable          ).toBe   (true    ) ;
@@ -864,10 +864,10 @@ describe("public CLI", () => {
 	});
 
 	test("selective alignment changes approved assignments and preserves dictionary rows without approval", () => {
-		const root        = workspace()                                                                                               ;
-		const source      = 'a=1\nlonger=2\nmid=3\n\ndata = {\n "a": len("x"),\n "longer": list((1, 2)),\n "mid": {"nested": 3}\n}\n' ;
-		const path        = join(root, "dictionary.py")                                                                               ;
-		const environment = { XDG_CONFIG_HOME: join(root, "user-config") }                                                            ;
+		const root        = workspace();
+		const source      = 'a=1\nlonger=2\nmid=3\n\ndata = {\n "a": len("x"),\n "longer": list((1, 2)),\n "mid": {"nested": 3}\n}\n';
+		const path        = join(root, "dictionary.py");
+		const environment = { XDG_CONFIG_HOME: join(root, "user-config") };
 		writeFileSync(path, source);
 		const checked = invoke(root, ["check", "--file", "dictionary.py", "--json"], environment);
 		expect(checked.status).toBe(1);
@@ -898,9 +898,9 @@ describe("public CLI", () => {
 
 describe("host authoring versus automatic-write eligibility", () => {
 	test("an authored typed declaration layout passes source Check while unapproved Align stays read-only", () => {
-		const root        = workspace()                             ;
-		const path        = join(root, "local.ts")                  ;
-		const environment = { XDG_CONFIG_HOME: join(root, "user") } ;
+		const root        = workspace();
+		const path        = join(root, "local.ts");
+		const environment = { XDG_CONFIG_HOME: join(root, "user") };
 		const original = `function limits(value: number) {
   const low: number = value - 1;
   const middle: number = value;

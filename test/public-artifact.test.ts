@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                ;
+import      { afterEach, describe, expect, test } from "bun:test"                                  ;
 import      {
               existsSync                      ,
               mkdtempSync                     ,
@@ -10,16 +10,16 @@ import      {
               statSync                        ,
               writeFileSync                   ,
                                                 } from "node:fs"                                 ;
-import      { join, resolve                     } from "node:path"                               ;
-import      { spawnSync                         } from "node:child_process"                      ;
-import      { createHash                        } from "node:crypto"                             ;
+import      { join, resolve                     } from "node:path"                                 ;
+import      { spawnSync                         } from "node:child_process"                        ;
+import      { createHash                        } from "node:crypto"                               ;
 
-import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"              ;
-import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"              ;
+import      { APPROVAL_VERSIONS                 } from "@/engine/rules/registry/registry.ts"       ;
+import      { contentHashOf, sectionHash        } from "@/engine/rules/conventions/examples.ts"    ;
 import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts" ;
 
-const root                  = resolve(import.meta.dir, "..") ;
-const workspaces : string[] = []                             ;
+const root                  = resolve(import.meta.dir, "..");
+const workspaces : string[] = [];
 
 function workspace(): string {
 	const value = mkdtempSync(join(import.meta.dir, "boxbox-public-artifact-"));
@@ -84,9 +84,9 @@ describe("public CLI local package artifact", () => {
 		const tarball = join(packs, packResult[0]!.filename);
 		expectStatus(run("npm", ["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", tarball], { cwd: project }), 0);
 
-		const installed  = join(project, "node_modules/boxbox")                                                                                                                                                                                ;
-		const executable = join(project, "node_modules/.bin/boxbox")                                                                                                                                                                           ;
-		const manifest   = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as { readonly private: boolean; readonly bin: Record<string, string>; readonly dependencies: Record<string, string>; readonly exports?: unknown } ;
+		const installed  = join(project, "node_modules/boxbox");
+		const executable = join(project, "node_modules/.bin/boxbox");
+		const manifest   = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as { readonly private: boolean; readonly bin: Record<string, string>; readonly dependencies: Record<string, string>; readonly exports?: unknown };
 		expect(manifest.private                                                         ).toBe   (true                                       ) ;
 		expect(readFileSync(join(installed, "LICENSE"), "utf8")                         ).toBe   (readFileSync(join(root, "LICENSE"), "utf8")) ;
 		expect(JSON.parse(readFileSync(join(installed, "package.json"), "utf8")).license).toBe   ("MIT"                                      ) ;
@@ -184,15 +184,15 @@ describe("public CLI local package artifact", () => {
 		]);
 		expect(existsSync(join(project, "new"))).toBe(false);
 
-		const jsonTarget = join(project, "sample.json")                         ;
-		const jsonSource = "{\n  \"a\":1,\n  \"longer\" : 2,\n  \"x\"  :3\n}\n" ;
+		const jsonTarget = join(project, "sample.json");
+		const jsonSource = "{\n  \"a\":1,\n  \"longer\" : 2,\n  \"x\"  :3\n}\n";
 		writeFileSync(jsonTarget, jsonSource);
 		const jsonCheck = run(executable, ["check", "--file", "sample.json", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(jsonCheck, 1);
 		expect(JSON.parse(jsonCheck.stdout)).toMatchObject({ syntax: { status: "valid", tool: "JSON.parse" }, formatReadiness: { approvalEligible: false }, results: [{ language: "json", summary: { misaligned: 1 } }] });
-		const jsonGroup           = JSON.parse(jsonCheck.stdout).results[0].groups[0]                                                                             ;
-		const jsonKey             = lookupKeyOf("json", jsonGroup.context, jsonGroup.kind, jsonGroup.axes)                                                        ;
-		const jsonApprovalPreview = run(executable, ["approval-preview", "--file", "sample.json", "--key", jsonKey, "--json"], { cwd: project, env: runtimeEnv }) ;
+		const jsonGroup           = JSON.parse(jsonCheck.stdout).results[0].groups[0];
+		const jsonKey             = lookupKeyOf("json", jsonGroup.context, jsonGroup.kind, jsonGroup.axes);
+		const jsonApprovalPreview = run(executable, ["approval-preview", "--file", "sample.json", "--key", jsonKey, "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(jsonApprovalPreview, 0);
 		const firstRequest = JSON.parse(jsonApprovalPreview.stdout).delivery.request;
 		expect(JSON.parse(jsonApprovalPreview.stdout)).toMatchObject({ authorization: false, delivery: { channel: "conversation", request: { projectRelativeFile: "sample.json", ruleKey: jsonKey } } });
@@ -223,8 +223,8 @@ describe("public CLI local package artifact", () => {
 		expectStatus(invalidYaml, 2);
 		expect(JSON.parse(invalidYaml.stdout)).toMatchObject({ syntax: { status: "invalid", tool: "yaml@2.9.1" }, formatReadiness: { approvalEligible: false } });
 
-		const cssTarget = join(project, "card.css")                                                ;
-		const cssSource = ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n" ;
+		const cssTarget = join(project, "card.css");
+		const cssSource = ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n";
 		writeFileSync(cssTarget, cssSource);
 		const cssCheck = run(executable, ["check", "--file", "card.css", "--json"], { cwd: project, env: runtimeEnv });
 		expectStatus(cssCheck, 1);
@@ -329,27 +329,27 @@ describe("public CLI local package artifact", () => {
 		});
 		expect(readFileSync(sparseExample, "utf8")).toBe(sparseContent);
 
-		const rule      = "synthetic-ts-rule"                                                                                                                                                  ;
-		const positive  = `${rule}-positive`                                                                                                                                                   ;
-		const counter   = `${rule}-counter`                                                                                                                                                    ;
-		const before    = "const a = make(1);\nconst muchLonger = make(22);\nconst mid = make(333);"                                                                                           ;
-		const after     = "const a          = make(1  ) ;\nconst muchLonger = make(22 ) ;\nconst mid        = make(333) ;"                                                                     ;
-		const document  = "# Test rules\n\n## Table alignment\nsynthetic rule approved only in the artifact test\n\n## JSON mapping\nsynthetic JSON rule approved only in the artifact test\n" ;
-		const formatter = join(project, "formatter.mjs")                                                                                                                                       ;
+		const rule      = "synthetic-ts-rule";
+		const positive  = `${rule}-positive`;
+		const counter   = `${rule}-counter`;
+		const before    = "const a = make(1);\nconst muchLonger = make(22);\nconst mid = make(333);";
+		const after     = "const a          = make(1  ) ;\nconst muchLonger = make(22 ) ;\nconst mid        = make(333) ;";
+		const document  = "# Test rules\n\n## Table alignment\nsynthetic rule approved only in the artifact test\n\n## JSON mapping\nsynthetic JSON rule approved only in the artifact test\n";
+		const formatter = join(project, "formatter.mjs");
 		writeFileSync(formatter, "// explicit no-op formatter for the artifact test\n");
 		writeFileSync(join(project, ".boxbox/config.json"), `${JSON.stringify({ schemaVersion: 2, formatters: { typescript: { command: runtimeNode, args: [formatter, "{file}"], timeoutMs: 2_000 } } }, null, 2)}\n`);
 		mkdirSync(join(project, ".boxbox/docs"));
 		writeFileSync(join(project, ".boxbox/docs/rules.md"), document);
-		const convention      = { schemaVersion: 1, id: rule, key: "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon", pattern: "DEFINE", status: "approved", scope: "**", examples: [positive, counter], versions: APPROVAL_VERSIONS, approvedBy: "synthetic-artifact-test", date: "2026-10-04" }                                                                                                                                                ;
-		const positiveExample = { schemaVersion: 1, id: positive, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before, after, contentHash: contentHashOf(before, after), verdict: "after-better", asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "synthetic-artifact-test", date: "2026-10-04" }                                                                        ;
-		const counterExample  = { schemaVersion: 1, id: counter, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before: "const one = make(1);", after: "const one = make(1);", contentHash: contentHashOf("const one = make(1);", "const one = make(1);"), verdict: "bad", asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "synthetic-artifact-test", date: "2026-10-04" } ;
-		const decision        = { schemaVersion: 1, id: rule, kind: "rule", layer: "convention", ref: ".boxbox/docs/rules.md#Table alignment", docHash: sectionHash(document, "Table alignment"), examples: [positive, counter], approvedBy: "synthetic-artifact-test", date: "2026-10-04" }                                                                                                                                                                                                   ;
+		const convention      = { schemaVersion: 1, id: rule, key: "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon", pattern: "DEFINE", status: "approved", scope: "**", examples: [positive, counter], versions: APPROVAL_VERSIONS, approvedBy: "synthetic-artifact-test", date: "2026-10-04" };
+		const positiveExample = { schemaVersion: 1, id: positive, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before, after, contentHash: contentHashOf(before, after), verdict: "after-better", asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "synthetic-artifact-test", date: "2026-10-04" };
+		const counterExample  = { schemaVersion: 1, id: counter, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before: "const one = make(1);", after: "const one = make(1);", contentHash: contentHashOf("const one = make(1);", "const one = make(1);"), verdict: "bad", asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "synthetic-artifact-test", date: "2026-10-04" };
+		const decision        = { schemaVersion: 1, id: rule, kind: "rule", layer: "convention", ref: ".boxbox/docs/rules.md#Table alignment", docHash: sectionHash(document, "Table alignment"), examples: [positive, counter], approvedBy: "synthetic-artifact-test", date: "2026-10-04" };
 		const jsonRule = "synthetic-json-rule", jsonPositive = `${jsonRule}-positive`, jsonCounter = `${jsonRule}-counter`;
-		const jsonAfter           = "{\n  \"a\"     : 1,\n  \"longer\": 2,\n  \"x\"     : 3\n}\n"                                                                                                                                  ;
-		const jsonConvention      = { ...convention, id: jsonRule, key: "v1|json|object|mapping|key-colon>value", scope: "**/*.json", examples: [jsonPositive, jsonCounter] }                                                      ;
-		const jsonPositiveExample = { ...positiveExample, id: jsonPositive, language: "json", rules: [jsonRule], before: jsonSource, after: jsonAfter, contentHash: contentHashOf(jsonSource, jsonAfter) }                         ;
-		const jsonCounterExample  = { ...counterExample, id: jsonCounter, language: "json", rules: [jsonRule], before: '{"single":1}\n', after: '{"single":1}\n', contentHash: contentHashOf('{"single":1}\n', '{"single":1}\n') } ;
-		const jsonDecision        = { ...decision, id: jsonRule, ref: ".boxbox/docs/rules.md#JSON mapping", docHash: sectionHash(document, "JSON mapping"), examples: [jsonPositive, jsonCounter] }                                ;
+		const jsonAfter           = "{\n  \"a\"     : 1,\n  \"longer\": 2,\n  \"x\"     : 3\n}\n";
+		const jsonConvention      = { ...convention, id: jsonRule, key: "v1|json|object|mapping|key-colon>value", scope: "**/*.json", examples: [jsonPositive, jsonCounter] };
+		const jsonPositiveExample = { ...positiveExample, id: jsonPositive, language: "json", rules: [jsonRule], before: jsonSource, after: jsonAfter, contentHash: contentHashOf(jsonSource, jsonAfter) };
+		const jsonCounterExample  = { ...counterExample, id: jsonCounter, language: "json", rules: [jsonRule], before: '{"single":1}\n', after: '{"single":1}\n', contentHash: contentHashOf('{"single":1}\n', '{"single":1}\n') };
+		const jsonDecision        = { ...decision, id: jsonRule, ref: ".boxbox/docs/rules.md#JSON mapping", docHash: sectionHash(document, "JSON mapping"), examples: [jsonPositive, jsonCounter] };
 		writeFileSync(join(project, ".boxbox/conventions.jsonl"), `${JSON.stringify(convention)}\n${JSON.stringify(jsonConvention)}\n`);
 		writeFileSync(join(project, ".boxbox/examples.jsonl"), `${JSON.stringify(positiveExample)}\n${JSON.stringify(counterExample)}\n${JSON.stringify(jsonPositiveExample)}\n${JSON.stringify(jsonCounterExample)}\n`);
 		writeFileSync(join(project, ".boxbox/decisions.jsonl"), `${JSON.stringify(decision)}\n${JSON.stringify(jsonDecision)}\n`);

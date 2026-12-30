@@ -1,19 +1,19 @@
-import      { inspectPlans, applyPlans       } from "@/engine/pipeline/04_plan.ts"                          ;
-import      { afterEach, expect, test    } from "bun:test"                                              ;
+import      { inspectPlans, applyPlans   } from "@/engine/pipeline/04_plan.ts"                                    ;
+import      { afterEach, expect, test    } from "bun:test"                                                        ;
 import      {
               mkdtempSync              ,
               readFileSync             ,
               rmSync                   ,
               writeFileSync
                                          } from "node:fs"                                               ;
-import      { tmpdir                     } from "node:os"                                               ;
-import      { join, resolve              } from "node:path"                                             ;
+import      { tmpdir                     } from "node:os"                                                         ;
+import      { join, resolve              } from "node:path"                                                       ;
 import      { renderSection, tableImport } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
-import type { FileResult                 } from "@/engine/contracts/file-result.ts"                     ;
+import type { FileResult                 } from "@/engine/contracts/file-result.ts"                               ;
 import type { TableImport                } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
 
-const cli             = resolve(import.meta.dir, "../product/packages/cli/entry.ts") ;
-const roots: string[] = []                                                           ;
+const cli             = resolve(import.meta.dir, "../product/packages/cli/entry.ts");
+const roots: string[] = [];
 
 interface CheckOutput {
 	readonly results  : readonly FileResult[]       ;
@@ -112,8 +112,8 @@ test("public Check shares a named-import grid across blank lines and default imp
 });
 
 test("public Check keeps imports on either side of comments and side-effect statements apart, and ignores template text", () => {
-	const root  = workspace()                                                                      ;
-	const decoy = 'const text = `\nimport { x } from "./x";\nimport { another } from "./y";\n`;\n' ;
+	const root  = workspace();
+	const decoy = 'const text = `\nimport { x } from "./x";\nimport { another } from "./y";\n`;\n';
 	const source = [
 		'import { a } from "./a";',
 		"// This separates different responsibilities.",
@@ -254,10 +254,10 @@ test.each([
 });
 
 test("public Align leaves an import whose layout is detected but lacks write approval unchanged", () => {
-	const root   = workspace()                             ;
-	const file   = "imports.ts"                            ;
-	const before = inspect(root, file, UNAPPROVED_IMPORTS) ;
-	const align  = invoke(root, ["align", "--file", file]) ;
+	const root   = workspace();
+	const file   = "imports.ts";
+	const before = inspect(root, file, UNAPPROVED_IMPORTS);
+	const align  = invoke(root, ["align", "--file", file]);
 
 	expect(before.file.summary.misaligned        ).toBe(1                   ) ;
 	expect(align.status                          ).toBe(2                   ) ;
@@ -266,12 +266,12 @@ test("public Align leaves an import whose layout is detected but lacks write app
 });
 
 test("public Align keeps import bytes and applies separately approved declarations", () => {
-	const root   = workspace()                                                                  ;
-	const file   = "mixed.ts"                                                                   ;
-	const source = UNAPPROVED_IMPORTS + "\nconst small=1;\nconst wider=2;\nconst hugeName=3;\n" ;
-	const before = inspect(root, file, source)                                                  ;
-	const align  = invoke(root, ["align", "--file", file])                                      ;
-	const after  = readFileSync(join(root, file), "utf8")                                       ;
+	const root   = workspace();
+	const file   = "mixed.ts";
+	const source = UNAPPROVED_IMPORTS + "\nconst small=1;\nconst wider=2;\nconst hugeName=3;\n";
+	const before = inspect(root, file, source);
+	const align  = invoke(root, ["align", "--file", file]);
+	const after  = readFileSync(join(root, file), "utf8");
 
 	expect(before.file.groups.map(group => group.kind)).toEqual(["import-declarations", "declaration-values"]                                           ) ;
 	expect(align.status                               ).toBe   (0                                                                                       ) ;
@@ -316,9 +316,9 @@ test.each([
 	["table.yaml", "yaml", "mapping", "a: 1\nlonger: 2\nmid: 3\n"],
 	["table.css", "css", "css-declaration", "a {\n  color: red;\n  width: 1px;\n  background: green;\n}\n"],
 ] as const)("the public source Check returns a structured alignment diagnosis for %s", async (file, language, kind, source) => {
-	const root    = workspace()                                      ;
-	const checked = inspect(root, file, source)                      ;
-	const path    = join(root, file)                                 ;
+	const root    = workspace()                   ;
+	const checked = inspect  (root, file, source) ;
+	const path    = join     (root, file        ) ;
 	const { plans } = await inspectPlans({ root, language }, path, file, source);
 
 	expect(plans.map(plan => plan.group.kind)).toEqual([kind]);

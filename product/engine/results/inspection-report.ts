@@ -3,19 +3,19 @@
  * builds pass/fail for safety checks S1–S4 and alarms A1–A9. It is a pure function: the same input yields the same report.
  * Alarms are not failures but "places for a human or an AI to look". Deciding (whether to fix, whether to change a rule) is not this module's job.
  */
-import      { displayWidth                        } from "@/engine/inspection/measurement/display-width.ts"            ;
+import      { displayWidth               } from "@/engine/inspection/measurement/display-width.ts"     ;
 import type { FileResult, GroupState, ResultGroup } from "@/engine/contracts/file-result.ts"                           ;
-import      { patternOf                           } from "@/engine/inspection/grouping/surface.ts"                     ;
-import      { lookup                              } from "@/engine/rules/conventions/conventions.ts"                   ;
-import type { ConventionDb, LookupResult          } from "@/engine/rules/conventions/conventions.ts"                   ;
-import      { lookupKeyOf                         } from "@/engine/inspection/grouping/signature.ts"                   ;
+import      { patternOf                  } from "@/engine/inspection/grouping/surface.ts"              ;
+import      { lookup                     } from "@/engine/rules/conventions/conventions.ts"            ;
+import type { ConventionDb, LookupResult } from "@/engine/rules/conventions/conventions.ts"            ;
+import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"            ;
 import      {
               horizontalWhitespaceRanges        ,
               preservesTokens
                                                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import      { changedLines                        } from "@/engine/changes/preservation/preservation.ts"               ;
-import      { PYTHON_SYNTAX                       } from "@/engine/languages/python/04_plan/profile.ts"                ;
-import      { PythonSourceSyntaxError             } from "@/engine/languages/python/06_verify/string-ranges.ts"          ;
+import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"        ;
+import      { PYTHON_SYNTAX              } from "@/engine/languages/python/04_plan/profile.ts"         ;
+import      { PythonSourceSyntaxError    } from "@/engine/languages/python/06_verify/string-ranges.ts" ;
 
 export const REPORT_SCHEMA_VERSION = 1;
 

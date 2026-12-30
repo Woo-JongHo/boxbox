@@ -1,9 +1,9 @@
 import { claudeLauncherArgs, isReadOnlyShell, literalShellParts, literalWords, trustedLauncherArgs } from "@/engine/workflow/session/shell-reads.ts";
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
-import { homedir } from "node:os";
+import      { homedir           } from "node:os"                                           ;
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
-import { isPublicLanguage } from "@/engine/contracts/language-metadata.ts";
-import { sessionExtensions } from "@/engine/inspection/context/session-extensions.ts";
+import      { isPublicLanguage  } from "@/engine/contracts/language-metadata.ts"           ;
+import      { sessionExtensions } from "@/engine/inspection/context/session-extensions.ts" ;
 
 /** Resolve the physical parent of a not-yet-created file without walking any directory contents. */
 function physicalPath(path: string): string {
@@ -65,9 +65,9 @@ function directPaths(tool: string | undefined, input: Record<string, unknown>): 
 /** Identify an explicit authoring guide target from the trusted launcher without walking project contents. */
 export function authoringGuideScope(cwd: string, tool: string | undefined, toolInput: unknown): string | undefined {
 	if (tool !== "Bash") return undefined;
-	const input = toolObject       (toolInput    )                                        ;
-	const shim  = claudeLauncherArgs(input.command)                                       ;
-	const shell = shim ? { parts: [], separators: [] } : literalShellParts(input.command) ;
+	const input = toolObject       (toolInput    );
+	const shim  = claudeLauncherArgs(input.command);
+	const shell = shim ? { parts: [], separators: [] } : literalShellParts(input.command);
 	if (!shell || shell.parts.length > 2 || shell.separators.some(separator => separator !== "&&")) return undefined;
 	let directory = toolDirectory(cwd, input);
 	try {
@@ -101,11 +101,11 @@ export function authoringGuideScope(cwd: string, tool: string | undefined, toolI
 
 /** Shell scopes are hints only; infer writes from command operands, never arbitrary referenced paths. */
 function shellScopes(cwd: string, command: unknown): ToolScopes {
-	const roots      = new Set<string>()                                                                                                                                  ;
-	const files      = new Set<string>()                                                                                                                                  ;
-	const wholeRoots = new Set<string>()                                                                                                                                  ;
-	let directory    = cwd                                                                                                                                                ;
-	const literal    = (path: string) => path.length > 0 && !/[$`*?\[\]{}\n]/u.test(path) && (!path.includes("\\") || (process.platform === "win32" && isAbsolute(path))) ;
+	const roots      = new Set<string>();
+	const files      = new Set<string>();
+	const wholeRoots = new Set<string>();
+	let directory    = cwd;
+	const literal    = (path: string) => path.length > 0 && !/[$`*?\[\]{}\n]/u.test(path) && (!path.includes("\\") || (process.platform === "win32" && isAbsolute(path)));
 	const add = (path: string, write = false) => {
 		if (!literal(path)) return;
 		try {
@@ -146,8 +146,8 @@ function shellScopes(cwd: string, command: unknown): ToolScopes {
 		redirect = false;
 	};
 	for (const match of command.matchAll(/"([^"\n]*)"|'([^'\n]*)'|([^\s;&|<>"']+)|(>>|[;&|<>\n])/gu)) {
-		const token    = match[1] ?? match[2] ?? match[3] ?? match[4]! ;
-		const operator = match[4]                                      ;
+		const token    = match[1] ?? match[2] ?? match[3] ?? match[4]!;
+		const operator = match[4];
 		if (operator === ">" || operator === ">>") { redirect = true ;                   continue; }
 		if (operator                             ) { flush()         ;                   continue; }
 		if (redirect                             ) { add(token, true); redirect = false; continue; }

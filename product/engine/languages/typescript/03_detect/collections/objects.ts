@@ -3,7 +3,7 @@ import      {
               isObjectLiteralExpression          ,
               isPropertyAssignment
                                                    } from "typescript/unstable/ast"                              ;
-import type { Node, PropertyAssignment, SourceFile } from "typescript/unstable/ast"                              ;
+import type { Node, PropertyAssignment, SourceFile } from "typescript/unstable/ast"                                ;
 import      {
               onePhysicalLine                    ,
               ownLineOf                          ,
@@ -14,7 +14,7 @@ import      {
                                                    } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import      { COMMA_REST, objectLiteralOf          } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
 import type { RowBoundary, RowKind                 } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import      { skipTrivia                           } from "typescript/unstable/ast/scanner"                      ;
+import      { skipTrivia                           } from "typescript/unstable/ast/scanner"                        ;
 
 /** Tail after an object row's closing `}`: allows `)`, `;`, `,`, `as const` and `satisfies X`. */
 const CLOSER_REST = /^[ \t]*(?:(?:as const|satisfies [A-Za-z_$][\w$.<>[\]"']*)?[ \t]*(?:\)|;|,))?[ \t]*(?:\/\/.*)?$/u;

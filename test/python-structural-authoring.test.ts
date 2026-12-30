@@ -10,7 +10,7 @@ import      { tmpdir            } from "node:os"                                
 import      { join              } from "node:path"                                    ;
 import      { alignSource       } from "@/engine/inspection/planning/table-engine.ts" ;
 import      { PYTHON_ALIGNER    } from "@/engine/languages/python/04_plan/profile.ts" ;
-import      { inspectPythonFile } from "@/engine/languages/python/adapter.ts"       ;
+import      { inspectPythonFile } from "@/engine/languages/python/adapter.ts"         ;
 
 function structures(source: string) {
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false });
@@ -50,16 +50,16 @@ test("long positional calls have their own argument region and compact repeated 
 });
 
 test("paragraph hints use immediate suite roles and retain attached guards", () => {
-	const source = "def main():\n    value=load()\n    assert value is not None\n    count=0\n    count=count+1\n    send(value)\n    log(count)\n    return count\n" ;
-	const hints  = structures(source).filter(group => group.semanticKind === "statement-paragraph")                                                                   ;
+	const source = "def main():\n    value=load()\n    assert value is not None\n    count=0\n    count=count+1\n    send(value)\n    log(count)\n    return count\n";
+	const hints  = structures(source).filter(group => group.semanticKind === "statement-paragraph");
 
 	expect(hints.map(group => group.startLine)).toEqual([4, 5, 6, 8]);
 	expect(hints.some(group => group.startLine === 3)).toBe(false);
 });
 
 test("header findings do not claim unchanged compound bodies", () => {
-	const source    = "def main():\n    value=load()\n    check(value)\n    for item in value:\n        run(item)\n        finish(item)\n    count=0\n    count+=1\n    return count\n" ;
-	const paragraph = structures(source).find(group => group.semanticKind === "statement-paragraph" && group.startLine === 4)                                                           ;
+	const source    = "def main():\n    value=load()\n    check(value)\n    for item in value:\n        run(item)\n        finish(item)\n    count=0\n    count+=1\n    return count\n";
+	const paragraph = structures(source).find(group => group.semanticKind === "statement-paragraph" && group.startLine === 4);
 
 	expect(paragraph).toMatchObject({ startLine: 4, endLine: 4 });
 	const suite = structures("if ready: run()\nelse:\n    fallback()\n").find(group => group.semanticKind === "one-line-suite");
@@ -86,9 +86,9 @@ test.each([
 });
 
 test("source inspection never executes the diagnostic script and preserves its bytes", () => {
-	const root     = mkdtempSync(join(tmpdir(), "boxbox-structural-source-"))                                                                                                                                                       ;
-	const sentinel = join(root, "executed.txt")                                                                                                                                                                                     ;
-	const source   = `from pathlib import Path\nPath(${JSON.stringify(sentinel)}).write_text('executed')\ndef main():\n    if ready: run()\n    stats={'stage':'done','training':0,'submission':False}\n    return stats\nmain()\n` ;
+	const root     = mkdtempSync(join(tmpdir(), "boxbox-structural-source-"));
+	const sentinel = join(root, "executed.txt");
+	const source   = `from pathlib import Path\nPath(${JSON.stringify(sentinel)}).write_text('executed')\ndef main():\n    if ready: run()\n    stats={'stage':'done','training':0,'submission':False}\n    return stats\nmain()\n`;
 	try {
 		writeFileSync(join(root, "sample.py"), source);
 		const inspected = inspectPythonFile(root, "sample.py");

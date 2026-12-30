@@ -1,4 +1,4 @@
-import { assertSimpleFlags, database, doctor, monitor } from "./diagnostics.ts";
+import      { assertSimpleFlags, database, doctor, monitor } from "./diagnostics.ts"                                  ;
 import      {
               emitJson                    ,
               fail                        ,
@@ -6,19 +6,19 @@ import      {
               printFormat                 ,
               printGuide
                                             } from "./output.ts"                                                     ;
-import      { installHooks, lifecycleHook   } from "./hooks.ts"                                                      ;
-import      { activeApprovalSession         } from "@/engine/workflow/session/state.ts"                              ;
+import      { installHooks, lifecycleHook                  } from "./hooks.ts"                                        ;
+import      { activeApprovalSession                        } from "@/engine/workflow/session/state.ts"                ;
 import      {
               conversationApprovalChoice  ,
               setSessionWorkflow
                                             } from "@/engine/workflow/conversation/request.ts"                       ;
-import      { alignApprovedHook, formatFile } from "@/engine/changes/writing/format-file.ts"            ;
+import      { alignApprovedHook, formatFile                } from "@/engine/changes/writing/format-file.ts"           ;
 import      {
               alignmentRequest            ,
               nativeApprovalChoice        ,
               nativeApprovalRequest
                                             } from "@/engine/changes/writing/preview.ts"                                     ;
-import      { ruleApprovalHandlers          } from "@/engine/rules/approval/rule-approval.ts"                               ;
+import      { ruleApprovalHandlers                         } from "@/engine/rules/approval/rule-approval.ts"          ;
 import      {
               assertRoot                  ,
               insideRoot                  ,
@@ -29,40 +29,40 @@ import      {
               checkReport                 ,
               projectCommandReport
                                             } from "@/engine/workflow/check.ts"                                      ;
-import      { CommandError                  } from "@/engine/workflow/file-request.ts"                               ;
-import      { doctorReport                  } from "@/engine/operations/doctor.ts"                                   ;
-import      { guideFile                     } from "@/engine/workflow/guide.ts"                                      ;
+import      { CommandError                                 } from "@/engine/workflow/file-request.ts"                 ;
+import      { doctorReport                                 } from "@/engine/operations/doctor.ts"                     ;
+import      { guideFile                                    } from "@/engine/workflow/guide.ts"                        ;
 import      {
               hookInspectionContext       ,
               inspectGuardedFile          ,
               inspectSessionFile
                                             } from "@/engine/workflow/inspect-target.ts"                             ;
-import type { CheckReport                   } from "@/engine/workflow/check.ts"                                      ;
-import type { FileWorkflowRequest           } from "@/engine/workflow/file-request.ts"                               ;
+import type { CheckReport                                  } from "@/engine/workflow/check.ts"                        ;
+import type { FileWorkflowRequest                          } from "@/engine/workflow/file-request.ts"                 ;
 
-import      { realpathSync                  } from "node:fs"                                                         ;
-import      { join, relative                } from "node:path"                                                       ;
+import      { realpathSync                                 } from "node:fs"                                           ;
+import      { join, relative                               } from "node:path"                                         ;
 import      {
               detectFormatters            ,
               formatterWarning
                                             } from "@/engine/operations/formatter-detection.ts"                      ;
-import type { FormatPipelineResult          } from "@/engine/pipeline/run.ts"                                       ;
+import type { FormatPipelineResult                         } from "@/engine/pipeline/run.ts"                          ;
 import      {
               approvalDelivery            ,
               registerApproval
                                             } from "@/engine/workflow/conversation/approval.ts"                      ;
-import      { runApprovalMcp                } from "./approval-mcp.ts"                                               ;
-import      { selectProjectTargets          } from "@/engine/workflow/project-files.ts"                              ;
-import      { runMode                       } from "@/engine/operations/mode.ts"                                     ;
-import      { runStatusline                 } from "@/engine/operations/statusline.ts"                               ;
-import      { runUpdate                     } from "@/engine/operations/update.ts"                                   ;
+import      { runApprovalMcp                               } from "./approval-mcp.ts"                                 ;
+import      { selectProjectTargets                         } from "@/engine/workflow/project-files.ts"                ;
+import      { runMode                                      } from "@/engine/operations/mode.ts"                       ;
+import      { runStatusline                                } from "@/engine/operations/statusline.ts"                 ;
+import      { runUpdate                                    } from "@/engine/operations/update.ts"                     ;
 import      {
               initializeProjectConfig     ,
               resolveConfig
                                             } from "@/engine/operations/config.ts"                                   ;
-import type { PublicLanguage                } from "@/engine/contracts/language.ts"                                   ;
-import      { PYTHON_AXIS_NOTES             } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
-import      { guardedRun, guardStatus       } from "@/engine/workflow/guarded-run.ts"                                ;
+import type { PublicLanguage                               } from "@/engine/contracts/language.ts"                    ;
+import      { PYTHON_AXIS_NOTES                            } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
+import      { guardedRun, guardStatus                      } from "@/engine/workflow/guarded-run.ts"                  ;
 
 export const CLI_VERSION = "0.3.1";
 
@@ -125,8 +125,8 @@ export async function runCli(args: readonly string[], root = process.cwd()): Pro
 		}
 		if ((tail.at(-1) === "--help" || tail.at(-1) === "-h") && !tail.includes("--")
 			&& (tail.length === 1 || command === "hooks" || command === "db")) {
-			const topic = [command, ...tail.slice(0, -1)].join(" ")                       ;
-			const usage = HELP.split("\n").filter(line => line.startsWith(`  ${topic} `)) ;
+			const topic = [command, ...tail.slice(0, -1)].join(" ");
+			const usage = HELP.split("\n").filter(line => line.startsWith(`  ${topic} `));
 			if (usage.length) {
 				for (const line of usage) console.log(`Usage: boxbox ${line.trim()}`);
 
@@ -221,9 +221,9 @@ async function approvalPreview(args: readonly string[], root: string): Promise<n
 	const key     = take("--key"    ) ;
 	const session = take("--session") ;
 	if (!key) throw new CommandError("APPROVAL_REQUEST_INVALID", "approval-preview requires --key <exact-rule-key>");
-	const active = session ? activeApprovalSession(root, session) : undefined ;
-	const base   = active?.root ?? realpathSync(root)                         ;
-	const at     = options.indexOf("--file")                                  ;
+	const active = session ? activeApprovalSession(root, session) : undefined;
+	const base   = active?.root ?? realpathSync(root);
+	const at     = options.indexOf("--file");
 	if (active && at >= 0 && options[at + 1]) options[at + 1] = relative(base, insideRoot(root, options[at + 1]!));
 	const scope  = fileProjectScope(base, options                ) ;
 	const parsed = parseFileCommand(scope.args, false, scope.root) ;

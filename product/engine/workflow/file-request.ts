@@ -1,6 +1,6 @@
 import type { SkippedAlignmentGroup } from "@/engine/contracts/alignment.ts" ;
-import type { PublicLanguage        } from "@/engine/contracts/language.ts"               ;
-import type { RecoveryReport        } from "@/engine/results/recovery.ts"                ;
+import type { PublicLanguage        } from "@/engine/contracts/language.ts"  ;
+import type { RecoveryReport        } from "@/engine/results/recovery.ts"    ;
 
 export interface FileWorkflowRequest {
 	readonly file       : string            ;

@@ -43,8 +43,8 @@ export function stateDirectory(): string {
 }
 
 export function projectKey(root: string): string {
-	const absolute  = resolve(root)                                            ;
-	const canonical = existsSync(absolute) ? realpathSync(absolute) : absolute ;
+	const absolute  = resolve(root);
+	const canonical = existsSync(absolute) ? realpathSync(absolute) : absolute;
 
 	return createHash("sha256").update(canonical).digest("hex").slice(0, 16);
 }
@@ -55,7 +55,7 @@ function readState(): ModeState {
 	const path = modePath();
 	if (!existsSync(path)) return { default: DEFAULT_MODE, projects: {} };
 	try {
-		const value    = JSON  .parse      (readFileSync(path, "utf8")                                             ) ;
+		const value    = JSON.parse        (readFileSync(path, "utf8")                                             ) ;
 		const projects = Object.fromEntries(Object.entries(value.projects ?? {}).filter(([, mode]) => isMode(mode))) ;
 		return { default: isMode(value.default) ? value.default : "check", projects: projects as Record<string, Mode> };
 	} catch {

@@ -26,20 +26,20 @@ function fixture(): Fixture {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-public-preset-"));
 	roots.push(root);
 	mkdirSync(join(root, "docs", "public"), { recursive: true });
-	const rule          = "synthetic-rule"                                   ;
-	const positiveId    = `${rule}-positive`                                 ;
-	const counterId     = `${rule}-counter`                                  ;
-	const before        = "const value = make(1);\nconst longer = make(2);"  ;
-	const after         = "const value  = make(1);\nconst longer = make(2);" ;
-	const counterBefore = "const single = make(1);"                          ;
-	const counterAfter  = "const single = make(1);"                          ;
-	const document      = "# Rule\n\nA generic synthetic layout rule.\n"     ;
+	const rule          = "synthetic-rule";
+	const positiveId    = `${rule}-positive`;
+	const counterId     = `${rule}-counter`;
+	const before        = "const value = make(1);\nconst longer = make(2);";
+	const after         = "const value  = make(1);\nconst longer = make(2);";
+	const counterBefore = "const single = make(1);";
+	const counterAfter  = "const single = make(1);";
+	const document      = "# Rule\n\nA generic synthetic layout rule.\n";
 	const examples = [
 		{ schemaVersion: 1, id: positiveId, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before, after, contentHash: contentHashOf(before, after), verdict: "after-better", asserts: { after: { has: ["A1"] } }, source: { kind: "synthetic", license: "MIT" }, approvedBy: "maintainer", date: "2026-10-04" },
 		{ schemaVersion: 1, id: counterId, status: "approved", versions: APPROVAL_VERSIONS, language: "typescript", regime: "table", patterns: ["DEFINE"], rules: [rule], before: counterBefore, after: counterAfter, contentHash: contentHashOf(counterBefore, counterAfter), verdict: "bad", asserts: { after: { lacks: ["A1"] } }, source: { kind: "synthetic", license: "MIT" }, approvedBy: "maintainer", date: "2026-10-04" },
 	];
-	const decision   = { schemaVersion: 1, id: rule, kind: "rule", layer: "convention", ref: "docs/public/rules.md#Rule", docHash: sectionHash(document, "Rule"), examples: [positiveId, counterId], approvedBy: "maintainer", date: "2026-10-04" }                                               ;
-	const convention = { schemaVersion: 1, id: rule, key: "v1|typescript|SourceFile|declaration-equals|equals>semicolon", pattern: "DEFINE", status: "approved", scope: "**/*.ts", examples: [positiveId, counterId], versions: APPROVAL_VERSIONS, approvedBy: "maintainer", date: "2026-10-04" } ;
+	const decision   = { schemaVersion: 1, id: rule, kind: "rule", layer: "convention", ref: "docs/public/rules.md#Rule", docHash: sectionHash(document, "Rule"), examples: [positiveId, counterId], approvedBy: "maintainer", date: "2026-10-04" };
+	const convention = { schemaVersion: 1, id: rule, key: "v1|typescript|SourceFile|declaration-equals|equals>semicolon", pattern: "DEFINE", status: "approved", scope: "**/*.ts", examples: [positiveId, counterId], versions: APPROVAL_VERSIONS, approvedBy: "maintainer", date: "2026-10-04" };
 	writeFileSync(join(root, "conventions.jsonl"), `${JSON.stringify(convention)}\n`);
 	writeFileSync(join(root, "examples.jsonl"), `${examples.map(example => JSON.stringify(example)).join("\n")}\n`);
 	writeFileSync(join(root, "decisions.jsonl"), `${JSON.stringify(decision)}\n`);
@@ -70,9 +70,9 @@ describe("public preset release policy", () => {
 		const { root, decision } = fixture();
 		const approvedSection = readFileSync(join(root, "docs", "public", "rules.md"), "utf8");
 		writeFileSync(join(root, "docs", "public", "rules.md"), `${approvedSection}\n# Internal notes\nPRIVATE_CODE_DO_NOT_SHIP\n`);
-		const files          = preparePublicPreset(root)                                                                                 ;
-		const publicDocument = files.find(file => file.path === "docs/public/decisions/synthetic-rule.md")!                              ;
-		const publicDecision = JSON.parse(files.find(file => file.path === "decisions.jsonl")!.text) as { ref: string; docHash: string } ;
+		const files          = preparePublicPreset(root);
+		const publicDocument = files.find(file => file.path === "docs/public/decisions/synthetic-rule.md")!;
+		const publicDecision = JSON.parse(files.find(file => file.path === "decisions.jsonl")!.text) as { ref: string; docHash: string };
 		expect(publicDocument.text                     )    .toBe     (approvedSection                               ) ;
 		expect(files.map(file => file.text).join("\n") ).not.toContain("PRIVATE_CODE_DO_NOT_SHIP"                    ) ;
 		expect(publicDecision.ref                      )    .toBe     ("docs/public/decisions/synthetic-rule.md#Rule") ;

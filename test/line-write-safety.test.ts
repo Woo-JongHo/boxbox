@@ -19,11 +19,11 @@ import      {
 import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
-const ROOT    = resolve(import.meta.dir, "..")                                                    ;
-const BUN     = process.execPath                                                                  ;
-const PYTHON  = Bun.which("python3")!                                                             ;
-const SCRIPT  = join(ROOT, "product/engine/tools/python/02_align-tables.ts") ;
-const FIXTURE = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8")                ;
+const ROOT    = resolve(import.meta.dir, "..");
+const BUN     = process.execPath;
+const PYTHON  = Bun.which("python3")!;
+const SCRIPT  = join(ROOT, "product/engine/tools/python/02_align-tables.ts");
+const FIXTURE = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8");
 
 const workspaces: string[] = [];
 
@@ -140,10 +140,10 @@ test("independent AST gate refuses a corrupted string candidate", () => {
 });
 
 test("a formatted-string tokenizer fault refuses raw writing before any byte changes", () => {
-	const directory = workspace()                               ;
-	const target    = join(directory, "nested.py")              ;
-	const empty     = join(directory, "empty")                  ;
-	const source    = 'text = f"{1}"\na=1\nlonger=2\nthird=3\n' ;
+	const directory = workspace();
+	const target    = join(directory, "nested.py");
+	const empty     = join(directory, "empty");
+	const source    = 'text = f"{1}"\na=1\nlonger=2\nthird=3\n';
 	mkdirSync(empty);
 	writeFileSync(target, source);
 	const result = run(target, ["--write"], empty) ;
@@ -202,14 +202,14 @@ test("raw check and groups report invalid formatted-string or false-prefix sourc
 test("raw check reports the actual interpreter's support for formatted-string syntax", () => {
 	const python = Bun.which("python3");
 	expect(python).not.toBeNull();
-	const directory = workspace()                                               ;
-	const target    = join(directory, "future.py")                              ;
-	const source    = 'text = f"""{ """value""" }"""\na=1\nlonger=2\nthird=3\n' ;
+	const directory = workspace();
+	const target    = join(directory, "future.py");
+	const source    = 'text = f"""{ """value""" }"""\na=1\nlonger=2\nthird=3\n';
 	symlinkSync(python!, join(directory, "python3"));
 	writeFileSync(target, source);
-	const probe  = Bun.spawnSync([python!, "-I", "-c", "import ast,sys; ast.parse(sys.stdin.read())"], { stdin: Buffer.from(source), stdout: "pipe", stderr: "pipe" }) ;
-	const result = run(target, ["--json"], directory)                                                                                                                  ;
-	const parsed = JSON.parse(result.stdout?.toString() ?? "").results[0].parse.status                                                                                 ;
+	const probe  = Bun.spawnSync([python!, "-I", "-c", "import ast,sys; ast.parse(sys.stdin.read())"], { stdin: Buffer.from(source), stdout: "pipe", stderr: "pipe" });
+	const result = run(target, ["--json"], directory);
+	const parsed = JSON.parse(result.stdout?.toString() ?? "").results[0].parse.status;
 	expect(parsed                      ).toBe   (probe.exitCode === 0 ? "not-run" : "changed") ;
 	expect(readFileSync(target, "utf8")).toBe   (source                                      ) ;
 	expect(leftovers(target)           ).toEqual([]                                          ) ;

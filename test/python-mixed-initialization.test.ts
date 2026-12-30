@@ -93,10 +93,10 @@ test("an ineligible styled row cannot activate plain rows and splits otherwise h
 });
 
 test("the mixed initialization identity has no shipped public approval", () => {
-	const axes     = align(SOURCE).details[0]!.axes                                ;
-	const key      = lookupKeyOf("python", undefined, "table", axes)               ;
-	const preset   = join(import.meta.dir, "../product/rules/presets/recommended") ;
-	const registry = loadApprovalRegistry([{ root: preset, layer: "preset" }])     ;
+	const axes     = align(SOURCE).details[0]!.axes;
+	const key      = lookupKeyOf("python", undefined, "table", axes);
+	const preset   = join(import.meta.dir, "../product/rules/presets/recommended");
+	const registry = loadApprovalRegistry([{ root: preset, layer: "preset" }]);
 
 	expect(key).toBe("v1|python|-|table|initialization-target>equal>initialization-value");
 	expect(evaluateApproval(registry, { key, file: "requests/help.py" }, documentResolver({ preset }))).toMatchObject({ status: "unknown", writable: false });

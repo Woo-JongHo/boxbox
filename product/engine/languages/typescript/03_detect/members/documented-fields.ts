@@ -4,10 +4,10 @@ import      {
               isInterfaceDeclaration          ,
               isPropertySignatureDeclaration  ,
                                                 } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                  } from "typescript/unstable/ast"                              ;
-import      { spacesOnly                        } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
-import type { DetectedRow, RowBoundary, RowKind } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import      { detectMember                      } from "@/engine/languages/typescript/03_detect/members/properties.ts"  ;
+import type { Node, SourceFile                  } from "typescript/unstable/ast"                                       ;
+import      { spacesOnly                        } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"        ;
+import type { DetectedRow, RowBoundary, RowKind } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"         ;
+import      { detectMember                      } from "@/engine/languages/typescript/03_detect/members/properties.ts" ;
 
 const DATA_TYPE_BARRIERS = new Set([
 	SyntaxKind.FunctionType,

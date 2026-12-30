@@ -27,7 +27,7 @@ import      {
               kindLayerCall                         ,
               withDeclarationLayers                 ,
                                                       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"    ;
-import type { DetectedRow, RowBoundary, RowKind       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"    ;
+import type { DetectedRow, RowBoundary, RowKind       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
 import      { TYPESCRIPT_LAYOUT_POLICY, minimumRowsOf } from "@/engine/languages/typescript/04_plan/layout-policy.ts" ;
 
 function detectDeclaration(

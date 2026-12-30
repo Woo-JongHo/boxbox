@@ -1,35 +1,35 @@
-import      { createHash                                        } from "node:crypto"                                ;
-import      { resolveMode                                       } from "@/engine/operations/mode.ts"                ;
-import      { readFileSync                                      } from "node:fs"                                    ;
+import      { createHash              } from "node:crypto"                                 ;
+import      { resolveMode             } from "@/engine/operations/mode.ts"                 ;
+import      { readFileSync            } from "node:fs"                                     ;
 import      {
               detectFormatters                                ,
               formatterAffects                                ,
               formatterConfigured                             ,
               formatterWarning
                                                                 } from "@/engine/operations/formatter-detection.ts" ;
-import      { runFormatPipeline                                 } from "@/engine/pipeline/run.ts"                  ;
-import      { AlignmentSelectionError                           } from "@/engine/changes/writing/selective-align.ts"        ;
-import      { validateSyntax                                    } from "@/engine/pipeline/02_parse.ts"              ;
-import      { resolveConfig                                     } from "@/engine/operations/config.ts"              ;
+import      { runFormatPipeline       } from "@/engine/pipeline/run.ts"                    ;
+import      { AlignmentSelectionError } from "@/engine/changes/writing/selective-align.ts" ;
+import      { validateSyntax          } from "@/engine/pipeline/02_parse.ts"               ;
+import      { resolveConfig           } from "@/engine/operations/config.ts"               ;
 import      { errorRecovery, operationRecovery, skippedRecovery } from "@/engine/results/recovery.ts"               ;
-import type { FileWorkflowRequest                               } from "@/engine/workflow/file-request.ts"          ;
-import      { CommandError, messageOf                           } from "@/engine/workflow/file-request.ts"          ;
+import type { FileWorkflowRequest     } from "@/engine/workflow/file-request.ts"           ;
+import      { CommandError, messageOf } from "@/engine/workflow/file-request.ts"           ;
 import      {
               assertRoot                                      ,
               projectForFile                                  ,
               insideRoot                                      ,
               resolveFileTarget
                                                                 } from "@/engine/workflow/targets.ts"               ;
-import      { preparedPipelineContext                           } from "@/engine/rules/approval/approval-context.ts"         ;
+import      { preparedPipelineContext } from "@/engine/rules/approval/approval-context.ts" ;
 
-import type { Comparison                                        } from "@/engine/results/comparison.ts"             ;
+import type { Comparison              } from "@/engine/results/comparison.ts"              ;
 
 /** Hook alignment uses the same approved horizontal-only pipeline as explicit Align, with no formatter or secondary stdout. */
 export async function alignApprovedHook(root: string, file: string, edit?: { lines: ReadonlySet<number>; hash: string }): Promise<{ readonly written: boolean; readonly edits: number; readonly comparisons?: readonly Comparison[] }> {
-	const scope   = projectForFile(assertRoot(root), file) ;
-	const project = scope.root                             ;
-	const parsed  = resolveFileTarget(project, scope.file) ;
-	const config  = resolveConfig(project)                 ;
+	const scope   = projectForFile(assertRoot(root), file);
+	const project = scope.root;
+	const parsed  = resolveFileTarget(project, scope.file);
+	const config  = resolveConfig(project);
 	if (!config.effective.languages.includes(parsed.language)) throw new CommandError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const context = preparedPipelineContext(project, config.fingerprint) ;
 	const target  = insideRoot             (project, parsed.file       ) ;
@@ -69,12 +69,12 @@ export async function alignApprovedHook(root: string, file: string, edit?: { lin
 }
 
 export async function formatFile(parsed: FileWorkflowRequest, root: string, alignmentOnly = false) {
-	const command   = alignmentOnly ? "align" : "format"                           ;
-	const errorCode = alignmentOnly ? "ALIGN_NOT_ELIGIBLE" : "FORMAT_NOT_ELIGIBLE" ;
-	const resolved  = resolveConfig(root)                                          ;
+	const command   = alignmentOnly ? "align" : "format";
+	const errorCode = alignmentOnly ? "ALIGN_NOT_ELIGIBLE" : "FORMAT_NOT_ELIGIBLE";
+	const resolved  = resolveConfig(root);
 	if (!resolved.effective.languages.includes(parsed.language)) throw new CommandError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
-	const formatter = alignmentOnly ? undefined : resolved.effective.formatters[parsed.language] ;
-	const context   = preparedPipelineContext(root, resolved.fingerprint)                        ;
+	const formatter = alignmentOnly ? undefined : resolved.effective.formatters[parsed.language];
+	const context   = preparedPipelineContext(root, resolved.fingerprint);
 	if (context.registry.conventions.length === 0) throw new CommandError(errorCode, `${command} refused: approval registry is empty`);
 	if (!alignmentOnly && formatter) {
 		const syntax = await validateSyntax({ root, file: parsed.file, language: parsed.language });

@@ -18,10 +18,10 @@ import      {
                                       } from "@/engine/results/receipts.ts" ;
 import type { LifecycleReceiptV2      } from "@/engine/results/receipts.ts" ;
 
-const roots: string[] = []                                                                  ;
-const modulePath      = (name: string): string => join(import.meta.dir, "../product", name) ;
-const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                   ;
-const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                    ;
+const roots: string[] = [];
+const modulePath      = (name: string): string => join(import.meta.dir, "../product", name);
+const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n";
+const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n";
 
 interface Fixture {
 	readonly root   : string ;
@@ -164,14 +164,14 @@ for (const mode of ["check", "refactor"]) test(`${mode} inspects without calling
 }, 60_000);
 
 test("align records actual changed lines from the approved callback and rechecks the written source", () => {
-	const value  = fixture()                                                    ;
-	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n" ;
+	const value  = fixture();
+	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n";
 	hook(value, "session", "align");
 	const before = baseline(value);
 	writeFileSync(join(value.root, "sample.ts"), source);
-	const output       = hook(value, "post", "align")                                                                                                       ;
-	const record       = latest(value)                                                                                                                      ;
-	const changedLines = source.split("\n").filter((line, index) => line !== readFileSync(join(value.root, "sample.ts"), "utf8").split("\n")[index]).length ;
+	const output       = hook(value, "post", "align");
+	const record       = latest(value);
+	const changedLines = source.split("\n").filter((line, index) => line !== readFileSync(join(value.root, "sample.ts"), "utf8").split("\n")[index]).length;
 	expect(output.decision).toBeUndefined();
 	expect(record                                                               )    .toMatchObject  ({ mode: "align", state: "PASS", automaticFixPerformed: true, aligned: [{ file: "sample.ts", edits: changedLines }] }) ;
 	expect(record.checked[0]?.result.summary.misaligned                         )    .toBe           (0                                                                                                                   ) ;
@@ -185,15 +185,15 @@ test("align records actual changed lines from the approved callback and rechecks
 }, 60_000);
 
 test("conversational feedback reports confirmed alignment without a routine warning", () => {
-	const value = fixture()                                             ;
-	const env   = { TEST_CONVERSATION: "1", BOXBOX_SHOW_EXCERPTS: "1" } ;
+	const value = fixture();
+	const env   = { TEST_CONVERSATION: "1", BOXBOX_SHOW_EXCERPTS: "1" };
 	hook(value, "session", "align", { env });
 	writeFileSync(join(value.root, "sample.py"), SOURCE);
 	const output = hook  (value, "post", "align", { env }) ;
 	const record = latest(value                          ) ;
 	expect(record.automaticFixPerformed).toBe(true);
-	const reply = JSON.stringify(output)                                        ;
-	const saved = readFileSync(join(value.root, "sample.py"), "utf8").trimEnd() ;
+	const reply = JSON.stringify(output);
+	const saved = readFileSync(join(value.root, "sample.py"), "utf8").trimEnd();
 
 	expect(reply                 )    .toContain("Verified example for the final reply only"                  ) ;
 	expect(reply                 )    .toContain(JSON.stringify(JSON.stringify(SOURCE.trimEnd())).slice(1, -1)) ;

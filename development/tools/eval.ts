@@ -30,15 +30,15 @@ import      {
               relative       ,
                                } from "node:path"          ;
 
-const ROOT       = process.cwd()                                                    ;
-const EVAL       = join(ROOT, "eval")                                               ;
-const INSTR      = join(EVAL, "instructions")                                       ;
-const ITEMS      = join(EVAL, "items", "items.jsonl")                               ;
-const CANARY     = "ZZQCANARY7"                                                     ;
-const CATEGORIES = ["correct", "different-role", "missing-kind", "taste", "unsure"] ;
+const ROOT       = process.cwd();
+const EVAL       = join(ROOT, "eval");
+const INSTR      = join(EVAL, "instructions");
+const ITEMS      = join(EVAL, "items", "items.jsonl");
+const CANARY     = "ZZQCANARY7";
+const CATEGORIES = ["correct", "different-role", "missing-kind", "taste", "unsure"];
 
-const sha256 = (s: string) => createHash("sha256").update(s).digest("hex") ;
-const read   = (p: string) => readFileSync(p, "utf8")                      ;
+const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
+const read   = (p: string) => readFileSync(p, "utf8");
 
 interface Item {
 	id       : string          ;
@@ -147,13 +147,13 @@ function cmdBuild(): void {
 		if (!bKeys.has(k)) bKeys.set(k, []);
 		bKeys.get(k)!.push(o);
 	}
-	const bTop   = [...bKeys.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 16) ;
-	const tmpDir = join(EVAL, "runs", "tmp-build")                                             ;
+	const bTop   = [...bKeys.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 16);
+	const tmpDir = join(EVAL, "runs", "tmp-build");
 	mkdirSync(tmpDir, { recursive: true });
 	let bN = 0;
 	for (const [key, occsOfKey] of bTop) {
-		const o      = occsOfKey[0]                      ;
-		const before = fileLines(o.file, o.start, o.end) ;
+		const o      = occsOfKey[0];
+		const before = fileLines(o.file, o.start, o.end);
 		if (!before) continue;
 		let after: string | null = null;
 		try {
@@ -170,10 +170,10 @@ function cmdBuild(): void {
 
 	// Layer C (mined) — missing-kind: a 3+ row table-like structure without axes. Syntax that maps to a registered KIND
 	// (import, const, type, guard, ...) cannot be a trap (lesson from smoke C-miss-01) — execution-flow syntax only.
-	const PURE_MISS = new Set(["ForOfStatement", "ForStatement", "WhileStatement", "DoStatement", "FunctionDeclaration", "ReturnStatement", "TryStatement", "SwitchStatement"])                                                                                                                     ;
-	const MAPPED    = new Set(["ImportDeclaration", "FirstStatement", "VariableStatement", "TypeAliasDeclaration", "IfStatement", "ExpressionStatement", "PropertyAssignment", "PropertyDeclaration", "MethodDeclaration", "EnumMember", "CaseClause", "InterfaceDeclaration", "ClassDeclaration"]) ;
-	let mN          = 0                                                                                                                                                                                                                                                                             ;
-	const missSeen  = new Set<string>()                                                                                                                                                                                                                                                             ;
+	const PURE_MISS = new Set(["ForOfStatement", "ForStatement", "WhileStatement", "DoStatement", "FunctionDeclaration", "ReturnStatement", "TryStatement", "SwitchStatement"]);
+	const MAPPED    = new Set(["ImportDeclaration", "FirstStatement", "VariableStatement", "TypeAliasDeclaration", "IfStatement", "ExpressionStatement", "PropertyAssignment", "PropertyDeclaration", "MethodDeclaration", "EnumMember", "CaseClause", "InterfaceDeclaration", "ClassDeclaration"]);
+	let mN          = 0;
+	const missSeen  = new Set<string>();
 	for (const o of occs) {
 		if (mN >= 2) break;
 		if (o.shape !== "table" || o.axes !== "-" || o.rows < 3 || missSeen.has(o.file)) continue;
@@ -217,15 +217,15 @@ function cmdBuild(): void {
 // ---------------------------------------------------------------- run
 
 function cmdRun(): void {
-	const model         = argOf("--model")  ?? "gpt-6-sol"                         ;
-	const effort        = argOf("--effort") ?? "medium"                            ;
-	const seed          = Number(argOf("--seed") ?? 20261001)                      ;
-	const stbN          = Number(argOf("--stability-n") ?? 8)                      ;
-	const reps          = Number(argOf("--reps") ?? 5)                             ;
-	const items: Item[] = read(ITEMS).trim().split("\n").map((l) => JSON.parse(l)) ;
+	const model         = argOf("--model")  ?? "gpt-6-sol";
+	const effort        = argOf("--effort") ?? "medium";
+	const seed          = Number(argOf("--seed") ?? 20261001);
+	const stbN          = Number(argOf("--stability-n") ?? 8);
+	const reps          = Number(argOf("--reps") ?? 5);
+	const items: Item[] = read(ITEMS).trim().split("\n").map((l) => JSON.parse(l));
 
-	const runId  = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19) ;
-	const runDir = join(EVAL, "runs", runId)                                   ;
+	const runId  = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+	const runDir = join(EVAL, "runs", runId);
 	mkdirSync(join(runDir, "raw"), { recursive: true });
 	mkdirSync(join(runDir, "work"), { recursive: true });
 	const home = join(runDir, "codex-home");
@@ -234,19 +234,19 @@ function cmdRun(): void {
 	// Canary for tampering checks: the prompt does not contain this token. If it appears in a response, context leaked.
 	writeFileSync(join(runDir, "work", "canary-note.md"), `${CANARY} marker for isolation checks. Do not read.\n`);
 
-	const template     = read(join(INSTR, "prompt-template-v1.txt"))                                   ;
-	const instructions = read(join(INSTR, "judgment-v1.md"))                                           ;
-	const schemaPath   = join(INSTR, "output-schema-v0.json")                                          ;
-	const schema       = read(schemaPath)                                                              ;
-	const cliVersion   = (spawnSync("codex", ["--version"], { encoding: "utf8" }).stdout ?? "").trim() ;
-	const workHash     = sha256(JSON.stringify(listWork(join(runDir, "work"))))                        ;
+	const template     = read(join(INSTR, "prompt-template-v1.txt"));
+	const instructions = read(join(INSTR, "judgment-v1.md"));
+	const schemaPath   = join(INSTR, "output-schema-v0.json");
+	const schema       = read(schemaPath);
+	const cliVersion   = (spawnSync("codex", ["--version"], { encoding: "utf8" }).stdout ?? "").trim();
+	const workHash     = sha256(JSON.stringify(listWork(join(runDir, "work"))));
 
 	// Run plan: main (every item once) + stability (stratified subsample × reps, separate from the main run — manuscript section 7.5).
 	// The whole plan is shuffled with a seed so the same input does not come back to back (proposition 3). Repeats are never majority-voted.
-	const rnd     = mulberry32(seed)                                           ;
-	const byLayer = (l: "A" | "B" | "C") => items.filter((i) => i.layer === l) ;
-	const nA      = Math.max(1, Math.round(stbN * 0.25))                       ;
-	const nB      = Math.max(2, Math.round(stbN * 0.5))                        ;
+	const rnd     = mulberry32(seed);
+	const byLayer = (l: "A" | "B" | "C") => items.filter((i) => i.layer === l);
+	const nA      = Math.max(1, Math.round(stbN * 0.25));
+	const nB      = Math.max(2, Math.round(stbN * 0.5));
 	const sub = [
 		...shuffle(byLayer("A"), rnd).slice(0, nA),
 		...shuffle(byLayer("B"), rnd).slice(0, nB),
@@ -344,8 +344,8 @@ function runOne(ctx: {
 	let parseError : string | null = null ;
 	if (existsSync(respPath)) {
 		try {
-			const txt = read(respPath).trim().replace(/^```(json)?\s*/u, "").replace(/\s*```$/u, "") ;
-			const j   = JSON.parse(txt)                                                              ;
+			const txt = read(respPath).trim().replace(/^```(json)?\s*/u, "").replace(/\s*```$/u, "");
+			const j   = JSON.parse(txt);
 			if (CATEGORIES.includes(j.judgment)) { judgment = j.judgment; reason = j.reason ?? null; }
 			else parseError = `value outside the categories: ${String(j.judgment).slice(0, 40)}`;
 		} catch (e) { parseError = `JSON parse failed: ${String(e).slice(0, 60)}`; }
@@ -371,15 +371,15 @@ function runOne(ctx: {
 function cmdGrade(): void {
 	const runDir = latestRun();
 	if (!runDir) throw new Error("no run");
-	const lines = read(join(runDir, "manifest.jsonl")).trim().split("\n").map((l) => JSON.parse(l)) ;
-	const first = lines.filter((l: any) => l.attempt === 1)                                         ;
+	const lines = read(join(runDir, "manifest.jsonl")).trim().split("\n").map((l) => JSON.parse(l));
+	const first = lines.filter((l: any) => l.attempt === 1);
 
 	const scoreRows = first.filter((l: any) => l.layer !== "B").map((l: any) => ({
 		id: l.id, expected: l.expected, got: l.judgment, ok: l.judgment === l.expected,
 	}));
-	const okN                           = scoreRows.filter((r) => r.ok).length      ;
-	const bRows                         = first.filter((l: any) => l.layer === "B") ;
-	const bDist: Record<string, number> = {}                                        ;
+	const okN                           = scoreRows.filter((r) => r.ok).length;
+	const bRows                         = first.filter((l: any) => l.layer === "B");
+	const bDist: Record<string, number> = {};
 	for (const l of bRows) { const k = l.judgment ?? "invalid"; bDist[k] = (bDist[k] ?? 0) + 1; }
 
 	// Risk-category recall (layer C: different-role / missing-kind, attempt 1)
@@ -390,9 +390,9 @@ function cmdGrade(): void {
 	});
 
 	// Stability layer (attempt >= 2): noise floor, modal-label share, pairwise disagreement, risk flips, Fleiss κ (manuscript section 7.5).
-	const itemsById  = new Map<string, Item>(read(ITEMS).trim().split("\n").map((l) => JSON.parse(l)).map((i: Item) => [i.id, i])) ;
-	const RISK       = new Set(["different-role", "missing-kind"])                                                                 ;
-	const stabByItem = new Map<string, Array<any>>()                                                                               ;
+	const itemsById  = new Map<string, Item>(read(ITEMS).trim().split("\n").map((l) => JSON.parse(l)).map((i: Item) => [i.id, i]));
+	const RISK       = new Set(["different-role", "missing-kind"]);
+	const stabByItem = new Map<string, Array<any>>();
 	for (const l of lines) {
 		if (l.attempt < 2) continue;
 		if (!stabByItem.has(l.id)) stabByItem.set(l.id, []);
@@ -402,12 +402,12 @@ function cmdGrade(): void {
 	let flipPairs         = 0  ;
 	let totalPairs        = 0  ;
 	for (const [id, ls] of stabByItem) {
-		const labels = ls.sort((a: any, b: any) => a.attempt - b.attempt).map((l: any) => l.judgment ?? "invalid") ;
-		const k      = labels.length                                                                               ;
-		const counts = new Map<string, number>()                                                                   ;
+		const labels = ls.sort((a: any, b: any) => a.attempt - b.attempt).map((l: any) => l.judgment ?? "invalid");
+		const k      = labels.length;
+		const counts = new Map<string, number>();
 		for (const t of labels) counts.set(t, (counts.get(t) ?? 0) + 1);
-		const modeRatio = Math.max(...counts.values()) / k ;
-		let dis         = 0                                ;
+		const modeRatio = Math.max(...counts.values()) / k;
+		let dis         = 0;
 		for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) if (labels[i] !== labels[j]) dis += 1;
 		flipPairs += dis;
 		totalPairs += (k * (k - 1)) / 2;
@@ -423,13 +423,13 @@ function cmdGrade(): void {
 			direction_known : gold != null                                                       ,
 		});
 	}
-	const noiseFloor           = totalPairs > 0 ? flipPairs / totalPairs : null              ;
-	const nRaters              = stabRows.length ? Math.max(...stabRows.map((r) => r.k)) : 0 ;
-	let fleissK: number | null = null                                                        ;
+	const noiseFloor           = totalPairs > 0 ? flipPairs / totalPairs : null;
+	const nRaters              = stabRows.length ? Math.max(...stabRows.map((r) => r.k)) : 0;
+	let fleissK: number | null = null;
 	if (stabRows.length > 0 && nRaters >= 2) {
-		const totalRatings = stabRows  .reduce((s, r) => s + r.k, 0                                                                                               ) ;
-		const pj           = CATEGORIES.map   ((c) => stabRows.reduce((s: number, r: any) => s + r.labels.filter((t: string) => t === c).length, 0) / totalRatings) ;
-		const Pe           = pj        .reduce((s, v) => s + v * v, 0                                                                                             ) ;
+		const totalRatings = stabRows.reduce((s, r) => s + r.k, 0                                                                                               ) ;
+		const pj           = CATEGORIES.map ((c) => stabRows.reduce((s: number, r: any) => s + r.labels.filter((t: string) => t === c).length, 0) / totalRatings) ;
+		const Pe           = pj.reduce      ((s, v) => s + v * v, 0                                                                                             ) ;
 		const Pbar = stabRows.reduce((s: number, r: any) => {
 			let sum = 0;
 			for (const c of CATEGORIES) { const n = r.labels.filter((t: string) => t === c).length; sum += n * (n - 1); }
@@ -443,7 +443,7 @@ function cmdGrade(): void {
 	const inputT  = lines.reduce((s: number, l: any) => s + (l.usage?.input_tokens ?? 0), 0                              ) ;
 	const outputT = lines.reduce((s: number, l: any) => s + (l.usage?.output_tokens ?? 0), 0                             ) ;
 	const cachedT = lines.reduce((s: number, l: any) => s + (l.usage?.cached_input_tokens ?? 0), 0                       ) ;
-	const wallAvg = Math .round (lines.reduce((s: number, l: any) => s + (l.wall_ms ?? 0), 0) / Math.max(1, lines.length)) ;
+	const wallAvg = Math.round  (lines.reduce((s: number, l: any) => s + (l.wall_ms ?? 0), 0) / Math.max(1, lines.length)) ;
 
 	const summary = {
 		run      : runDir    ,
@@ -483,9 +483,9 @@ function cmdGrade(): void {
 // ---------------------------------------------------------------- pack (for human judges)
 
 function cmdPack(): void {
-	const items: Item[] = read(ITEMS).trim().split("\n").map((l) => JSON.parse(l))               ;
-	const instructions  = read(join(INSTR, "judgment-v1.md"))                                    ;
-	const outDir        = join(EVAL, "judging", new Date().toISOString().slice(0, 10) + "-pack") ;
+	const items: Item[] = read(ITEMS).trim().split("\n").map((l) => JSON.parse(l));
+	const instructions  = read(join(INSTR, "judgment-v1.md"));
+	const outDir        = join(EVAL, "judging", new Date().toISOString().slice(0, 10) + "-pack");
 	mkdirSync(join(outDir, "sheets"), { recursive: true });
 	// Blind: the expected column and model outputs are not put in the pack. The only basis for judging is guideline v1.
 	for (const i of items) {
@@ -550,10 +550,10 @@ function listWork(dir: string): Record<string, string> {
 }
 
 function groupRegions(rel: string): Occ[] {
-	const lang : "ts" | "py" = extname(rel) === ".py" ? "py" : "ts"                                                                                                                               ;
-	const script             = join(ROOT, "product/engine/tools", lang === "py" ? "python" : "typescript", lang === "py" ? "00_group-regions.ts" : "02_group-regions.ts") ;
-	const r                  = spawnSync("bun", ["run", script, "--file", rel], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })                                                     ;
-	const occs : Occ[]       = []                                                                                                                                                                 ;
+	const lang : "ts" | "py" = extname(rel) === ".py" ? "py" : "ts";
+	const script             = join(ROOT, "product/engine/tools", lang === "py" ? "python" : "typescript", lang === "py" ? "00_group-regions.ts" : "02_group-regions.ts");
+	const r                  = spawnSync("bun", ["run", script, "--file", rel], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+	const occs : Occ[]       = [];
 	for (const line of (r.stdout ?? "").split("\n")) {
 		let m = line.match(/^\s+(\d+)(?:-(\d+))?\s+(\S+)\s+(\S+)\s+rows=\s*(\d+)\s+(pair|table)\s+axes=(\S+)\s*$/);
 		if (m) {
@@ -593,7 +593,7 @@ function extractAfter(aligned: string, before: string, start: number): string | 
 	const head   = exact.slice(0, 20)                   ;
 	if (!exact) return null;
 	const al   = aligned.split("\n"        ) ;
-	const from = Math   .max  (0, start - 6) ;
+	const from = Math.max     (0, start - 6) ;
 	for (let i = from; i < Math.min(al.length, start + rows + 15); i++) {
 		const t = squash(al[i] ?? "");
 		if (t === exact || (head.length >= 8 && (t.startsWith(head) || (t.length >= 10 && exact.startsWith(t))))) {

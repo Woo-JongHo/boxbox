@@ -1,4 +1,4 @@
-import      { expect, test               } from "bun:test"                                             ;
+import      { expect, test               } from "bun:test"                                          ;
 import      {
               chmodSync                ,
               mkdtempSync              ,
@@ -6,37 +6,37 @@ import      {
               rmSync                   ,
               writeFileSync
                                          } from "node:fs"                                              ;
-import      { tmpdir                     } from "node:os"                                              ;
-import      { join, resolve              } from "node:path"                                            ;
-import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"         ;
-import      { runAlignCli                } from "@/engine/changes/writing/line-aligner.ts"             ;
-import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"            ;
-import      { PYTHON_ALIGNER             } from "@/engine/languages/python/04_plan/profile.ts"         ;
-import      { analyzePython              } from "@/engine/languages/python/02_parse/analyzer.ts"        ;
+import      { tmpdir                     } from "node:os"                                           ;
+import      { join, resolve              } from "node:path"                                         ;
+import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"      ;
+import      { runAlignCli                } from "@/engine/changes/writing/line-aligner.ts"          ;
+import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"         ;
+import      { PYTHON_ALIGNER             } from "@/engine/languages/python/04_plan/profile.ts"      ;
+import      { analyzePython              } from "@/engine/languages/python/02_parse/analyzer.ts"    ;
 import      {
               describePythonGroup      ,
               PYTHON_AXIS_NOTES        ,
               PYTHON_COLUMN_SETS       ,
               PYTHON_UNSUPPORTED_KINDS
                                          } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
-import      { loadApprovalRegistry       } from "@/engine/rules/registry/registry.ts"                  ;
-import      { comparePythonStructure     } from "@/engine/languages/python/06_verify/structure.ts"         ;
-import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"        ;
-import      { patternOf                  } from "@/engine/inspection/grouping/surface.ts"              ;
+import      { loadApprovalRegistry       } from "@/engine/rules/registry/registry.ts"               ;
+import      { comparePythonStructure     } from "@/engine/languages/python/06_verify/structure.ts"  ;
+import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"     ;
+import      { patternOf                  } from "@/engine/inspection/grouping/surface.ts"           ;
 
-import type { ResultEnvelope             } from "@/engine/contracts/file-result.ts"                    ;
+import type { ResultEnvelope             } from "@/engine/contracts/file-result.ts"                 ;
 
-const fixture = join(import.meta.dir, "fixtures/python/kinds.py")                                  ;
-const source  = readFileSync(fixture, "utf8")                                                      ;
-const align   = (input: string) => alignSource(input, PYTHON_ALIGNER, { minRows: 3, apply: true }) ;
+const fixture = join(import.meta.dir, "fixtures/python/kinds.py");
+const source  = readFileSync(fixture, "utf8");
+const align   = (input: string) => alignSource(input, PYTHON_ALIGNER, { minRows: 3, apply: true });
 function withoutDisplay(value: unknown, additionalKeys: readonly string[] = []): unknown {
 	const keys = new Set(["semanticKind", "sourceContext", ...additionalKeys]);
 	return JSON.parse(JSON.stringify(value, (key, item) => keys.has(key) ? undefined : item));
 }
 
 test.each(["\n", "\r\n"])("bounded from-import and return-guard tables preserve %j", ending => {
-	const input  = readFileSync(join(import.meta.dir, "fixtures/python/bounded-import-guards.py"), "utf8").replaceAll("\n", ending) ;
-	const result = align(input)                                                                                                     ;
+	const input  = readFileSync(join(import.meta.dir, "fixtures/python/bounded-import-guards.py"), "utf8").replaceAll("\n", ending);
+	const result = align(input);
 	expect(result.details.map(group => [group.semanticKind, group.sourceContext, group.axes])).toEqual([
 		["import-from", "Module", ["from", "module", "import", "names"]],
 		["return-guards", "FunctionDef", ["if", "condition", "colon", "return", "value"]],
@@ -50,8 +50,8 @@ test.each(["\n", "\r\n"])("bounded from-import and return-guard tables preserve 
 });
 
 test("bounded imports preserve relative modules, aliases and opaque names", () => {
-	const input  = "from .short import thing as alias\nfrom ..longer.module import first, second as other\nfrom ...module import final\n" ;
-	const result = align(input)                                                                                                           ;
+	const input  = "from .short import thing as alias\nfrom ..longer.module import first, second as other\nfrom ...module import final\n";
+	const result = align(input);
 	expect(result.details[0]                                                                        ).toMatchObject({ semanticKind: "import-from", rows: 3 }                ) ;
 	expect(result.output.split("\n").slice(0, 3).map(line => line.slice(line.indexOf("import") + 6))).toEqual      ([" thing as alias", " first, second as other", " final"]) ;
 	expect(comparePythonStructure(input, result.output).status                                      ).toBe         ("ok"                                                    ) ;
@@ -74,16 +74,16 @@ test.each([
 });
 
 test("guard ownership and paragraph boundaries prevent a three-row table across functions", () => {
-	const input  = "def first(a):\n if a: return 1\n if a == 2: return 2\n\ndef second(a):\n if a: return 1\n if a == 2: return 2\n" ;
-	const result = align(input)                                                                                                      ;
+	const input  = "def first(a):\n if a: return 1\n if a == 2: return 2\n\ndef second(a):\n if a: return 1\n if a == 2: return 2\n";
+	const result = align(input);
 	expect(result.details                                             ).toEqual([]                                          ) ;
 	expect(result.pairs.map(group => [group.semanticKind, group.rows])).toEqual([["return-guards", 2], ["return-guards", 2]]) ;
 	expect(result.output                                              ).toBe   (input                                       ) ;
 });
 
 test("from-import rows cannot cross paragraphs or independent class owners", () => {
-	const paragraph = align("from a import x\nfrom bb import y\n\nfrom c import z\n")                                                  ;
-	const classes   = align("class First:\n from a import x\n from bb import y\nclass Second:\n from c import z\n from dd import q\n") ;
+	const paragraph = align("from a import x\nfrom bb import y\n\nfrom c import z\n");
+	const classes   = align("class First:\n from a import x\n from bb import y\nclass Second:\n from c import z\n from dd import q\n");
 	expect(paragraph.details                                                                ).toEqual([]                                                              ) ;
 	expect(paragraph.pairs.map(group => [group.semanticKind, group.rows])                   ).toEqual([["import-from", 2]]                                            ) ;
 	expect(paragraph.unsupported?.map(row => row.line)                                      ).toEqual([4]                                                             ) ;
@@ -92,15 +92,15 @@ test("from-import rows cannot cross paragraphs or independent class owners", () 
 });
 
 test("new bounded tables preserve CRLF, comments, opaque punctuation and execution", () => {
-	const input  = 'def sign(value):\r\n    if (value<0): return "negative: return" # first  \r\n    if value == 0: return ("zero") # second  \r\n    if value>0: return "positive" # third  \r\n' ;
-	const result = align(input)                                                                                                                                                                    ;
+	const input  = 'def sign(value):\r\n    if (value<0): return "negative: return" # first  \r\n    if value == 0: return ("zero") # second  \r\n    if value>0: return "positive" # third  \r\n';
+	const result = align(input);
 	expect(result.details[0]?.semanticKind                          ).toBe        ("return-guards"           ) ;
 	expect(changedLines(input, result.output, PYTHON_ALIGNER.syntax)).toEqual     ([]                        ) ;
 	expect(comparePythonStructure(input, result.output).status      ).toBe        ("ok"                      ) ;
 	expect(align(result.output).output                              ).toBe        (result.output             ) ;
 	expect(result.output.split("\r\n")                              ).toHaveLength(input.split("\r\n").length) ;
-	const program = "import json,sys\nresults=[]\nfor source in json.load(sys.stdin):\n scope={}\n exec(source,scope)\n results.append([scope['sign'](value) for value in [-1,0,1]])\nassert results[0] == results[1]\nprint('same')" ;
-	const run     = Bun.spawnSync(["python3", "-I", "-c", program], { stdin: Buffer.from(JSON.stringify([input, result.output])), stdout: "pipe", stderr: "pipe" })                                                                   ;
+	const program = "import json,sys\nresults=[]\nfor source in json.load(sys.stdin):\n scope={}\n exec(source,scope)\n results.append([scope['sign'](value) for value in [-1,0,1]])\nassert results[0] == results[1]\nprint('same')";
+	const run     = Bun.spawnSync(["python3", "-I", "-c", program], { stdin: Buffer.from(JSON.stringify([input, result.output])), stdout: "pipe", stderr: "pipe" });
 	expect(run.exitCode, run.stderr.toString()).toBe(0);
 	expect(run.stdout.toString().trim()).toBe("same");
 });
@@ -130,8 +130,8 @@ test("raw writes prove preservation while public previews deny the unapproved de
 });
 
 test("new source intervals preserve non-ASCII UTF-16 offsets and quoted keyword punctuation", () => {
-	const input  = 'from p\u00e9riode import a\nfrom longer_module import b as alias\nfrom final import c\n\ndef f(value):\n if value == "return: if": return "\ud83d\ude00"\n if value == "from import": return ("second")\n if value == "other": return "third"\n' ;
-	const result = align(input)                                                                                                                                                                                                                                      ;
+	const input  = 'from p\u00e9riode import a\nfrom longer_module import b as alias\nfrom final import c\n\ndef f(value):\n if value == "return: if": return "\ud83d\ude00"\n if value == "from import": return ("second")\n if value == "other": return "third"\n';
+	const result = align(input);
 	expect(result.details.map(group => group.semanticKind)          ).toEqual(["import-from", "return-guards"]) ;
 	expect(changedLines(input, result.output, PYTHON_ALIGNER.syntax)).toEqual([]                              ) ;
 	expect(comparePythonStructure(input, result.output).status      ).toBe   ("ok"                            ) ;
@@ -141,24 +141,24 @@ test("new source intervals preserve non-ASCII UTF-16 offsets and quoted keyword 
 test("a malformed AST slot response cannot become a source profile", () => {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-invalid-slots-"));
 	try {
-		const executable = join(root, "python3")                                                                                                                                                                                                                                                ;
-		const reply      = { version: 1, status: "ok", sourceLength: 16, pythonVersion: [3, 14, 2], owners: [[0, "Module", "body", "import-from"]], rows: [[0, 0, "import-from", 0, 15, [["from", 0, 3], ["module", 5, 6], ["import", 7, 13], ["names", 14, 15]]]], tokens: [], formatted: [] } ;
+		const executable = join(root, "python3");
+		const reply      = { version: 1, status: "ok", sourceLength: 16, pythonVersion: [3, 14, 2], owners: [[0, "Module", "body", "import-from"]], rows: [[0, 0, "import-from", 0, 15, [["from", 0, 3], ["module", 5, 6], ["import", 7, 13], ["names", 14, 15]]]], tokens: [], formatted: [] };
 		writeFileSync(executable, `#!${process.execPath}\nconsole.log(${JSON.stringify(JSON.stringify(reply))});\n`);
 		chmodSync(executable, 0o755);
-		const program = `import { analyzePython } from ${JSON.stringify(resolve("product/engine/languages/python/02_parse/analyzer.ts"))}; try { analyzePython("from x import a\\n"); process.exit(2); } catch(error) { console.error(error.message); process.exit(7); }` ;
-		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                                                                   ;
+		const program = `import { analyzePython } from ${JSON.stringify(resolve("product/engine/languages/python/02_parse/analyzer.ts"))}; try { analyzePython("from x import a\\n"); process.exit(2); } catch(error) { console.error(error.message); process.exit(7); }`;
+		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(run.exitCode).toBe(7);
 		expect(run.stderr.toString()).toContain("invalid response");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test("Python group names preserve legacy layout with additive assignment coverage", () => {
-	const expected = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/python/kinds.legacy.json"), "utf8"))    ;
-	const result   = align(source)                                                                                   ;
-	const report   = JSON.parse(runAlignCli(PYTHON_ALIGNER, ["--file", fixture, "--json"]).report) as ResultEnvelope ;
+	const expected = JSON.parse(readFileSync(join(import.meta.dir, "fixtures/python/kinds.legacy.json"), "utf8"));
+	const result   = align(source);
+	const report   = JSON.parse(runAlignCli(PYTHON_ALIGNER, ["--file", fixture, "--json"]).report) as ResultEnvelope;
 
-	const legacyUnsupported = result.unsupported?.filter(row => !row.reason.startsWith("Python assignment"))                                                                               ;
-	const legacyReport      = { ...report, results: report.results.map(file => ({ ...file, unsupported: file.unsupported?.filter(row => !row.reason.startsWith("Python assignment")) })) } ;
+	const legacyUnsupported = result.unsupported?.filter(row => !row.reason.startsWith("Python assignment"));
+	const legacyReport      = { ...report, results: report.results.map(file => ({ ...file, unsupported: file.unsupported?.filter(row => !row.reason.startsWith("Python assignment")) })) };
 	expect(withoutDisplay({ ...result, unsupported: legacyUnsupported }, ["rowLines", "assignmentCoverage"]) ).toEqual(expected.alignment                                        ) ;
 	expect(withoutDisplay(legacyReport, ["rowLines", "assignmentCoverage"])                                  ).toEqual(expected.report                                           ) ;
 	expect(result.assignmentCoverage                                                                         ).toEqual({ statements: 25, grouped: 21, single: 0, unsupported: 4 }) ;
@@ -168,8 +168,8 @@ test("Python group names preserve legacy layout with additive assignment coverag
 });
 
 test("Python semantic names follow actual module, class, function and expression owners", () => {
-	const result = JSON.parse(runAlignCli(PYTHON_ALIGNER, ["--file", fixture, "--json"]).report).results[0] ;
-	const groups = result.groups                                                                            ;
+	const result = JSON.parse(runAlignCli(PYTHON_ALIGNER, ["--file", fixture, "--json"]).report).results[0];
+	const groups = result.groups;
 	expect(groups.map((group: any) => [group.semanticKind, group.sourceContext, group.kind])).toEqual([
 		["annotated-assignments", "Module", "table"],
 		["class-fields", "ClassDef", "table"],
@@ -191,8 +191,8 @@ test("Python semantic names follow actual module, class, function and expression
 });
 
 test("Python names and output remain stable across CRLF and parameter marker lines", () => {
-	const lf   = align(source)                          ;
-	const crlf = align(source.replaceAll("\n", "\r\n")) ;
+	const lf   = align(source);
+	const crlf = align(source.replaceAll("\n", "\r\n"));
 	expect(crlf.details.map(group => [group.semanticKind, group.sourceContext])).toEqual(lf.details.map(group => [group.semanticKind, group.sourceContext])) ;
 	expect(crlf.output.replaceAll("\r\n", "\n")                                ).toBe   (lf.output                                                         ) ;
 	expect(align(crlf.output).output                                           ).toBe   (crlf.output                                                       ) ;
@@ -211,8 +211,8 @@ test("a descriptive callback cannot replace group membership, axes or output", (
 });
 
 test("ambiguous or incompatible source evidence stays unknown and independent classes stay separate", () => {
-	const input = "class First:\n a: int\n longer: int\n c: int\n\nclass Second:\n d: int\n much_longer: int\n f: int\n" ;
-	const rows  = analyzePython(input).rows                                                                              ;
+	const input = "class First:\n a: int\n longer: int\n c: int\n\nclass Second:\n d: int\n much_longer: int\n f: int\n";
+	const rows  = analyzePython(input).rows;
 	expect(align(input).details.map(group => [group.startLine, group.endLine, group.semanticKind])).toEqual([[2, 4, "class-fields"], [7, 9, "class-fields"]]      ) ;
 	expect(describePythonGroup(rows, [1, 2, 6], ["name", "colon", "type"])                        ).toEqual({ semanticKind: "unknown", sourceContext: "ClassDef" }) ;
 	expect(describePythonGroup(rows, [1, 2, 3], ["name", "equal", "invented"])                    ).toEqual({ semanticKind: "unknown", sourceContext: "ClassDef" }) ;
@@ -220,9 +220,9 @@ test("ambiguous or incompatible source evidence stays unknown and independent cl
 });
 
 test("attached #: blocks form a distinct documented class-field table without inheriting approval", () => {
-	const input  = "class ParamArgKey:\n    #: The argument name.\n    argname: str\n    #: The parameter index.\n    param_index: int\n    #: The scoped fixture path.\n    #: This block has two lines.\n    scoped_item_path: Path | None\n    #: The requested scope.\n    scope: Scope\n" ;
-	const result = align(input)                                                                                                                                                                                                                                                                ;
-	const group  = result.details[0]!                                                                                                                                                                                                                                                          ;
+	const input  = "class ParamArgKey:\n    #: The argument name.\n    argname: str\n    #: The parameter index.\n    param_index: int\n    #: The scoped fixture path.\n    #: This block has two lines.\n    scoped_item_path: Path | None\n    #: The requested scope.\n    scope: Scope\n";
+	const result = align(input);
+	const group  = result.details[0]!;
 	expect(result.details                                       ).toHaveLength (1                                                                                                                                                   ) ;
 	expect(group                                                ).toMatchObject({ semanticKind: "documented-class-fields", sourceContext: "ClassDef", rows: 4, rowLines: [3, 5, 8, 10], axes: ["name", "colon", "documented-type"] }) ;
 	expect(group.startLine                                      ).toBe         (3                                                                                                                                                   ) ;
@@ -235,8 +235,8 @@ test("attached #: blocks form a distinct documented class-field table without in
 });
 
 test("documented and undocumented fields keep separate identities and documented pairs stay suggestions", () => {
-	const input  = "class Mixed:\n    #: one\n    first: int\n    #: two\n    second_name: int\n    plain: int\n    other_plain: int\n    final_plain: int\n" ;
-	const result = align(input)                                                                                                                               ;
+	const input  = "class Mixed:\n    #: one\n    first: int\n    #: two\n    second_name: int\n    plain: int\n    other_plain: int\n    final_plain: int\n";
+	const result = align(input);
 	expect(result.pairs.map(group => [group.semanticKind, group.rows, group.signature])).toEqual([
 		["documented-class-fields", 2, "    |name>colon>documented-type"],
 	]);
@@ -247,16 +247,16 @@ test("documented and undocumented fields keep separate identities and documented
 });
 
 test.each(["\n", "\r\n"])("one leading field comment preserves the existing contiguous class-field identity with %j", ending => {
-	const input  = "class Existing:\n    #: only first  \n    x: int\n    long_name: str\n    y: int\n".replaceAll("\n", ending) ;
-	const result = align(input)                                                                                                  ;
+	const input  = "class Existing:\n    #: only first  \n    x: int\n    long_name: str\n    y: int\n".replaceAll("\n", ending);
+	const result = align(input);
 	expect(result.details                ).toHaveLength (1                                                                         ) ;
 	expect(result.details[0]             ).toMatchObject({ semanticKind: "class-fields", rows: 3, axes: ["name", "colon", "type"] }) ;
 	expect(result.output.split(ending)[1]).toBe         ("    #: only first  "                                                     ) ;
 });
 
 test("documented class fields preserve CRLF detection, comment bytes and fixed point", () => {
-	const input  = "class Documented:\r\n    #: one  \r\n    first: int\r\n    #: two\r\n    second_name: str\r\n    #: three\r\n    third: bytes\r\n" ;
-	const result = align(input)                                                                                                                        ;
+	const input  = "class Documented:\r\n    #: one  \r\n    first: int\r\n    #: two\r\n    second_name: str\r\n    #: three\r\n    third: bytes\r\n";
+	const result = align(input);
 	expect(result.details[0]                  ).toMatchObject({ semanticKind: "documented-class-fields", rows: 3, rowLines: [3, 5, 7] }) ;
 	expect(result.output.match(/^\s*#:.+$/gmu)).toEqual      (input.match(/^\s*#:.+$/gmu)                                              ) ;
 	expect(result.output.split("\r\n")        ).toHaveLength (input.split("\r\n").length                                               ) ;
@@ -271,19 +271,19 @@ test.each([
 	["decorator and method", "    @staticmethod\n    def boundary(): pass\n"],
 	["multiline field", "    #: attached\n    middle: (\n        int\n    )\n"],
 ])("%s remains a documented class-field boundary", (_name, boundary) => {
-	const input  = `class Boundary:\n    #: one\n    first: int\n${boundary}    #: two\n    second_name: int\n    #: three\n    third: int\n` ;
-	const result = align(input)                                                                                                               ;
+	const input  = `class Boundary:\n    #: one\n    first: int\n${boundary}    #: two\n    second_name: int\n    #: three\n    third: int\n`;
+	const result = align(input);
 	expect(result.details.filter(group => group.semanticKind === "documented-class-fields")).toEqual([]);
 	expect(result.output).toBe(input);
 });
 
 test.each(["\n", "\r\n"])("nested dictionary values retain the unique complete outer owner with %j", ending => {
-	const input  = 'values = {\n    "alpha": 1,\n    "long_name": 22,\n    "rest": {"HttpOnly": None},\n}\n'.replaceAll("\n", ending) ;
-	const result = align(input)                                                                                                       ;
-	const rows   = analyzePython(input).rows.filter(row => row.kind === "dictionary")                                                 ;
-	const owner  = rows.find(row => row.line === 1)!.owner                                                                            ;
-	const outer  = rows.filter(row => row.owner === owner)                                                                            ;
-	const axes   = ["key", "colon", "value", "comma"]                                                                                 ;
+	const input  = 'values = {\n    "alpha": 1,\n    "long_name": 22,\n    "rest": {"HttpOnly": None},\n}\n'.replaceAll("\n", ending);
+	const result = align(input);
+	const rows   = analyzePython(input).rows.filter(row => row.kind === "dictionary");
+	const owner  = rows.find(row => row.line === 1)!.owner;
+	const outer  = rows.filter(row => row.owner === owner);
+	const axes   = ["key", "colon", "value", "comma"];
 
 	expect(result.details).toHaveLength(1);
 	expect(result.details[0]).toMatchObject({ semanticKind: "dict-rows", sourceContext: "Dict", rows: 3 });
@@ -306,9 +306,9 @@ test("source-free Python column variants retain complete axis notes and exact ap
 	expect(PYTHON_UNSUPPORTED_KINDS.map(item => [item.kind, item.detection])                                                                                                              ).toEqual([["plain-import", "unsupported"], ["complex-import-from", "unsupported"], ["complex-return-guards", "unsupported"]]) ;
 	const root = mkdtempSync(join(tmpdir(), "boxbox-kind-source-free-"));
 	try {
-		const module  = resolve("product/engine/languages/python/03_detect/vocabulary.ts")                                          ;
-		const program = `import { PYTHON_COLUMN_SETS } from ${JSON.stringify(module)}; console.log(PYTHON_COLUMN_SETS.length);`                   ;
-		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" }) ;
+		const module  = resolve("product/engine/languages/python/03_detect/vocabulary.ts");
+		const program = `import { PYTHON_COLUMN_SETS } from ${JSON.stringify(module)}; console.log(PYTHON_COLUMN_SETS.length);`;
+		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(run.exitCode, run.stderr.toString()).toBe(0);
 		expect(Number(run.stdout.toString())).toBe(PYTHON_COLUMN_SETS.length);
 	} finally { rmSync(root, { recursive: true, force: true }); }
@@ -322,9 +322,9 @@ test("semantic names still require one Python analysis for several owner kinds",
 		const executable = join     (root, "python3")  ;
 		writeFileSync(executable, `#!${process.execPath}\nimport { appendFileSync, readFileSync } from "node:fs";\nappendFileSync(${JSON.stringify(count)}, "x");\nconst run=Bun.spawnSync([${JSON.stringify(python)},...process.argv.slice(2)],{stdin:readFileSync(0),stdout:"pipe",stderr:"pipe"});process.stdout.write(run.stdout);process.stderr.write(run.stderr);process.exit(run.exitCode);\n`);
 		chmodSync(executable, 0o755);
-		const added   = join(import.meta.dir, "fixtures/python/bounded-import-guards.py")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               ;
-		const program = `import { readFileSync } from "node:fs"; import { alignSource } from ${JSON.stringify(resolve("product/engine/inspection/planning/table-engine.ts"))}; import { PYTHON_ALIGNER } from ${JSON.stringify(resolve("product/engine/languages/python/04_plan/profile.ts"))}; const result=alignSource(readFileSync(${JSON.stringify(fixture)},"utf8")+"\\n"+readFileSync(${JSON.stringify(added)},"utf8"),PYTHON_ALIGNER,{minRows:3,apply:false}); if(!["class-fields","import-from","return-guards"].every(kind=>result.details.some(group=>group.semanticKind===kind))) process.exit(2);` ;
-		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                                                                                                                                                                                                                                                                                                                                                                                                       ;
+		const added   = join(import.meta.dir, "fixtures/python/bounded-import-guards.py");
+		const program = `import { readFileSync } from "node:fs"; import { alignSource } from ${JSON.stringify(resolve("product/engine/inspection/planning/table-engine.ts"))}; import { PYTHON_ALIGNER } from ${JSON.stringify(resolve("product/engine/languages/python/04_plan/profile.ts"))}; const result=alignSource(readFileSync(${JSON.stringify(fixture)},"utf8")+"\\n"+readFileSync(${JSON.stringify(added)},"utf8"),PYTHON_ALIGNER,{minRows:3,apply:false}); if(!["class-fields","import-from","return-guards"].every(kind=>result.details.some(group=>group.semanticKind===kind))) process.exit(2);`;
+		const run     = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(run.exitCode, run.stderr.toString()).toBe(0);
 		expect(readFileSync(count, "utf8")).toBe("x");
 	} finally { rmSync(root, { recursive: true, force: true }); }

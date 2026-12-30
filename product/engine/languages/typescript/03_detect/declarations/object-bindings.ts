@@ -7,9 +7,9 @@ import      {
               isVariableDeclaration   ,
               isVariableStatement     ,
                                         } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile          } from "typescript/unstable/ast"                              ;
-import      { displayWidth              } from "@/engine/inspection/measurement/display-width.ts"     ;
-import type { ResultGroup               } from "@/engine/contracts/file-result.ts"                    ;
+import type { Node, SourceFile          } from "typescript/unstable/ast"                                ;
+import      { displayWidth              } from "@/engine/inspection/measurement/display-width.ts"       ;
+import type { ResultGroup               } from "@/engine/contracts/file-result.ts"                      ;
 import      {
               LINE_REST               ,
               onePhysicalLine         ,

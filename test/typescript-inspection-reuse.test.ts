@@ -1,4 +1,4 @@
-import      { expect, spyOn, test        } from "bun:test"                                                             ;
+import      { expect, spyOn, test        } from "bun:test"                                                   ;
 import      {
               mkdirSync                ,
               mkdtempSync              ,
@@ -8,11 +8,11 @@ import      {
               unlinkSync               ,
               writeFileSync
                                          } from "node:fs"                                                              ;
-import      { tmpdir                     } from "node:os"                                                              ;
-import      { dirname, join              } from "node:path"                                                            ;
+import      { tmpdir                     } from "node:os"                                                    ;
+import      { dirname, join              } from "node:path"                                                  ;
 
-import      { API                        } from "typescript/unstable/async"                                            ;
-import      { validateSyntax             } from "@/engine/pipeline/02_parse.ts"                                        ;
+import      { API                        } from "typescript/unstable/async"                                  ;
+import      { validateSyntax             } from "@/engine/pipeline/02_parse.ts"                              ;
 import      {
               parserFileSystem         ,
               loadSourceFile           ,
@@ -20,12 +20,12 @@ import      {
               withTypeScriptInspection
                                          } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
-import { typescriptExecutable } from "@/engine/inspection/context/context.ts";
+import      { typescriptExecutable       } from "@/engine/inspection/context/context.ts"                     ;
 
 test("parser library reads preserve native text, virtual overrides and missing files", () => {
-	const library = join(dirname(typescriptExecutable()), "lib.dom.d.ts")               ;
-	const base    = { readFile: (path: string) => path === library ? null : undefined } ;
-	const fs      = parserFileSystem(base)                                              ;
+	const library = join(dirname(typescriptExecutable()), "lib.dom.d.ts");
+	const base    = { readFile: (path: string) => path === library ? null : undefined };
+	const fs      = parserFileSystem(base);
 	expect(fs?.readFile?.(library)).toBeNull();
 	expect(parserFileSystem({ readFile: () => "" })?.readFile?.(library)).toBe("");
 	if (process.platform === "darwin") {
@@ -182,9 +182,9 @@ for (const scenario of ["changed", "deleted", "retargeted"] as const) test(`vali
 		unlinkSync(file);
 		symlinkSync("first.ts", file);
 	}
-	const originalClose = API.prototype.close           ;
-	const close         = spyOn(API.prototype, "close") ;
-	let intercepted     = false                         ;
+	const originalClose = API.prototype.close;
+	const close         = spyOn(API.prototype, "close");
+	let intercepted     = false;
 	close.mockImplementation(async function(this: API) {
 		if (!intercepted) {
 			intercepted = true;

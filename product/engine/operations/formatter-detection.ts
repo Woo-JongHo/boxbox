@@ -1,6 +1,6 @@
-import      { lstatSync, readFileSync } from "node:fs"                       ;
-import      { basename, join          } from "node:path"                     ;
-import      { parse as parseYaml      } from "yaml"                          ;
+import      { lstatSync, readFileSync } from "node:fs"                        ;
+import      { basename, join          } from "node:path"                      ;
+import      { parse as parseYaml      } from "yaml"                           ;
 
 import type { FormatterConfig         } from "@/engine/contracts/language.ts" ;
 

@@ -13,8 +13,8 @@ import      {
 import      { tmpdir                  } from "node:os"   ;
 import      { join, resolve           } from "node:path" ;
 
-const ROOT                = resolve(import.meta.dir, "..") ;
-const temporary: string[] = []                             ;
+const ROOT                = resolve(import.meta.dir, "..");
+const temporary: string[] = [];
 
 function workspace(): string {
 	const path = mkdtempSync(join(tmpdir(), "boxbox-alias-portability-"));
@@ -27,8 +27,8 @@ afterEach(() => {
 });
 
 test("a copied development skill resolves product aliases and both language tool paths in isolation", () => {
-	const dependencies = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies as Record<string, string> ;
-	const home         = workspace()                                                                                         ;
+	const dependencies = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).dependencies as Record<string, string>;
+	const home         = workspace();
 	const install = Bun.spawnSync(["bash", "development/install.sh", "codex", "--copy", "--skip-deps"], {
 		cwd : ROOT,
 		env : { ...process.env, BOXBOX_INSTALL_HOME: home },

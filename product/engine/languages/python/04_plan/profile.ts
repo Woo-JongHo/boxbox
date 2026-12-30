@@ -1,6 +1,6 @@
-import { callEnvelopes } from "@/engine/languages/python/04_plan/call-envelopes.ts";
-import type { CodeSyntax, LineProfiler } from "@/engine/inspection/planning/table-engine.ts"            ;
-import      { pythonStringRanges       } from "@/engine/languages/python/06_verify/string-ranges.ts"     ;
+import      { callEnvelopes            } from "@/engine/languages/python/04_plan/call-envelopes.ts"        ;
+import type { CodeSyntax, LineProfiler } from "@/engine/inspection/planning/table-engine.ts"               ;
+import      { pythonStringRanges       } from "@/engine/languages/python/06_verify/string-ranges.ts"       ;
 import      { assignmentEnvelopes      } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
 import      { preparePython            } from "@/engine/languages/python/03_detect/prepare.ts"             ;
 import      { profilePython            } from "@/engine/languages/python/03_detect/classify.ts"            ;
@@ -18,10 +18,10 @@ export const PYTHON_SYNTAX: CodeSyntax = {
 };
 
 export const PYTHON_ALIGNER: LineProfiler = {
-	prepareSource : preparePython ,
-	planLeadingColumns : callEnvelopes,
-	language      : "python"      ,
-	syntax        : PYTHON_SYNTAX ,
+	prepareSource      : preparePython ,
+	planLeadingColumns : callEnvelopes ,
+	language           : "python"      ,
+	syntax             : PYTHON_SYNTAX ,
 	// cell/arg axes of bundle rows are followed by a comma or the close slot, so aligning them never creates trailing whitespace.
 	columnAxes    : ["name", "attribute", "chain-target", "initialization-target", "key", "type", "documented-type", "value", "cell", "arg", "module", "condition"],
 	// Colon and equal get one space after the longest cell (`name : type = value`), matching the TypeScript tables;

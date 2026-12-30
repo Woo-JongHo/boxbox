@@ -1,4 +1,4 @@
-import      { afterEach, expect, test } from "bun:test"                       ;
+import      { afterEach, expect, test } from "bun:test"                              ;
 import      {
               existsSync            ,
               mkdirSync             ,
@@ -7,13 +7,13 @@ import      {
               rmSync                ,
               writeFileSync
                                       } from "node:fs"                        ;
-import      { tmpdir                  } from "node:os"                        ;
-import      { join, resolve           } from "node:path"                      ;
+import      { tmpdir                  } from "node:os"                               ;
+import      { join, resolve           } from "node:path"                             ;
 import      { buildReport             } from "@/engine/results/inspection-report.ts" ;
 
-const repository      = resolve(import.meta.dir, "..")                  ;
-const cli             = join(repository, "product/packages/cli/cli.ts") ;
-const roots: string[] = []                                              ;
+const repository      = resolve(import.meta.dir, "..");
+const cli             = join(repository, "product/packages/cli/cli.ts");
+const roots: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-python-guide-"));
@@ -62,8 +62,8 @@ test("Python authoring vocabulary works without a source or parser and approves 
 test("project rejection retains Python vocabulary without presenting a sibling variant as approved", () => {
 	const root = workspace();
 	mkdirSync(join(root, ".boxbox"));
-	const rules = readFileSync(join(repository, "product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line)) ;
-	const rule  = rules.find(record => record.id === "py-simple-assignments")                                                                                    ;
+	const rules = readFileSync(join(repository, "product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line));
+	const rule  = rules.find(record => record.id === "py-simple-assignments");
 	writeFileSync(join(root, ".boxbox/conventions.jsonl"), JSON.stringify({ ...rule, id: "local-rejection", status: "rejected" }) + "\n");
 	const result = invoke(root, ["guide", "--file", "new.py", "--authoring", "--json"], true);
 	expect(result.code                                                                 ).toBe           (1   ) ;
@@ -73,8 +73,8 @@ test("project rejection retains Python vocabulary without presenting a sibling v
 });
 
 test("Python axis requests use the reported punctuation and normalized call vocabulary", () => {
-	const root   = workspace()                                                    ;
-	const source = "a = make(1, 22)\nlonger = make(333, 4)\nmid = make(5, 666)\n" ;
+	const root   = workspace();
+	const source = "a = make(1, 22)\nlonger = make(333, 4)\nmid = make(5, 666)\n";
 	writeFileSync(join(root, "code.py"), source);
 	const result = invoke(root, ["check", "--file", "code.py", "--expect-axis", "open(", "--expect-axis", "call:*", "--expect-axis", "typo", "--json"]);
 	expect(result.code                                                                      ).toBe   (1                  ) ;
@@ -88,9 +88,9 @@ test("human findings show the Python family while leaving legacy group identity 
 	const root   = workspace()                 ;
 	const source = "a=1\nlonger=22\nmid=333\n" ;
 	writeFileSync(join(root, "code.py"), source);
-	const checked = invoke(root, ["check", "--file", "code.py", "--json"]).value.results[0] ;
-	const before  = JSON.stringify(checked)                                                 ;
-	const report  = buildReport({ result: checked, text: source })                          ;
+	const checked = invoke(root, ["check", "--file", "code.py", "--json"]).value.results[0];
+	const before  = JSON.stringify(checked);
+	const report  = buildReport({ result: checked, text: source });
 	expect(report.alarms.find(alarm => alarm.id === "A0")?.detail).toContain("assignments (table)") ;
 	expect(checked.groups[0].kind                                ).toBe     ("table"              ) ;
 	expect(JSON.stringify(checked)                               ).toBe     (before               ) ;

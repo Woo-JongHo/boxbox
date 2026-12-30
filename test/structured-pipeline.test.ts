@@ -15,7 +15,7 @@ import      { APPROVAL_VERSIONS, documentResolver } from "@/engine/rules/registr
 import type { ApprovalRegistry                    } from "@/engine/rules/registry/registry.ts"        ;
 import      { contentHashOf, sectionHash          } from "@/engine/rules/conventions/examples.ts"     ;
 import type { Example                             } from "@/engine/rules/conventions/examples.ts"     ;
-import      { runFormatPipeline                   } from "@/engine/pipeline/run.ts"          ;
+import      { runFormatPipeline                   } from "@/engine/pipeline/run.ts"                   ;
 import type { StructuredLanguage                  } from "@/engine/inspection/planning/structured.ts" ;
 
 const roots: string[] = [];
@@ -53,9 +53,9 @@ for (const scenario of [
 	{ language: "json" as const, source: "{\n  \"a\":1,  \n  \"longer\" : 2,\n  \"x\"  :3\n}\n", expected: "{\n  \"a\"     : 1,  \n  \"longer\": 2,\n  \"x\"     : 3\n}\n" },
 	{ language: "yaml" as const, source: "a: 1\nlonger : 2\nx:  3\nblock: |2\n    keep:  exact\n", expected: "a     : 1\nlonger: 2\nx     : 3\nblock: |2\n    keep:  exact\n" },
 ]) test(`${scenario.language} previews, applies, preserves unsupported bytes, and reaches a fixed point`, async () => {
-	const fixture = workspace(scenario.language, scenario.source)                                                                                                                                                      ;
-	const options = { root: fixture.root, file: fixture.file, language: scenario.language, registry: registry(fixture.root, scenario.language), resolveDocument: documentResolver(fixture.root), alignmentOnly: true } ;
-	const preview = await runFormatPipeline({ ...options, dryRun: true })                                                                                                                                              ;
+	const fixture = workspace(scenario.language, scenario.source);
+	const options = { root: fixture.root, file: fixture.file, language: scenario.language, registry: registry(fixture.root, scenario.language), resolveDocument: documentResolver(fixture.root), alignmentOnly: true };
+	const preview = await runFormatPipeline({ ...options, dryRun: true });
 
 	expect(preview                             ).toMatchObject({ written: false, boxboxChanged: true, fixedPoint: true, approvals: [`test-${scenario.language}-mapping`] }) ;
 	expect(preview.alignmentEdits?.length      ).toBe         (3                                                                                                          ) ;
@@ -70,10 +70,10 @@ for (const scenario of [
 });
 
 test("selective YAML alignment leaves the different comment-bearing rule and its bytes alone", async () => {
-	const main    = "a: 1\nlonger: 2\nx: 3\n"                                                                                                                                 ;
-	const nested  = "nested:\n  aa: 1 # one\n  big: 2 # two\n  c: 3 # three\n"                                                                                                ;
-	const fixture = workspace("yaml", main + nested)                                                                                                                          ;
-	const options = { ...fixture, language: "yaml" as const, registry: registry(fixture.root, "yaml"), resolveDocument: documentResolver(fixture.root), alignmentOnly: true } ;
+	const main    = "a: 1\nlonger: 2\nx: 3\n";
+	const nested  = "nested:\n  aa: 1 # one\n  big: 2 # two\n  c: 3 # three\n";
+	const fixture = workspace("yaml", main + nested);
+	const options = { ...fixture, language: "yaml" as const, registry: registry(fixture.root, "yaml"), resolveDocument: documentResolver(fixture.root), alignmentOnly: true };
 
 	const result = await runFormatPipeline(options);
 
@@ -90,9 +90,9 @@ test("selective YAML alignment leaves the different comment-bearing rule and its
 });
 
 test("structured pipeline refuses missing approval without changing the source", async () => {
-	const source                   = "{\n  \"a\":1,\n  \"longer\":2,\n  \"x\":3\n}\n"               ;
-	const fixture                  = workspace("json", source)                                      ;
-	const denied: ApprovalRegistry = { conventions: [], examples: new Map(), decisions: new Map() } ;
+	const source                   = "{\n  \"a\":1,\n  \"longer\":2,\n  \"x\":3\n}\n";
+	const fixture                  = workspace("json", source);
+	const denied: ApprovalRegistry = { conventions: [], examples: new Map(), decisions: new Map() };
 	await expect(runFormatPipeline({ root: fixture.root, file: fixture.file, language: "json", registry: denied, resolveDocument: documentResolver(fixture.root) })).rejects.toThrow("approval denied");
 	expect(readFileSync(fixture.target, "utf8")).toBe(source);
 });

@@ -1,5 +1,5 @@
-import type { Node } from "typescript/unstable/ast";
-import type { Edit } from "@/engine/contracts/language.ts";
+import type { Node } from "typescript/unstable/ast"        ;
+import type { Edit } from "@/engine/contracts/language.ts" ;
 
 export interface RowBoundary {
 	readonly axis : string ;

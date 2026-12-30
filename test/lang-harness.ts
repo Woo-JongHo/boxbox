@@ -2,12 +2,12 @@
  * Harness for per-language alignment suites. Each language test checks preservation, idempotence, golden,
  * traps and no alignment of 2-row groups with this one function. Language-specific properties are added by each test file's own test() calls.
  */
-import      { readFileSync                  } from "node:fs"                                       ;
-import      { expect, test                  } from "bun:test"                                      ;
-import      { compareParse, parserAvailable } from "@/engine/languages/python/02_parse/diagnostics.ts"  ;
-import      { changedLines                  } from "@/engine/changes/preservation/preservation.ts" ;
-import      { alignSource                   } from "@/engine/inspection/planning/table-engine.ts"  ;
-import type { LineProfiler                  } from "@/engine/inspection/planning/table-engine.ts"  ;
+import      { readFileSync                  } from "node:fs"                                           ;
+import      { expect, test                  } from "bun:test"                                          ;
+import      { compareParse, parserAvailable } from "@/engine/languages/python/02_parse/diagnostics.ts" ;
+import      { changedLines                  } from "@/engine/changes/preservation/preservation.ts"     ;
+import      { alignSource                   } from "@/engine/inspection/planning/table-engine.ts"      ;
+import type { LineProfiler                  } from "@/engine/inspection/planning/table-engine.ts"      ;
 
 export interface LanguageSuiteInput {
 	readonly aligner     : LineProfiler;
@@ -20,11 +20,11 @@ export interface LanguageSuiteInput {
 
 export function defineLanguageSuite(input: LanguageSuiteInput): void {
 	const { aligner } = input;
-	const read    = (name: string): string => readFileSync(`${input.fixturesDir}/${name}`, "utf8")                                ;
-	const align   = (source: string): ReturnType<typeof alignSource> => alignSource(source, aligner, { minRows: 3, apply: true }) ;
-	const source  = read(input.tableFile)                                                                                         ;
-	const aligned = read(input.alignedFile)                                                                                       ;
-	const tricky  = read(input.trickyFile)                                                                                        ;
+	const read    = (name: string): string => readFileSync(`${input.fixturesDir}/${name}`, "utf8");
+	const align   = (source: string): ReturnType<typeof alignSource> => alignSource(source, aligner, { minRows: 3, apply: true });
+	const source  = read(input.tableFile);
+	const aligned = read(input.alignedFile);
+	const tricky  = read(input.trickyFile);
 
 	test(`${aligner.language}: alignment changes only whitespace between tokens and refuses nothing`, () => {
 		const result = align(source);

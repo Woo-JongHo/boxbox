@@ -3,10 +3,10 @@ import      {
               approvalScopeMatches             ,
               evaluateApproval
                                                  } from "@/engine/rules/registry/registry.ts"                  ;
-import type { ApprovalRegistry, DocumentResolver } from "@/engine/rules/registry/registry.ts"                  ;
-import      { sectionHash, sectionText           } from "@/engine/rules/conventions/examples.ts"               ;
-import      { LOOKUP_KEY_VERSION, lookupKeyOf    } from "@/engine/inspection/grouping/signature.ts"            ;
-import type { PublicLanguage                     } from "@/engine/contracts/language.ts"                        ;
+import type { ApprovalRegistry, DocumentResolver } from "@/engine/rules/registry/registry.ts"               ;
+import      { sectionHash, sectionText           } from "@/engine/rules/conventions/examples.ts"            ;
+import      { LOOKUP_KEY_VERSION, lookupKeyOf    } from "@/engine/inspection/grouping/signature.ts"         ;
+import type { PublicLanguage                     } from "@/engine/contracts/language.ts"                    ;
 import      {
               PYTHON_COLUMN_SETS               ,
               PYTHON_AXIS_NOTES                ,

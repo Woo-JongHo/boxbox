@@ -9,17 +9,17 @@ import      {
               rmSync                  ,
               writeFileSync
                                         } from "node:fs"                                                        ;
-import      { tmpdir                    } from "node:os"                                                        ;
-import      { join, resolve             } from "node:path"                                                      ;
+import      { tmpdir                    } from "node:os"                                               ;
+import      { join, resolve             } from "node:path"                                             ;
 import      {
               columnSetGuide          ,
               cssColumnSetGuide
                                         } from "@/engine/rules/registry/authoring-guide.ts"                              ;
-import      { axisExpectation, baseAxis } from "@/engine/inspection/measurement/axis-expectations.ts"                ;
+import      { axisExpectation, baseAxis } from "@/engine/inspection/measurement/axis-expectations.ts"  ;
 import      { AXIS_NOTES, KIND_AXES     } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
-const cli                  = resolve(import.meta.dir, "../product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                                         ;
+const cli                  = resolve(import.meta.dir, "../product/packages/cli/cli.ts");
+const workspaces: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-engine-judgment-"));
@@ -84,8 +84,8 @@ describe("axisExpectation", () => {
 
 describe("columnSetGuide", () => {
 	test("marks a kind approved only when an approved rule key names it, and explains every column", () => {
-		const key    = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
-		const result = columnSetGuide(KIND_AXES, AXIS_NOTES, [key])                                                    ;
+		const key    = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon";
+		const result = columnSetGuide(KIND_AXES, AXIS_NOTES, [key]);
 		expect(result.columnSets.filter(set => set.approved).map(set => set.kind)            ).toEqual(["declaration-equals"]) ;
 		expect(result.columnSets.find(set => set.kind === "declaration-equals")?.approvedKeys).toEqual([key]                 ) ;
 		expect(result.columnSets.find(set => set.kind === "declaration-values")?.approvedKeys).toEqual([]                    ) ;

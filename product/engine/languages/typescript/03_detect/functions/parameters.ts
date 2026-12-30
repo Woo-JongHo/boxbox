@@ -4,10 +4,10 @@ import      {
               isIdentifier                      ,
               isParameterDeclaration            ,
                                                   } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                    } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile                    } from "typescript/unstable/ast"                                ;
 import      { ownLineOf, physicalLine, tokenAfter } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import type { RowBoundary, RowKind                } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import      { skipTrivia                          } from "typescript/unstable/ast/scanner"                      ;
+import      { skipTrivia                          } from "typescript/unstable/ast/scanner"                        ;
 
 const PARAMETER_LITERAL_KINDS = new Set<SyntaxKind>([
 	SyntaxKind.StringLiteral                 ,

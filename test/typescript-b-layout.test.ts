@@ -1,18 +1,18 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
+import      { afterEach, describe, expect, test } from "bun:test"                                                      ;
 import      {
               mkdtempSync                     ,
               readFileSync                    ,
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                     ;
-import      { tmpdir                            } from "node:os"                                                     ;
-import      { join, relative, resolve           } from "node:path"                                                   ;
+import      { tmpdir                            } from "node:os"                                                       ;
+import      { join, relative, resolve           } from "node:path"                                                     ;
 
-import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
-import      { displayWidth                      } from "@/engine/inspection/measurement/display-width.ts"            ;
-import      { alignRows                         } from "@/engine/languages/typescript/04_plan/align.ts"              ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                             ;
+import      { displayWidth                      } from "@/engine/inspection/measurement/display-width.ts"              ;
+import      { alignRows                         } from "@/engine/languages/typescript/04_plan/align.ts"                ;
 import type { DetectedRow                       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"         ;
-import      { loadSourceFile                    } from "@/engine/languages/typescript/02_parse/load-source-file.ts"   ;
+import      { loadSourceFile                    } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;
 import      { preservesTokensWithBreaks         } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
 const ROOT                  = resolve(import.meta.dir, "..");

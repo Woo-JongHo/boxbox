@@ -16,10 +16,10 @@ export interface PublicPresetFile {
 	readonly text : string ;
 }
 
-const JSONL_NAMES   = ["conventions.jsonl", "examples.jsonl", "decisions.jsonl"] as const                    ;
-const SAFE_SCOPES   = new Set(["**", "**/*.ts", "**/*.py", "*.ts", "*.py"])                                  ;
-const SAFE_LICENSES = new Set(["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "MIT", "Unlicense"]) ;
-const MAINTAINER    = "maintainer"                                                                           ;
+const JSONL_NAMES   = ["conventions.jsonl", "examples.jsonl", "decisions.jsonl"] as const;
+const SAFE_SCOPES   = new Set(["**", "**/*.ts", "**/*.py", "*.ts", "*.py"]);
+const SAFE_LICENSES = new Set(["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "MIT", "Unlicense"]);
+const MAINTAINER    = "maintainer";
 
 function fail(where: string, reason: string): never {
 	throw new Error(`public preset rejected at ${where}: ${reason}`);
@@ -134,12 +134,12 @@ function publicDecisionDocument(root: string, decision: Decision): PreparedDecis
 	if (!path.startsWith("docs/public/") || !heading) fail(decision.id, "decision ref must point to docs/public/<file>#<heading>");
 	const text = readPublicDocument(root, path, decision.id);
 	if (sectionHash(text, heading) !== decision.docHash) fail(decision.id, "decision document section hash is stale");
-	const lines = text .split    ("\n"                                                                             ) ;
+	const lines = text.split     ("\n"                                                                             ) ;
 	const start = lines.findIndex(line => /^#+ /u.test(line) && line.replace(/^#+ /u, "").trim() === heading.trim()) ;
 	if (start < 0) fail(decision.id, "decision heading was not found");
-	const level   = /^#+/u.exec(lines[start]!)![0].length                                                                          ;
-	const end     = lines.findIndex((line, index) => index > start && /^#+ /u.test(line) && /^#+/u.exec(line)![0].length <= level) ;
-	const section = lines.slice(start, end < 0 ? undefined : end).join("\n")                                                       ;
+	const level   = /^#+/u.exec(lines[start]!)![0].length;
+	const end     = lines.findIndex((line, index) => index > start && /^#+ /u.test(line) && /^#+/u.exec(line)![0].length <= level);
+	const section = lines.slice(start, end < 0 ? undefined : end).join("\n");
 	if (/```/u.test(section)) fail(decision.id, "public decision sections must not embed source-code blocks; put short synthetic examples in examples.jsonl");
 	if (/(?:\/Users\/|\/home\/|[A-Z]:\\Users\\|github\.com\/[^\s/]+\/[^\s/]+\/commit\/)/iu.test(section)) fail(decision.id, "public decision section contains a local path or source-repository permalink");
 	const publicPath = `docs/public/decisions/${decision.id}.md`;
@@ -153,21 +153,21 @@ function publicDecisionDocument(root: string, decision: Decision): PreparedDecis
 export function preparePublicPreset(presetRoot: string): readonly PublicPresetFile[] {
 	const rootStatus  = lstatSync(presetRoot)                                                                                                                ;
 	if (!rootStatus.isDirectory() || rootStatus.isSymbolicLink()) fail("preset root", "must be a real directory, not a symlink");
-	const root        = realpathSync(presetRoot)                                                                                                             ;
-	const text        = Object.fromEntries(JSONL_NAMES.map(name => [name, readRegularFile(root, name, name)])) as Record<typeof JSONL_NAMES[number], string> ;
-	const conventions = parseConventions(text["conventions.jsonl"], "preset", "conventions.jsonl")                                                           ;
-	const examples    = parseRecords(text["examples.jsonl"], "examples.jsonl", validateExample)                                                              ;
-	const decisions   = parseRecords(text["decisions.jsonl"], "decisions.jsonl", validateDecision)                                                           ;
+	const root        = realpathSync(presetRoot);
+	const text        = Object.fromEntries(JSONL_NAMES.map(name => [name, readRegularFile(root, name, name)])) as Record<typeof JSONL_NAMES[number], string>;
+	const conventions = parseConventions(text["conventions.jsonl"], "preset", "conventions.jsonl");
+	const examples    = parseRecords(text["examples.jsonl"], "examples.jsonl", validateExample);
+	const decisions   = parseRecords(text["decisions.jsonl"], "decisions.jsonl", validateDecision);
 	for (const [index, record] of sourceRecords(text["conventions.jsonl"], "conventions.jsonl").entries()) {
 		if (typeof record !== "object" || record === null || Array.isArray(record)) fail(`conventions.jsonl:${index + 1}`, "record must be an object");
 		objectKeys(record, ["schemaVersion", "id", "key", "pattern", "status", "scope", "examples", "versions", "approvedBy", "date"], `conventions.jsonl:${index + 1}`);
 	}
-	const exampleById                          = new Map(examples.map(example => [example.id, example]))             ;
-	const decisionById                         = new Map(decisions.map(decision => [decision.id, decision]))         ;
-	const conventionById                       = new Map(conventions.map(convention => [convention.id, convention])) ;
-	const referencedExamples                   = new Set<string>()                                                   ;
-	const publicDecisions : Decision[]         = []                                                                  ;
-	const publicDocuments : PublicPresetFile[] = []                                                                  ;
+	const exampleById                          = new Map(examples.map(example => [example.id, example]));
+	const decisionById                         = new Map(decisions.map(decision => [decision.id, decision]));
+	const conventionById                       = new Map(conventions.map(convention => [convention.id, convention]));
+	const referencedExamples                   = new Set<string>();
+	const publicDecisions : Decision[]         = [];
+	const publicDocuments : PublicPresetFile[] = [];
 
 	for (const convention of conventions) {
 		const where = `conventions.jsonl:${convention.id}`;
@@ -180,8 +180,8 @@ export function preparePublicPreset(presetRoot: string): readonly PublicPresetFi
 		if (convention.examples !== undefined && (!Array.isArray(convention.examples) || !convention.examples.every(id => typeof id === "string"))) fail(where, "examples must be an array of ids");
 		if (!decisionById.has(convention.id)) fail(where, "matching decision record is missing");
 		safeLookupKey(convention.key, `${where}.key`);
-		const keyLanguage    = convention.key.split("|")[1]                                                                                              ;
-		const linkedExamples = (convention.examples ?? []).map(id => exampleById.get(id)).filter((example): example is Example => example !== undefined) ;
+		const keyLanguage    = convention.key.split("|")[1];
+		const linkedExamples = (convention.examples ?? []).map(id => exampleById.get(id)).filter((example): example is Example => example !== undefined);
 		if (linkedExamples.filter(example => example.verdict === "after-better").length === 0) fail(where, "approved positive example is required");
 		if (linkedExamples.filter(example => example.verdict === "bad" || example.verdict === "before-better").length === 0) fail(where, "approved counterexample is required");
 		for (const id of convention.examples ?? []) {

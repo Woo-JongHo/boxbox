@@ -17,10 +17,10 @@ function example(partial: Partial<Example> & Pick<Example, "id" | "before" | "af
 	};
 }
 
-const PADDED  = ["export function read(path: string): string {", "\tif (!path) throw new Error(\"no path\")     ;", "\treturn path;", "}", ""].join("\n") ;
-const TIGHT   = PADDED.replace("\")     ;", "\");")                                                                                                       ;
-const LOOSE   = ["export const ALPHA = 1;", "export const BETA_LONGER = 2;", "export const GAMMA = 3;", ""].join("\n")                                    ;
-const ALIGNED = ["export const ALPHA       = 1 ;", "export const BETA_LONGER = 2 ;", "export const GAMMA       = 3 ;", ""].join("\n")                     ;
+const PADDED  = ["export function read(path: string): string {", "\tif (!path) throw new Error(\"no path\")     ;", "\treturn path;", "}", ""].join("\n");
+const TIGHT   = PADDED.replace("\")     ;", "\");");
+const LOOSE   = ["export const ALPHA = 1;", "export const BETA_LONGER = 2;", "export const GAMMA = 3;", ""].join("\n");
+const ALIGNED = ["export const ALPHA       = 1 ;", "export const BETA_LONGER = 2 ;", "export const GAMMA       = 3 ;", ""].join("\n");
 
 describe("example records", () => {
 	test("a mismatched content hash, or missing asserts on a non-taste example, is an error", () => {
@@ -35,8 +35,8 @@ describe("example records", () => {
 
 describe("example checks — meaning per verdict", () => {
 	test("after-better: before has A12, after does not, and after is a fixed point", () => {
-		const ok    = example({ id: "e1", before: PADDED, after: TIGHT, asserts: { before: { has: ["A12"] }, after: { lacks: ["A12"], fixedPoint: true } } }) ;
-		const wrong = example({ id: "e2", before: PADDED, after: TIGHT, asserts: { after: { has: ["A12"] } } })                                               ;
+		const ok    = example({ id: "e1", before: PADDED, after: TIGHT, asserts: { before: { has: ["A12"] }, after: { lacks: ["A12"], fixedPoint: true } } });
+		const wrong = example({ id: "e2", before: PADDED, after: TIGHT, asserts: { after: { has: ["A12"] } } });
 
 		expect(checkExample(ok)   ).toEqual([])                       ;
 		expect(checkExample(wrong)).toEqual(["after: A12 expected"]);
@@ -49,8 +49,8 @@ describe("example checks — meaning per verdict", () => {
 	});
 
 	test("bad: fails when the engine's fix of before equals the forbidden after", () => {
-		const forbiddenByEngine = example({ id: "e4", verdict: "bad", regime: "table", patterns: ["DEFINE"], before: LOOSE, after: ALIGNED, asserts: {} })                                ;
-		const neverProduced     = example({ id: "e5", verdict: "bad", regime: "table", patterns: ["DEFINE"], before: LOOSE, after: LOOSE.split("\n").reverse().join("\n"), asserts: {} }) ;
+		const forbiddenByEngine = example({ id: "e4", verdict: "bad", regime: "table", patterns: ["DEFINE"], before: LOOSE, after: ALIGNED, asserts: {} });
+		const neverProduced     = example({ id: "e5", verdict: "bad", regime: "table", patterns: ["DEFINE"], before: LOOSE, after: LOOSE.split("\n").reverse().join("\n"), asserts: {} });
 
 		expect(checkExample(forbiddenByEngine)).toEqual(["bad: the engine produced the forbidden shape"]);
 		expect(checkExample(neverProduced)    ).toEqual([])                                                ;

@@ -18,10 +18,10 @@ import      {
               isVariableStatement            ,
               SyntaxKind                     ,
                                                } from "typescript/unstable/ast"                             ;
-import type { Node, SourceFile                 } from "typescript/unstable/ast"                             ;
-import      { createScanner, skipTrivia        } from "typescript/unstable/ast/scanner"                     ;
+import type { Node, SourceFile          } from "typescript/unstable/ast"                         ;
+import      { createScanner, skipTrivia } from "typescript/unstable/ast/scanner"                 ;
 
-import type { DetectedRow, RowBoundary         } from "@/engine/languages/typescript/03_detect/rows.ts" ;
+import type { DetectedRow, RowBoundary  } from "@/engine/languages/typescript/03_detect/rows.ts" ;
 
 /** Returns the token position only if only whitespace lies between from and the token; undefined with comments or ASI. */
 export function tokenAfter(source: SourceFile, from: number, token: string): number | undefined {

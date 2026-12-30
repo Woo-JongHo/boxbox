@@ -11,9 +11,9 @@ import      { join, resolve   } from "node:path" ;
 const script = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts");
 
 function format(rows: string[]) {
-	const root   = mkdtempSync(join(tmpdir(), "jsx-grid-"))                        ;
-	const file   = join(root, "sample.tsx")                                        ;
-	const source = ["const view = <section>", ...rows, "</section>;"].join("\r\n") ;
+	const root   = mkdtempSync(join(tmpdir(), "jsx-grid-"));
+	const file   = join(root, "sample.tsx");
+	const source = ["const view = <section>", ...rows, "</section>;"].join("\r\n");
 	try {
 		writeFileSync(file, source);
 		for (const mode of [["--write"], []]) {

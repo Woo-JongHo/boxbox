@@ -1,9 +1,9 @@
-import { expect, test } from "bun:test";
-import { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts";
-import { createHash } from "node:crypto";
+import      { expect, test           } from "bun:test"                             ;
+import      { runDynamicSessionEvent } from "@/engine/workflow/session/dynamic.ts" ;
+import      { createHash             } from "node:crypto"                          ;
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import      { tmpdir                 } from "node:os"                              ;
+import      { join, resolve          } from "node:path"                            ;
 
 const cli  = resolve(import.meta.dir, "../product/packages/cli/entry.ts")      ;
 const hash = (path: string) => createHash("sha256").update(path).digest("hex") ;
@@ -14,11 +14,11 @@ function fixture() {
 	const data = join        (base, "plugin-data"                                     ) ;
 	mkdirSync(root);
 	mkdirSync(data);
-	const session   = "dynamic-fixture"                                                                                                                                                                           ;
-	const directory = (project: string) => join(data, "hooks", hash(project).slice(0, 16), hash(session))                                                                                                         ;
-	const baseline  = (project: string) => join(directory(project), "baseline.json")                                                                                                                              ;
-	const env       = { ...process.env, BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", PLUGIN_DATA: data, CLAUDE_PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: "", XDG_CONFIG_HOME: join(base, "config") }                ;
-	const command   = (cwd: string, args: string[], overrides: NodeJS.ProcessEnv = {}) => Bun.spawnSync([process.execPath, cli, ...args], { cwd, env: { ...env, ...overrides }, stdout: "pipe", stderr: "pipe" }) ;
+	const session   = "dynamic-fixture";
+	const directory = (project: string) => join(data, "hooks", hash(project).slice(0, 16), hash(session));
+	const baseline  = (project: string) => join(directory(project), "baseline.json");
+	const env       = { ...process.env, BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", PLUGIN_DATA: data, CLAUDE_PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: "", XDG_CONFIG_HOME: join(base, "config") };
+	const command   = (cwd: string, args: string[], overrides: NodeJS.ProcessEnv = {}) => Bun.spawnSync([process.execPath, cli, ...args], { cwd, env: { ...env, ...overrides }, stdout: "pipe", stderr: "pipe" });
 	const hook = (mode: string, cwd: string, extra: object = {}, overrides: NodeJS.ProcessEnv = {}) => {
 		const events: Record<string, string> = { session: "SessionStart", pre: "PreToolUse", post: "PostToolUse", stop: "Stop", approval: "UserPromptSubmit" };
 		const run = Bun.spawnSync([process.execPath, cli, "hook", mode, "--dynamic"], {
@@ -28,19 +28,19 @@ function fixture() {
 		expect(run.exitCode).toBe(0);
 		return JSON.parse(run.stdout.toString());
 	};
-	const receipts = (project: string) => readdirSync(directory(project)).filter(file => /^\d+-[0-9a-f-]+\.json$/u.test(file)).sort().map(file => JSON.parse(readFileSync(join(directory(project), file), "utf8"))) ;
-	const repo     = (name: string) => { const project = join(root, name); mkdirSync(project); mkdirSync(join(project, ".git")); return project; }                                                                  ;
+	const receipts = (project: string) => readdirSync(directory(project)).filter(file => /^\d+-[0-9a-f-]+\.json$/u.test(file)).sort().map(file => JSON.parse(readFileSync(join(directory(project), file), "utf8")));
+	const repo     = (name: string) => { const project = join(root, name); mkdirSync(project); mkdirSync(join(project, ".git")); return project; };
 	return { base, root, data, baseline, directory, hook, command, receipts, repo };
 }
 
 test("lightweight start and read-only tools never capture unrelated sources; direct patch captures exact first-before state across projects", () => {
 	const f = fixture();
 	try {
-		const a        = f.repo("a")                                  ;
-		const b        = f.repo("b")                                  ;
-		const original = "const a = 1;\nconst b = 2;\nconst c = 3;\n" ;
-		const existing = join(a, "existing.ts")                       ;
-		const added    = join(b, "created.ts")                        ;
+		const a        = f.repo("a");
+		const b        = f.repo("b");
+		const original = "const a = 1;\nconst b = 2;\nconst c = 3;\n";
+		const existing = join(a, "existing.ts");
+		const added    = join(b, "created.ts");
 		writeFileSync(existing, original);
 		writeFileSync(join(a, "unrelated.ts"), "const unrelated = 99;\n");
 		const start = f.hook("session", f.root);
@@ -91,11 +91,11 @@ test("read-only pipelines and quoted glob patterns complete without hook warning
 test("a fresh profile automatically aligns and rechecks an ordinary edit without a skill or mode command", () => {
 	const f = fixture();
 	try {
-		const root  = f.repo("fresh")                                                                ;
-		const env   = { BOXBOX_MODE: "" }                                                            ;
-		const file  = join(root, "sample.ts")                                                        ;
-		const edit  = { tool_name: "Write", tool_use_id: "normal", tool_input: { file_path: file } } ;
-		const start = f.hook("session", root, {}, env).hookSpecificOutput.additionalContext          ;
+		const root  = f.repo("fresh");
+		const env   = { BOXBOX_MODE: "" };
+		const file  = join(root, "sample.ts");
+		const edit  = { tool_name: "Write", tool_use_id: "normal", tool_input: { file_path: file } };
+		const start = f.hook("session", root, {}, env).hookSpecificOutput.additionalContext;
 		expect(start).toContain("Mode auto");
 		const prompt = f.hook("approval", root, { prompt: "Create a settings module" }, env);
 		expect(prompt.hookSpecificOutput.additionalContext).toContain("Handle routine BoxBox steps yourself");
@@ -120,13 +120,13 @@ test("a fresh profile automatically aligns and rechecks an ordinary edit without
 test("Auto preserves Quiet and unapproved JSON but aligns approved Python without a preview prompt", () => {
 	const f = fixture();
 	try {
-		const root  = f.repo("app")                                                                 ;
-		const auto  = { BOXBOX_MODE: "auto" }                                                       ;
-		const start = f.hook("session", root, {}, auto)                                             ;
-		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
+		const root  = f.repo("app");
+		const auto  = { BOXBOX_MODE: "auto" };
+		const start = f.hook("session", root, {}, auto);
+		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]!;
 		const save = (name: string, source: string) => {
-			const file = join(root, name)                                                           ;
-			const edit = { tool_name: "Write", tool_use_id: name, tool_input: { file_path: file } } ;
+			const file = join(root, name);
+			const edit = { tool_name: "Write", tool_use_id: name, tool_input: { file_path: file } };
 			f.hook("pre", root, edit, auto);
 			writeFileSync(file, source);
 			return f.hook("post", root, edit, auto);
@@ -154,12 +154,12 @@ test("Auto preserves Quiet and unapproved JSON but aligns approved Python withou
 test("Auto chooses groups from the current direct edit, not the whole file or cumulative session diff", () => {
 	const f = fixture();
 	try {
-		const root   = f.repo("repeat")                     ;
-		const auto   = { BOXBOX_MODE: "auto" }              ;
-		const file   = join(root, "groups.ts")              ;
-		const first  = "const a = 1;\nconst longer = 2;\n"  ;
-		const gap    = "\nfunction keep() {}\n\n"           ;
-		const second = "const b = 3;\nconst biggest = 4;\n" ;
+		const root   = f.repo("repeat");
+		const auto   = { BOXBOX_MODE: "auto" };
+		const file   = join(root, "groups.ts");
+		const first  = "const a = 1;\nconst longer = 2;\n";
+		const gap    = "\nfunction keep() {}\n\n";
+		const second = "const b = 3;\nconst biggest = 4;\n";
 		writeFileSync(file, first + gap + second);
 		f.hook("session", root, {}, auto);
 		const save = (id: string, source: string) => {
@@ -185,9 +185,9 @@ test("Auto refuses writes without a matching pre-tool event or when a formatter 
 		const auto   = { BOXBOX_MODE: "auto" }             ;
 		const source = "const a = 1;\nconst longer = 2;\n" ;
 		for (const scenario of ["missing", "mismatched", "formatter", "prettier"]) {
-			const root = f.repo(scenario)                                                               ;
-			const file = join(root, "sample.ts")                                                        ;
-			const edit = { tool_name: "Write", tool_use_id: scenario, tool_input: { file_path: file } } ;
+			const root = f.repo(scenario);
+			const file = join(root, "sample.ts");
+			const edit = { tool_name: "Write", tool_use_id: scenario, tool_input: { file_path: file } };
 			if (scenario === "formatter") {
 				mkdirSync(join(root, ".boxbox"));
 				writeFileSync(join(root, ".boxbox", "config.json"), JSON.stringify({
@@ -211,15 +211,15 @@ test("new non-Git nested files keep the pre-tool scope and missing pre-tool cove
 	const f = fixture();
 	try {
 		f.hook("session", f.root);
-		const file  = join(f.root, "new", "nested", "sample.py")                                    ;
-		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } } ;
+		const file  = join(f.root, "new", "nested", "sample.py");
+		const write = { tool_name: "Write", tool_use_id: "write", tool_input: { file_path: file } };
 		f.hook("pre", f.root, write);
 		mkdirSync(join(f.root, "new", "nested"), { recursive: true });
 		writeFileSync(file, "a = 1\nlonger = 22\nmid = 333\n");
 		f.hook("post", f.root, write);
 		expect(f.receipts(f.root).at(-1)?.files).toEqual(["new/nested/sample.py"]);
-		const missed   = { tool_name: "Write", tool_use_id: "missed", tool_input: { file_path: join(f.root, "unobserved.py") } } ;
-		const response = f.hook("post", f.root, missed)                                                                          ;
+		const missed   = { tool_name: "Write", tool_use_id: "missed", tool_input: { file_path: join(f.root, "unobserved.py") } };
+		const response = f.hook("post", f.root, missed);
 		expect(response.hookSpecificOutput.additionalContext).toContain("coverage is incomplete");
 		f.hook("pre", f.root, missed);
 		writeFileSync(join(f.root, "unobserved.py"), "x = 1\n");
@@ -259,11 +259,11 @@ test("arbitrary parent shell does not scan unrelated projects and reports incomp
 test("dynamic project workflow selection and trusted guide intent work without a launch baseline", () => {
 	const f = fixture();
 	try {
-		const a     = f.repo("a")                                                                   ;
-		const b     = f.repo("b")                                                                   ;
-		const auto  = { BOXBOX_MODE: "auto" }                                                       ;
-		const start = f.hook("session", f.root, {}, auto)                                           ;
-		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
+		const a     = f.repo("a");
+		const b     = f.repo("b");
+		const auto  = { BOXBOX_MODE: "auto" };
+		const start = f.hook("session", f.root, {}, auto);
+		const key   = /hooks workflow (\S+)/u.exec(start.hookSpecificOutput.additionalContext)![1]!;
 		expect(f.command(a, ["hooks", "workflow", key, "align"], auto).exitCode).toBe(0      ) ;
 		expect(f.command(b, ["hooks", "workflow", key, "quiet"], auto).exitCode).toBe(0      ) ;
 		expect(readFileSync(join(f.directory(a), "workflow"), "utf8")          ).toBe("align") ;
@@ -282,13 +282,13 @@ test("dynamic project workflow selection and trusted guide intent work without a
 test("dynamic approval reply from parent consumes only matching project consent", () => {
 	const f = fixture();
 	try {
-		const a      = f.repo("a")                                       ;
-		const b      = f.repo("b")                                       ;
-		const source = "const a=1;\nconst longerName=2;\nconst mid=3;\n" ;
+		const a      = f.repo("a");
+		const b      = f.repo("b");
+		const source = "const a=1;\nconst longerName=2;\nconst mid=3;\n";
 		for (const project of [a, b]) writeFileSync(join(project, "sample.ts"), source);
-		const start = f.hook("session", f.root)                                                                                       ;
-		const key   = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start.hookSpecificOutput.additionalContext)![1]! ;
-		const rule  = "v1|typescript|SourceFile|declaration-values|equals>semicolon"                                                  ;
+		const start = f.hook("session", f.root);
+		const key   = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(start.hookSpecificOutput.additionalContext)![1]!;
+		const rule  = "v1|typescript|SourceFile|declaration-values|equals>semicolon";
 		const open = (project: string) => {
 			const result = f.command(project, ["approval-preview", "--file", "sample.ts", "--key", rule, "--session", key, "--json"]);
 			expect(result.exitCode).toBe(0);
@@ -354,10 +354,10 @@ test("launch scope off does not disable an enabled nested project", () => {
 test("direct agent edits report verified ranges without exposing source by default", () => {
 	const f = fixture();
 	try {
-		const project = f.repo("author")                                                            ;
-		const file    = join(project, "sample.py")                                                  ;
-		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "" }                           ;
-		const tool    = { tool_name: "Write", tool_use_id: "new", tool_input: { file_path: file } } ;
+		const project = f.repo("author");
+		const file    = join(project, "sample.py");
+		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "" };
+		const tool    = { tool_name: "Write", tool_use_id: "new", tool_input: { file_path: file } };
 		f.hook("session", project, {}, env);
 		f.hook("pre", project, tool, env);
 		writeFileSync(file, "value = 12345\n");
@@ -378,10 +378,10 @@ test("direct agent edits report verified ranges without exposing source by defau
 test("a tracked first edit compares actual pre-tool and saved bytes", () => {
 	const f = fixture();
 	try {
-		const project = f.repo("tracked")                                                           ;
-		const file    = join(project, "sample.py")                                                  ;
-		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "1" }                          ;
-		const tool    = { tool_name: "Edit", tool_use_id: "edit", tool_input: { file_path: file } } ;
+		const project = f.repo("tracked");
+		const file    = join(project, "sample.py");
+		const env     = { BOXBOX_MODE: "auto", BOXBOX_SHOW_EXCERPTS: "1" };
+		const tool    = { tool_name: "Edit", tool_use_id: "edit", tool_input: { file_path: file } };
 		writeFileSync(file, "value = 1\n");
 		expect(Bun.spawnSync(["git", "init", "-q"], { cwd: project }).exitCode).toBe(0);
 		expect(Bun.spawnSync(["git", "add", "sample.py"], { cwd: project }).exitCode).toBe(0);
@@ -399,10 +399,10 @@ test("a tracked first edit compares actual pre-tool and saved bytes", () => {
 test("a tracked deletion reports original lines without exposing removed text by default", () => {
 	const f = fixture();
 	try {
-		const project = f.repo("deletion")                                                            ;
-		const file    = join(project, "sample.py")                                                    ;
-		const env     = { BOXBOX_MODE: "refactor", BOXBOX_SHOW_EXCERPTS: "" }                         ;
-		const edit    = { tool_name: "Edit", tool_use_id: "remove", tool_input: { file_path: file } } ;
+		const project = f.repo("deletion");
+		const file    = join(project, "sample.py");
+		const env     = { BOXBOX_MODE: "refactor", BOXBOX_SHOW_EXCERPTS: "" };
+		const edit    = { tool_name: "Edit", tool_use_id: "remove", tool_input: { file_path: file } };
 		writeFileSync(file, "keep = 1\nremove_me = 98765\n");
 		expect(Bun.spawnSync(["git", "init", "-q"], { cwd: project }).exitCode).toBe(0);
 		expect(Bun.spawnSync(["git", "add", "sample.py"], { cwd: project }).exitCode).toBe(0);
@@ -477,10 +477,10 @@ test("an expired Stop budget defers the warning to the next prompt exactly once"
 test("a read batch stays quiet but a shell redirect is inspected without auto-writing or logging arguments", () => {
 	const f = fixture();
 	try {
-		const project = f.repo("shell")                                   ;
-		const file    = join(project, "sample.ts")                        ;
-		const marker  = join(f.directory(project), "coverage-incomplete") ;
-		const env     = { BOXBOX_MODE: "auto" }                           ;
+		const project = f.repo("shell");
+		const file    = join(project, "sample.ts");
+		const marker  = join(f.directory(project), "coverage-incomplete");
+		const env     = { BOXBOX_MODE: "auto" };
 		f.hook("session", project, {}, env);
 		const read = { tool_name: "Bash", tool_use_id: "query", tool_input: { command: "pwd\ngit status --short" } };
 		f.hook("pre", project, read, env);
@@ -513,8 +513,8 @@ test("dynamic prompts and mode JSON agree on optional conversation without chang
 			["invalid",  "normal",   "state the goal and next step"],
 		] as const;
 		for (const [value, level, phrase] of cases) {
-			const env = { BOXBOX_COMMUNICATION: value };
-			const mode = f.command(f.root, ["mode", "--json"], env);
+			const env  = { BOXBOX_COMMUNICATION: value }            ;
+			const mode = f.command(f.root, ["mode", "--json"], env) ;
 			expect(JSON.parse(mode.stdout.toString())).toMatchObject({ mode: "check", communication: level });
 
 			const start    = f.hook("session", f.root, {}, env);
@@ -523,11 +523,11 @@ test("dynamic prompts and mode JSON agree on optional conversation without chang
 			expect(start.systemMessage).toBeUndefined();
 			expect(start.hookSpecificOutput.additionalContext).not.toContain(phrase);
 			expect(prompt.systemMessage).toBeUndefined();
-			expect(guidance.split(phrase)).toHaveLength(2);
-			expect(guidance).toContain("without rewriting source");
-			expect(guidance).toContain("Never repeat a plan");
-			expect(guidance.includes("one verified example")).toBe(["detailed", "learning"].includes(level));
-			expect(guidance.includes("Finish once")).toBe(level !== "silent");
+			expect(guidance.split(phrase)                   ).toHaveLength(2                                       ) ;
+			expect(guidance                                 ).toContain   ("without rewriting source"              ) ;
+			expect(guidance                                 ).toContain   ("Never repeat a plan"                   ) ;
+			expect(guidance.includes("one verified example")).toBe        (["detailed", "learning"].includes(level)) ;
+			expect(guidance.includes("Finish once")         ).toBe        (level !== "silent"                      ) ;
 		}
 		const followup = f.hook("approval", f.root, { prompt: "계속해 줘" }, { BOXBOX_COMMUNICATION: "normal" });
 		expect(followup.systemMessage).toBeUndefined();

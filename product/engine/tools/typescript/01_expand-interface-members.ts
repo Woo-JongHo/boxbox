@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
-import      { readFileSync, writeFileSync    } from "node:fs"                                                   ;
-import      { relative                       } from "node:path"                                                 ;
+import      { readFileSync, writeFileSync    } from "node:fs"                                                    ;
+import      { relative                       } from "node:path"                                                  ;
 
-import      { isInterfaceDeclaration         } from "typescript/unstable/ast"                                   ;
-import type { Node, SourceFile               } from "typescript/unstable/ast"                                   ;
+import      { isInterfaceDeclaration         } from "typescript/unstable/ast"                                    ;
+import type { Node, SourceFile               } from "typescript/unstable/ast"                                    ;
 
 import      { loadSourceFile, repositoryFile } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 

@@ -15,9 +15,9 @@ import      {
               isObjectLiteralExpression      ,
               isSourceFile                   ,
                                                } from "typescript/unstable/ast"                                   ;
-import type { Node, SourceFile as TsSourceFile } from "typescript/unstable/ast"                                   ;
+import type { Node, SourceFile as TsSourceFile } from "typescript/unstable/ast"                                    ;
 
-import      { boundaryAxesOf                   } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"      ;
+import      { boundaryAxesOf                   } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"     ;
 import      { loadSourceFile                   } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 interface RowContainer {

@@ -1,26 +1,26 @@
-import { sourceReport } from "@/engine/pipeline/08_report.ts";
-import      { inspectFile                              } from "@/engine/pipeline/03_detect.ts"                        ;
-import      { sep                                      } from "node:path"                                             ;
-import      { evaluateDetected                         } from "@/engine/rules/registry/registry.ts"                   ;
+import      { sourceReport              } from "@/engine/pipeline/08_report.ts"                                  ;
+import      { inspectFile               } from "@/engine/pipeline/03_detect.ts"                                  ;
+import      { sep                       } from "node:path"                                                       ;
+import      { evaluateDetected          } from "@/engine/rules/registry/registry.ts"                             ;
 import      {
               detectFormatters                       ,
               formatterAffects                       ,
               formatterConfigured                    ,
               formatterWarning
                                                        } from "@/engine/operations/formatter-detection.ts"            ;
-import      { runFormatPipeline                        } from "@/engine/pipeline/run.ts"                     ;
-import type { FormatPipelineResult                     } from "@/engine/pipeline/run.ts"                     ;
-import      { runProjectCommand                        } from "@/engine/workflow/project-files.ts"                    ;
-import type { ProjectExitCode                          } from "@/engine/workflow/project-files.ts"                    ;
-import      { axisExpectation, baseAxis                } from "@/engine/inspection/measurement/axis-expectations.ts"  ;
-import      { validateSyntax                           } from "@/engine/pipeline/02_parse.ts"                         ;
-import type { SyntaxValidation                         } from "@/engine/contracts/language.ts"                         ;
-import      { resolveConfig                            } from "@/engine/operations/config.ts"                         ;
-import type { FileResult                               } from "@/engine/contracts/file-result.ts"                     ;
-import      { PYTHON_AXIS_NOTES                        } from "@/engine/languages/python/03_detect/vocabulary.ts"  ;
-import      { normalizeAxis                            } from "@/engine/inspection/grouping/signature.ts"             ;
-import      { TYPE_SCRIPT_IMPORT_AXES                  } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
-import      { AXIS_NOTES                               } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"   ;
+import      { runFormatPipeline         } from "@/engine/pipeline/run.ts"                                        ;
+import type { FormatPipelineResult      } from "@/engine/pipeline/run.ts"                                        ;
+import      { runProjectCommand         } from "@/engine/workflow/project-files.ts"                              ;
+import type { ProjectExitCode           } from "@/engine/workflow/project-files.ts"                              ;
+import      { axisExpectation, baseAxis } from "@/engine/inspection/measurement/axis-expectations.ts"            ;
+import      { validateSyntax            } from "@/engine/pipeline/02_parse.ts"                                   ;
+import type { SyntaxValidation          } from "@/engine/contracts/language.ts"                                  ;
+import      { resolveConfig             } from "@/engine/operations/config.ts"                                   ;
+import type { FileResult                } from "@/engine/contracts/file-result.ts"                               ;
+import      { PYTHON_AXIS_NOTES         } from "@/engine/languages/python/03_detect/vocabulary.ts"               ;
+import      { normalizeAxis             } from "@/engine/inspection/grouping/signature.ts"                       ;
+import      { TYPE_SCRIPT_IMPORT_AXES   } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
+import      { AXIS_NOTES                } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"           ;
 import      {
               PipelineError                          ,
               approvalRecovery                       ,
@@ -29,10 +29,10 @@ import      {
               operationRecovery                      ,
               resultRecovery
                                                        } from "@/engine/results/recovery.ts"                          ;
-import type { RecoveryReport                           } from "@/engine/results/recovery.ts"                          ;
-import type { FileWorkflowRequest                      } from "@/engine/workflow/file-request.ts"                     ;
-import      { authoringReadiness                       } from "@/engine/results/authoring-readiness.ts"               ;
-import      { CommandError, messageOf                  } from "@/engine/workflow/file-request.ts"                     ;
+import type { RecoveryReport            } from "@/engine/results/recovery.ts"                                    ;
+import type { FileWorkflowRequest       } from "@/engine/workflow/file-request.ts"                               ;
+import      { authoringReadiness        } from "@/engine/results/authoring-readiness.ts"                         ;
+import      { CommandError, messageOf   } from "@/engine/workflow/file-request.ts"                               ;
 import      { approvalContext, preparedPipelineContext } from "@/engine/rules/approval/approval-context.ts"           ;
 
 function alignmentNext(syntax: SyntaxValidation, result: FileResult, total: number, approved: number): string {

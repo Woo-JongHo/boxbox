@@ -28,8 +28,8 @@ import      { tmpdir                 } from "node:os"                           
 import type { FileResult             } from "@/engine/contracts/file-result.ts"                 ;
 import      { acquireProcessLock     } from "@/engine/changes/process-lock.ts"                  ;
 
-const excluded = new Set([".git", ".boxbox", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"])                                                              ;
-const code     = new Set([...sessionExtensions, ".js", ".jsx", ".mjs", ".cjs", ".java", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".swift", ".kt", ".yaml", ".yml", ".sh"]) ;
+const excluded = new Set([".git", ".boxbox", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"]);
+const code     = new Set([...sessionExtensions, ".js", ".jsx", ".mjs", ".cjs", ".java", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".swift", ".kt", ".yaml", ".yml", ".sh"]);
 
 export type Snapshot   = Record<string, string>                              ;
 export type Inspection = (root: string, file: string) => Promise<FileResult> ;
@@ -152,9 +152,9 @@ function advisoryStatusLock(args: readonly string[], root: string, json: boolean
 }
 
 export function loadLatestRun(directory: string, io: RunReceiptIO = runReceiptIO): { runs: number; latest: RunRecord | null } {
-	const names                   = io.list(directory).filter(name => /^[a-f0-9-]+\.json$/.test(name)) ;
-	let latestPath: string | null = null                                                               ;
-	let latestStartedAt           = ""                                                                 ;
+	const names                   = io.list(directory).filter(name => /^[a-f0-9-]+\.json$/.test(name));
+	let latestPath: string | null = null;
+	let latestStartedAt           = "";
 	for (const name of names) {
 		const path = join(directory, name);
 		if (!io.isSafeFile(path)) throw new Error("Unsafe evidence file");
@@ -173,9 +173,9 @@ export function loadLatestRun(directory: string, io: RunReceiptIO = runReceiptIO
 }
 
 function options(args: readonly string[], run: boolean) {
-	const separator = args.indexOf("--")                              ;
-	const flags     = separator < 0 ? args : args.slice(0, separator) ;
-	const command   = separator < 0 ? [] : args.slice(separator + 1)  ;
+	const separator = args.indexOf("--");
+	const flags     = separator < 0 ? args : args.slice(0, separator);
+	const command   = separator < 0 ? [] : args.slice(separator + 1);
 
 	let root = ""    ;
 	let json = false ;
@@ -222,13 +222,13 @@ export function snapshotSelected(root: string, files: readonly string[], deadlin
 const engineScratch = /^\.boxbox-(?:stage|layout\.(?:before|after))\.[1-9]\d*\.[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\..+$/u;
 
 export function snapshot(
-	root: string,
-	prefix = "",
-	result: Snapshot = {},
-	ignored: string[] = [],
-	excludedDirectories: ReadonlySet<string> = new Set(),
-	projectOnly = false,
-	deadline = Infinity
+	root                : string                          ,
+	prefix                                    = ""        ,
+	result              : Snapshot            = {}        ,
+	ignored             : string[]            = []        ,
+	excludedDirectories : ReadonlySet<string> = new Set() ,
+	projectOnly                               = false     ,
+	deadline                                  = Infinity
 ): Snapshot {
 	for (const entry of readdirSync(join(root, prefix), { withFileTypes: true })) {
 		if (Date.now() >= deadline) throw new SnapshotTimeout();
@@ -297,17 +297,17 @@ async function execute(command: readonly string[], root: string, json: boolean):
 
 function emit(value: Record<string, unknown>, json: boolean): void {
 	if (json) { console.log(JSON.stringify(value)); return; }
-	const latest = value.latest && typeof value.latest === "object" ? value.latest as Record<string, unknown> : value ;
-	const count  = (key: string) => Array.isArray(latest[key]) ? latest[key].length : 0                               ;
+	const latest = value.latest && typeof value.latest === "object" ? value.latest as Record<string, unknown> : value;
+	const count  = (key: string) => Array.isArray(latest[key]) ? latest[key].length : 0;
 	console.log(`boxbox ${value.command}: ${value.state}; run=${latest.runId ?? "none"}; checked=${count("checked")}; changed=${count("changed")}`);
 	if (latest.runId) console.log(`receipt: ${join(String(value.root), ".boxbox/runs", `${latest.runId}.json`)}`);
 }
 
 export async function guardedRun(
-	args: readonly string[],
-	preflight: Preflight,
-	inspect: Inspection,
-	engineVersion: string
+	args          : readonly string[] ,
+	preflight     : Preflight         ,
+	inspect       : Inspection        ,
+	engineVersion : string
 ): Promise<number> {
 	const { root, json, command } = options(args, true);
 	const directory = runDirectory(root) ;

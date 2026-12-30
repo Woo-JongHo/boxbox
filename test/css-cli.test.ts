@@ -13,9 +13,9 @@ import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registr
 import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"    ;
 import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts" ;
 
-const repository           = resolve(import.meta.dir, "..")                     ;
-const cli                  = resolve(repository, "product/packages/cli/cli.ts") ;
-const workspaces: string[] = []                                                 ;
+const repository           = resolve(import.meta.dir, "..");
+const cli                  = resolve(repository, "product/packages/cli/cli.ts");
+const workspaces: string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
@@ -46,14 +46,14 @@ function enableCss(root: string): void {
 
 function approveCss(root: string): void {
 	enableCss(root);
-	const directory     = join(root, ".boxbox"       )                                            ;
-	const docs          = join(directory, "docs"      )                                           ;
-	const document      = "# Test rules\n\n## CSS declarations\nIsolated CLI fixture approval.\n" ;
-	const before        = ".a {\n  a: 1;\n  longer: 2;\n  mid: 3;\n}"                             ;
-	const after         = ".a {\n  a      : 1;\n  longer : 2;\n  mid    : 3;\n}"                  ;
-	const counterBefore = ".a { custom: value; }"                                                 ;
-	const counterAfter  = ".a { custom   : value; }"                                              ;
-	const key           = lookupKeyOf("css", "rule", "css-declaration", ["colon"])                ;
+	const directory     = join(root, ".boxbox"       );
+	const docs          = join(directory, "docs"      );
+	const document      = "# Test rules\n\n## CSS declarations\nIsolated CLI fixture approval.\n";
+	const before        = ".a {\n  a: 1;\n  longer: 2;\n  mid: 3;\n}";
+	const after         = ".a {\n  a      : 1;\n  longer : 2;\n  mid    : 3;\n}";
+	const counterBefore = ".a { custom: value; }";
+	const counterAfter  = ".a { custom   : value; }";
+	const key           = lookupKeyOf("css", "rule", "css-declaration", ["colon"]);
 	const example = (id: string, input: string, output: string, verdict: "after-better" | "bad") => ({
 		schemaVersion: 1, id, status: "approved", versions: APPROVAL_VERSIONS, language: "css", regime: "table", patterns: ["DEFINE"], rules: ["test-css-declarations"],
 		before: input, after: output, contentHash: contentHashOf(input, output), verdict, asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, approvedBy: "test-fixture", date: "2026-12-02",
@@ -74,8 +74,8 @@ function approveCss(root: string): void {
 }
 
 test("CSS check uses the native parser and reports declaration separator columns", () => {
-	const root   = workspace()                                                         ;
-	const source = ".card {\n  display: grid;\n  gap: 0.75rem;\n  padding: 1rem;\n}\n" ;
+	const root   = workspace();
+	const source = ".card {\n  display: grid;\n  gap: 0.75rem;\n  padding: 1rem;\n}\n";
 	enableCss(root);
 	writeFileSync(join(root, "card.css"), source);
 
@@ -92,10 +92,10 @@ test("CSS check uses the native parser and reports declaration separator columns
 });
 
 test("CSS align refuses without approval, then previews, writes and reaches a fixed point with isolated approval fixtures", () => {
-	const root   = workspace()                                                                ;
-	const target = join(root, "card.css")                                                     ;
-	const before = ".card {\n  display: grid;\n  gap: 0.75rem;\n  padding: 1rem;\n}\n"        ;
-	const after  = ".card {\n  display : grid;\n  gap     : 0.75rem;\n  padding : 1rem;\n}\n" ;
+	const root   = workspace();
+	const target = join(root, "card.css");
+	const before = ".card {\n  display: grid;\n  gap: 0.75rem;\n  padding: 1rem;\n}\n";
+	const after  = ".card {\n  display : grid;\n  gap     : 0.75rem;\n  padding : 1rem;\n}\n";
 	enableCss(root);
 	writeFileSync(target, before);
 
@@ -142,22 +142,22 @@ test("CSS syntax errors are refused without guessed groups or writes", () => {
 });
 
 test("CSS approval preview binds one rule context to the original bytes and an affirmative host reply still requires proof", () => {
-	const root        = workspace()                                                                                                                                   ;
-	const data        = workspace()                                                                                                                                   ;
-	const environment = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") } ;
-	const key         = lookupKeyOf("css", "rule", "css-declaration", ["colon"])                                                                                      ;
-	const file        = "mixed.css"                                                                                                                                   ;
-	const target      = join(root, file)                                                                                                                              ;
-	const source      = readFileSync(new URL("fixtures/css/tables.css", import.meta.url))                                                                             ;
-	const sourceHash  = `sha256:${createHash("sha256").update(source).digest("hex")}`                                                                                 ;
+	const root        = workspace();
+	const data        = workspace();
+	const environment = { BOXBOX_MODE: "check", BOXBOX_UPDATE_CHECK: "0", CLAUDE_PLUGIN_DATA: data, CLAUDE_PROJECT_DIR: root, XDG_CONFIG_HOME: join(data, "config") };
+	const key         = lookupKeyOf("css", "rule", "css-declaration", ["colon"]);
+	const file        = "mixed.css";
+	const target      = join(root, file);
+	const source      = readFileSync(new URL("fixtures/css/tables.css", import.meta.url));
+	const sourceHash  = `sha256:${createHash("sha256").update(source).digest("hex")}`;
 	enableCss(root);
 	writeFileSync(target, source);
 
-	const hook    = (mode: string, input: object) => invoke(root, ["hook", mode], environment, { session_id: "css-review", cwd: root, ...input }) ;
-	const start   = hook("session", { hook_event_name: "SessionStart" })                                                                          ;
-	const context = JSON.parse(start.stdout).hookSpecificOutput.additionalContext                                                                 ;
-	const session = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(context)![1]!                                                  ;
-	const preview = invoke(root, ["approval-preview", "--file", file, "--key", key, "--session", session, "--json"], environment)                 ;
+	const hook    = (mode: string, input: object) => invoke(root, ["hook", mode], environment, { session_id: "css-review", cwd: root, ...input });
+	const start   = hook("session", { hook_event_name: "SessionStart" });
+	const context = JSON.parse(start.stdout).hookSpecificOutput.additionalContext;
+	const session = /active session key is ([0-9a-f]{64}\.[a-zA-Z0-9_-]+)\./u.exec(context)![1]!;
+	const preview = invoke(root, ["approval-preview", "--file", file, "--key", key, "--session", session, "--json"], environment);
 	expect(preview.status).toBe(0);
 	const { delivery, pending, authorization } = JSON.parse(preview.stdout);
 	expect(pending).toBe(true);
@@ -197,8 +197,8 @@ test("CSS checks reject invalid UTF-8 and preserve the original bytes", () => {
 });
 
 test("CSS check reports unsupported custom properties without changing mixed source", () => {
-	const root   = workspace()                                                                       ;
-	const source = ".mixed {\n  --tone: red;\n  display: grid;\n  gap: 1rem;\n  padding: 2rem;\n}\n" ;
+	const root   = workspace();
+	const source = ".mixed {\n  --tone: red;\n  display: grid;\n  gap: 1rem;\n  padding: 2rem;\n}\n";
 	enableCss(root);
 	writeFileSync(join(root, "mixed.css"), source);
 

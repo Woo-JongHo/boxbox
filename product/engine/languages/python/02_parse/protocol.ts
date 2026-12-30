@@ -1,4 +1,4 @@
-import type { ResultGroup            } from "@/engine/contracts/file-result.ts"             ;
+import type { ResultGroup            } from "@/engine/contracts/file-result.ts"                ;
 import      { PYTHON_STRUCTURE_KINDS } from "@/engine/languages/python/03_detect/structure.ts" ;
 import      {
               PYTHON_ROW_KINDS      ,

@@ -1,10 +1,10 @@
-import      { CommandError, messageOf } from "@/engine/workflow/file-request.ts"           ;
-import type { CheckReport             } from "@/engine/workflow/check.ts"                  ;
-import type { formatFile              } from "@/engine/changes/writing/format-file.ts"     ;
-import type { guideFile               } from "@/engine/workflow/guide.ts"                  ;
-import type { SkippedAlignmentGroup   } from "@/engine/contracts/alignment.ts" ;
-import      { renderRecovery          } from "@/engine/results/recovery.ts"                ;
-import type { RecoveryReport          } from "@/engine/results/recovery.ts"                ;
+import      { CommandError, messageOf } from "@/engine/workflow/file-request.ts"       ;
+import type { CheckReport             } from "@/engine/workflow/check.ts"              ;
+import type { formatFile              } from "@/engine/changes/writing/format-file.ts" ;
+import type { guideFile               } from "@/engine/workflow/guide.ts"              ;
+import type { SkippedAlignmentGroup   } from "@/engine/contracts/alignment.ts"         ;
+import      { renderRecovery          } from "@/engine/results/recovery.ts"            ;
+import type { RecoveryReport          } from "@/engine/results/recovery.ts"            ;
 
 interface CommandErrorEnvelope {
 	readonly schemaVersion : 1                                                                                                                                                  ;
@@ -66,8 +66,8 @@ export function printCheck(report: CheckReport): void {
 	for (const fact of readiness.approvalFacts) {
 		if (fact.proofComplete) continue;
 
-		const ranges    = fact.locations.slice(0, 3).map(range => `L${range.startLine}-${range.endLine} ${range.kind}`) ;
-		const remaining = fact.locations.length - ranges.length                                                         ;
+		const ranges    = fact.locations.slice(0, 3).map(range => `L${range.startLine}-${range.endLine} ${range.kind}`);
+		const remaining = fact.locations.length - ranges.length;
 		console.log(`format: ${ranges.join(", ")}${remaining > 0 ? ` (+${remaining} groups)` : ""} ${fact.key}: ${fact.reasons.join(", ")}`);
 		for (const reason of fact.reasons) explained.add(reason);
 	}
@@ -110,8 +110,8 @@ export function printFormat(output: Awaited<ReturnType<typeof formatFile>>, dryR
 	const { command } = output;
 	console.log(`${command} file=${output.file} mode=${output.formatMode} dry-run=${dryRun} written=${output.written} formatter-changed=${output.formatterChanged} boxbox-changed=${output.boxboxChanged} fixed-point=${output.fixedPoint} approvals=${output.approvals.join(",")}`);
 	if (output.skippedGroups?.length) {
-		const groups   = output.skippedGroups                                                                                                ;
-		const examples = groups.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`) ;
+		const groups   = output.skippedGroups;
+		const examples = groups.slice(0, 3).map(group => `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`);
 		console.log(`skipped ${groups.length} group(s). ${examples.join("; ")}`);
 		if (output.recovery) console.log(renderRecovery(output.recovery));
 	}

@@ -8,15 +8,15 @@ import      {
               rmSync                                    ,
               writeFileSync                             ,
                                                           } from "node:fs"                                      ;
-import      { tmpdir                                      } from "node:os"                                      ;
-import      { join, resolve                               } from "node:path"                                    ;
-import      { parserAvailable                             } from "@/engine/languages/python/02_parse/diagnostics.ts" ;
+import      { tmpdir          } from "node:os"                                           ;
+import      { join, resolve   } from "node:path"                                         ;
+import      { parserAvailable } from "@/engine/languages/python/02_parse/diagnostics.ts" ;
 
-const ROOT   = resolve(import.meta.dir, "..")                                                    ;
-const BUN    = process.execPath                                                                  ;
-const SCRIPT = join(ROOT, "product/engine/tools/python/02_align-tables.ts") ;
-const MODULE = join(ROOT, "product/engine/languages/python/02_parse/diagnostics.ts")                            ;
-const SOURCE = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8")                ;
+const ROOT   = resolve(import.meta.dir, "..");
+const BUN    = process.execPath;
+const SCRIPT = join(ROOT, "product/engine/tools/python/02_align-tables.ts");
+const MODULE = join(ROOT, "product/engine/languages/python/02_parse/diagnostics.ts");
+const SOURCE = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8");
 
 let scratch = "";
 
@@ -38,8 +38,8 @@ function fakePath(mode: string, tool = "python3"): string {
 }
 
 function runCompare(mode: string, timeoutMs = 60_000, language = "python", tool = "python3"): ReturnType<typeof Bun.spawnSync> {
-	const path    = fakePath(mode, tool)                                                                                                                                                                                                                                                          ;
-	const program = `import { compareParse } from ${JSON.stringify(MODULE)};\ntry { compareParse(${JSON.stringify(language)}, "a = 1\\n", "a  = 1\\n", { timeoutMs: ${timeoutMs} }); } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exit(7); }` ;
+	const path    = fakePath(mode, tool);
+	const program = `import { compareParse } from ${JSON.stringify(MODULE)};\ntry { compareParse(${JSON.stringify(language)}, "a = 1\\n", "a  = 1\\n", { timeoutMs: ${timeoutMs} }); } catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exit(7); }`;
 	return Bun.spawnSync([BUN, "-e", program], {
 		env    : { ...process.env, FAKE_MODE: mode, PATH: path, BOXBOX_REQUIRE_PARSERS: "0" } ,
 		stderr : "pipe"                                                                       ,
@@ -142,8 +142,8 @@ for (const fault of ["parse", "ast"] as const) test(`raw CLI preserves bytes whe
 	writeFileSync(executable, wrapper);
 	chmodSync(executable, 0o755);
 	writeFileSync(target, "a=1\nlonger=2\nthird=3\n");
-	const result = Bun.spawnSync([BUN, SCRIPT, "--file", target, "--write"], { cwd: directory, env: { ...process.env, PATH: directory, STAGE_LOG: log, FAIL_STAGE: fault }, stdout: "pipe", stderr: "pipe" }) ;
-	const calls  = readFileSync(log, "utf8").trim().split("\n")                                                                                                                                               ;
+	const result = Bun.spawnSync([BUN, SCRIPT, "--file", target, "--write"], { cwd: directory, env: { ...process.env, PATH: directory, STAGE_LOG: log, FAIL_STAGE: fault }, stdout: "pipe", stderr: "pipe" });
+	const calls  = readFileSync(log, "utf8").trim().split("\n");
 	expect(result.exitCode             ).not.toBe     (0                                                                                              ) ;
 	expect(calls[0]                    )    .toBe     ("analysis"                                                                                     ) ;
 	expect(calls                       )    .toContain(fault                                                                                          ) ;

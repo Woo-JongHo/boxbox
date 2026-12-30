@@ -1,11 +1,11 @@
-import      { describe, expect, test } from "bun:test"                                             ;
-import      { fileURLToPath          } from "node:url"                                             ;
-import      { readFileSync           } from "node:fs"                                              ;
-import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"         ;
-import      { maskSource             } from "@/engine/inspection/grouping/code-text.ts"            ;
-import      { PYTHON_ALIGNER         } from "@/engine/languages/python/04_plan/profile.ts"         ;
+import      { describe, expect, test } from "bun:test"                                     ;
+import      { fileURLToPath          } from "node:url"                                     ;
+import      { readFileSync           } from "node:fs"                                      ;
+import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { maskSource             } from "@/engine/inspection/grouping/code-text.ts"    ;
+import      { PYTHON_ALIGNER         } from "@/engine/languages/python/04_plan/profile.ts" ;
 import      { PYTHON_ANALYSIS_SCRIPT } from "@/engine/languages/python/02_parse/script.ts" ;
-import      { defineLanguageSuite    } from "./lang-harness.ts"                                    ;
+import      { defineLanguageSuite    } from "./lang-harness.ts"                            ;
 
 /** These legacy cases isolate import/comma visibility; assignment census has its own regressions. */
 function syntaxUnsupported(result: { readonly unsupported?: readonly { readonly line: number; readonly reason: string }[] }) {
@@ -13,9 +13,9 @@ function syntaxUnsupported(result: { readonly unsupported?: readonly { readonly 
 }
 
 test("nested comma rows, sibling imports and untyped parameters remain visibly unsupported", () => {
-	const file     = fileURLToPath(new URL("./fixtures/python/review-visibility.py", import.meta.url)) ;
-	const source   = readFileSync(file, "utf8")                                                        ;
-	const expected = [2, 3, 4, 8, 9, 10, 13, 14, 17, 18, 19]                                           ;
+	const file     = fileURLToPath(new URL("./fixtures/python/review-visibility.py", import.meta.url));
+	const source   = readFileSync(file, "utf8");
+	const expected = [2, 3, 4, 8, 9, 10, 13, 14, 17, 18, 19];
 	for (const ending of ["\n", "\r\n"]) {
 		const input  = source.replaceAll("\n", ending                                      ) ;
 		const result = alignSource      (input, PYTHON_ALIGNER, { minRows: 3, apply: true }) ;
@@ -73,8 +73,8 @@ test("bounded from-import rows and unsupported plain imports/comma rows remain v
 });
 
 test("multiline imports and CRLF comma rows expose bounded unsupported lines without edits", () => {
-	const source = 'from package import (\r\n    alpha,\r\n    beta,\r\n    gamma,\r\n)\r\n\r\nitems = [\r\n    first,\r\n    second,\r\n    third,\r\n    fourth\r\n]\r\n' ;
-	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                                         ;
+	const source = 'from package import (\r\n    alpha,\r\n    beta,\r\n    gamma,\r\n)\r\n\r\nitems = [\r\n    first,\r\n    second,\r\n    third,\r\n    fourth\r\n]\r\n';
+	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 	expect(syntaxUnsupported(result).map(row => row.line)).toEqual([1, 8, 9, 10]) ;
 	expect(result.output                                 ).toBe   (source       ) ;
 	expect(result.details                                ).toEqual([]           ) ;
@@ -86,15 +86,15 @@ test("dictionary unpacking inside a list remains invalid syntax rather than an u
 });
 
 test("unsupported reporting excludes strings, comments, short runs and recognized rows", () => {
-	const source = '# from package import name\ntext = "import os"\n\nitems = [\n    first,\n    second,\n]\n\nrows = [\n    ["a", 1],\n    ["longer", 2],\n    ["mid", 3],\n]\n\nh(\n    a=1,\n    longer=2,\n    mid=3,\n)\n' ;
-	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                                                                                             ;
+	const source = '# from package import name\ntext = "import os"\n\nitems = [\n    first,\n    second,\n]\n\nrows = [\n    ["a", 1],\n    ["longer", 2],\n    ["mid", 3],\n]\n\nh(\n    a=1,\n    longer=2,\n    mid=3,\n)\n';
+	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 	expect(syntaxUnsupported(result)).toEqual([]);
 	expect(result.tables).toBe(2);
 });
 
 test("unsupported candidates stay in their original AST owner and physical paragraph", () => {
-	const source = 'h(\n    first,\n    second,\n)\ng(\n    third,\n    fourth,\n)\n\nitems = [\n    alpha,\n    # section\n    beta,\n    gamma,\n]\n' ;
-	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                                     ;
+	const source = 'h(\n    first,\n    second,\n)\ng(\n    third,\n    fourth,\n)\n\nitems = [\n    alpha,\n    # section\n    beta,\n    gamma,\n]\n';
+	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 	expect(syntaxUnsupported(result)).toEqual([]);
 	expect(result.output).toBe(source);
 });
@@ -159,11 +159,11 @@ describe("python profile specific properties", () => {
 	});
 
 	test("the engine's own ten-field Python response is inspected as one dictionary", () => {
-		const lines   = PYTHON_ANALYSIS_SCRIPT.split("\n")                                                  ;
-		const first   = lines.findIndex(line => line.includes("'sourceLength'")) - 1                        ;
-		const last    = lines.findIndex(line => line.includes("'formatted'") && !line.includes("'owners'")) ;
-		const result  = align(PYTHON_ANALYSIS_SCRIPT)                                                       ;
-		const payload = result.details.find(table => table.startLine <= first && table.endLine >= last + 1) ;
+		const lines   = PYTHON_ANALYSIS_SCRIPT.split("\n");
+		const first   = lines.findIndex(line => line.includes("'sourceLength'")) - 1;
+		const last    = lines.findIndex(line => line.includes("'formatted'") && !line.includes("'owners'"));
+		const result  = align(PYTHON_ANALYSIS_SCRIPT);
+		const payload = result.details.find(table => table.startLine <= first && table.endLine >= last + 1);
 		expect(payload?.rows).toBe(10);
 		expect(payload?.axes).toEqual(["key", "colon", "value", "comma"]);
 	});
@@ -172,8 +172,8 @@ describe("python profile specific properties", () => {
 		{ name: "CRLF", indent: "    ", ending: "\r\n" },
 		{ name: "tab indentation", indent: "\t", ending: "\n" },
 	])("dictionary calls without a final comma preserve $name", ({ indent, ending }) => {
-		const source = ["data = {", `${indent}"a": len("x"),`, `${indent}"longer": [1, 2],`, `${indent}"mid": {"x": 3}`, "}"].join(ending) ;
-		const result = align(source)                                                                                                       ;
+		const source = ["data = {", `${indent}"a": len("x"),`, `${indent}"longer": [1, 2],`, `${indent}"mid": {"x": 3}`, "}"].join(ending);
+		const result = align(source);
 		expect(result.details                                                                )    .toMatchObject([{ rows: 3, axes: ["key", "colon", "value", "comma"] }]) ;
 		expect(result.output.split(ending)                                                   )    .toHaveLength (5                                                      ) ;
 		expect(result.output.split(ending)[3]                                                ).not.toEndWith    (","                                                    ) ;

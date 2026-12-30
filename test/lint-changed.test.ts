@@ -119,9 +119,9 @@ test("personal/runtime injection settings cannot enter checker subprocesses", ()
 });
 
 test("preparation rejects unavailable commits and a version that disagrees with the pinned source", () => {
-	const missing   = { ...config, checker: { ...config.checker, commit: "f".repeat(40) } } ;
-	const mismatch  = { ...config, checker: { ...config.checker, version: "0.0.5" } }       ;
-	const directory = join(scratch, "bad-version")                                          ;
+	const missing   = { ...config, checker: { ...config.checker, commit: "f".repeat(40) } };
+	const mismatch  = { ...config, checker: { ...config.checker, version: "0.0.5" } };
+	const directory = join(scratch, "bad-version");
 	mkdirSync(directory);
 
 	expect(() => prepareChecker(repository, directory, missing)).toThrow();
@@ -218,22 +218,22 @@ test("zero targets is explicit, and missing baselines or preparation failures st
 }, 180_000);
 
 test("local and CI commands fail then pass against identical commits, checker pins and input hashes", () => {
-	const root      = project()                                               ;
-	const harness   = join(repository, "development/harness/lint-changed.ts") ;
-	const base      = git(root, ["rev-parse", "HEAD"]).toString().trim()      ;
-	const eventPath = join(scratch, "command-event.json")                     ;
-	const summary   = join(scratch, "summary.md")                             ;
+	const root      = project();
+	const harness   = join(repository, "development/harness/lint-changed.ts");
+	const base      = git(root, ["rev-parse", "HEAD"]).toString().trim();
+	const eventPath = join(scratch, "command-event.json");
+	const summary   = join(scratch, "summary.md");
 	writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: base } } }));
 	for (const [source, exitCode] of [["a = 1\nlonger = 2\nmid = 3\n", 1], ["a      = 1\nlonger = 2\nmid    = 3\n", 0]] as const) {
 		writeFileSync(join(root, "with space.py"), source);
 		git(root, ["add", "."]);
 		git(root, ["commit", "-qm", `Expected exit ${exitCode}`]);
-		const target      = git(root, ["rev-parse", "HEAD"]).toString().trim()                                                                                                                                             ;
-		const env         = { ...process.env, GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge", GITHUB_SHA: target, GITHUB_EVENT_PATH: eventPath, GITHUB_STEP_SUMMARY: summary } ;
-		const local       = invoke(process.execPath, [harness, "--base", base], root, checkerEnvironment(scratch), 180_000)                                                                                                ;
-		const localReport = JSON.parse(readFileSync(join(root, ".boxbox/cache/lint-changed/report.json"), "utf8"))                                                                                                         ;
-		const ci          = invoke(process.execPath, [harness, "--ci"], root, env, 180_000)                                                                                                                                ;
-		const ciReport    = JSON.parse(readFileSync(join(root, ".boxbox/cache/lint-changed/report.json"), "utf8"))                                                                                                         ;
+		const target      = git(root, ["rev-parse", "HEAD"]).toString().trim();
+		const env         = { ...process.env, GITHUB_ACTIONS: "true", GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge", GITHUB_SHA: target, GITHUB_EVENT_PATH: eventPath, GITHUB_STEP_SUMMARY: summary };
+		const local       = invoke(process.execPath, [harness, "--base", base], root, checkerEnvironment(scratch), 180_000);
+		const localReport = JSON.parse(readFileSync(join(root, ".boxbox/cache/lint-changed/report.json"), "utf8"));
+		const ci          = invoke(process.execPath, [harness, "--ci"], root, env, 180_000);
+		const ciReport    = JSON.parse(readFileSync(join(root, ".boxbox/cache/lint-changed/report.json"), "utf8"));
 
 		expect(local.status                                     ).toBe   (exitCode                         ) ;
 		expect(ci.status                                        ).toBe   (exitCode                         ) ;
@@ -270,8 +270,8 @@ test("Git allows topic pushes but blocks a stale checker on main before transfer
 });
 
 test("immutable comparison reads target blobs even when the worktree differs, and rejects symlinks", () => {
-	const root = project()                                          ;
-	const base = git(root, ["rev-parse", "HEAD"]).toString().trim() ;
+	const root = project();
+	const base = git(root, ["rev-parse", "HEAD"]).toString().trim();
 	writeFileSync(join(root, "safe.py"), "print(1)\n");
 	symlinkSync("safe.py", join(root, "link.py"));
 	git(root, ["add", "."]);
@@ -289,8 +289,8 @@ test("immutable comparison reads target blobs even when the worktree differs, an
 });
 
 test("CI uses PR merge, main push before/after and candidate baseline without silently guessing missing metadata", () => {
-	const eventPath = join(scratch, "event.json")                                                                                                      ;
-	const env       = { GITHUB_SHA: "b".repeat(40), GITHUB_EVENT_PATH: eventPath, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" } ;
+	const eventPath = join(scratch, "event.json");
+	const env       = { GITHUB_SHA: "b".repeat(40), GITHUB_EVENT_PATH: eventPath, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" };
 	writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: "a".repeat(40) } } }));
 
 	expect(comparison(["--ci"], env)).toEqual({ base: "a".repeat(40), target: "b".repeat(40) });
@@ -309,8 +309,8 @@ test("a release checks the full range even when its checker was pinned late", ()
 	writeFileSync(eventPath, "{}");
 	const base = git(root, ["rev-parse", "HEAD"]).toString().trim();
 	git(root, ["commit", "--allow-empty", "-qm", "Checker candidate"]);
-	const commit = git(root, ["rev-parse", "HEAD"]).toString().trim()                                           ;
-	const env    = { GITHUB_SHA: commit, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_EVENT_PATH: eventPath } ;
+	const commit = git(root, ["rev-parse", "HEAD"]).toString().trim();
+	const env    = { GITHUB_SHA: commit, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_EVENT_PATH: eventPath };
 
 	expect(() => comparison(["--ci"], env, root)).toThrow("Missing release tags");
 	git(root, ["tag", "v0.2.7", base]);
@@ -320,11 +320,11 @@ test("a release checks the full range even when its checker was pinned late", ()
 });
 
 test("the required workflow keeps functional gates and uploads lint evidence on failure", () => {
-	const workflow = parse(readFileSync(join(repository, ".github/workflows/verify.yml"), "utf8"))           ;
-	const steps    = workflow.jobs["plugin-contract"].steps                                                  ;
-	const lint     = steps.find((step: any) => step.run === "bun run lint:changed -- --ci")                  ;
-	const upload   = steps.find((step: any) => step.with?.path === ".boxbox/cache/lint-changed/report.json") ;
-	const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"))                      ;
+	const workflow = parse(readFileSync(join(repository, ".github/workflows/verify.yml"), "utf8"));
+	const steps    = workflow.jobs["plugin-contract"].steps;
+	const lint     = steps.find((step: any) => step.run === "bun run lint:changed -- --ci");
+	const upload   = steps.find((step: any) => step.with?.path === ".boxbox/cache/lint-changed/report.json");
+	const manifest = JSON.parse(readFileSync(join(repository, "package.json"), "utf8"));
 
 	expect(manifest.scripts["lint:changed"]).toBe("bun development/harness/lint-changed.ts");
 	expect(git(repository, ["check-ignore", "--no-index", ".boxbox/cache/lint-changed/probe.json"]).toString().trim()).toBe(".boxbox/cache/lint-changed/probe.json");

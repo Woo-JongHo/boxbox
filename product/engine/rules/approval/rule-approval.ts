@@ -1,24 +1,24 @@
-import      { createHash, randomUUID                        } from "node:crypto"                                    ;
+import      { createHash, randomUUID     } from "node:crypto"                                                ;
 import      { lstatSync, readFileSync, realpathSync         } from "node:fs"                                        ;
-import      { join, resolve, sep                            } from "node:path"                                      ;
-import      { API                                           } from "typescript/unstable/async"                      ;
-import      { alignmentRequest                              } from "@/engine/changes/writing/preview.ts"            ;
-import      { collectFileGroups                             } from "@/engine/languages/typescript/04_plan/align.ts" ;
+import      { join, resolve, sep         } from "node:path"                                                  ;
+import      { API                        } from "typescript/unstable/async"                                  ;
+import      { alignmentRequest           } from "@/engine/changes/writing/preview.ts"                        ;
+import      { collectFileGroups          } from "@/engine/languages/typescript/04_plan/align.ts"             ;
 import      {
               approvalBundleName                          ,
               INTERFACE_RULE                              ,
               publishApprovalBundle
                                                             } from "@/engine/rules/approval/approval-bundle.ts"     ;
-import type { ApprovalBundle                                } from "@/engine/rules/approval/approval-bundle.ts"     ;
-import      { approvalContext                               } from "@/engine/rules/approval/approval-context.ts"    ;
-import      { contentHashOf, sectionHash                    } from "@/engine/rules/conventions/examples.ts"         ;
+import type { ApprovalBundle             } from "@/engine/rules/approval/approval-bundle.ts"                 ;
+import      { approvalContext            } from "@/engine/rules/approval/approval-context.ts"                ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"                     ;
 import      {
               APPROVAL_VERSIONS                           ,
               evaluateApproval                            ,
               withApprovalBundle
                                                             } from "@/engine/rules/registry/registry.ts"            ;
 import      { assertRoot, projectForFile, resolveFileTarget } from "@/engine/workflow/targets.ts"                   ;
-import { parserFileSystem } from "@/engine/languages/typescript/02_parse/load-source-file.ts";
+import      { parserFileSystem           } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 const { key: KEY, counterexample: COUNTEREXAMPLE, limitation: LIMITATION } = INTERFACE_RULE;
 const MAX_FORM_BYTES = 12 * 1024;

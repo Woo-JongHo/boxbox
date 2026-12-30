@@ -1,13 +1,13 @@
-import      { createHash                                    } from "node:crypto"                             ;
-import      { closeSync, openSync                           } from "node:fs"                                 ;
-import      { join                                          } from "node:path"                               ;
-import type { FileResult, ResultGroup                       } from "@/engine/contracts/file-result.ts"         ;
-import type { SyntaxValidation                              } from "@/engine/contracts/language.ts"           ;
-import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"            ;
+import      { createHash              } from "node:crypto"                             ;
+import      { closeSync, openSync     } from "node:fs"                                 ;
+import      { join                    } from "node:path"                               ;
+import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"       ;
+import type { SyntaxValidation        } from "@/engine/contracts/language.ts"          ;
+import type { LifecycleReceiptV2      } from "@/engine/results/receipts.ts"            ;
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
-import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;
+import      { authoringReadiness      } from "@/engine/results/authoring-readiness.ts" ;
 
-import { comparisonNotice } from "@/engine/results/comparison.ts";
+import      { comparisonNotice        } from "@/engine/results/comparison.ts"          ;
 
 export interface HookResponse {
 	readonly context?: string;
@@ -191,8 +191,8 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		conversation  ,
 	} = context;
 	const { mode: setting, checked, aligned } = record;
-	const showExample   = process.env.BOXBOX_SHOW_EXCERPTS === "1"                                                         ;
-	const authorExample = context.comparison?.actor === "agent"                ? comparisonNotice(context.comparison) : "" ;
+	const showExample   = process.env.BOXBOX_SHOW_EXCERPTS === "1";
+	const authorExample = context.comparison?.actor === "agent"                ? comparisonNotice(context.comparison) : "";
 	const inspectionNote = conversation && mode === "post"
 		? [inspectionFeedback(context), authorExample].filter(Boolean).join("\n") : "";
 	const summary        = alignmentSummary(aligned)                                          ;
@@ -202,9 +202,9 @@ export function sessionFeedback(context: FeedbackContext): HookResponse {
 		const detail   = `[boxbox] Re-read updated files before editing: ${files}.`;
 		const message  = recovery.issues.length ? `${detail} Recovery:\n${renderRecovery(recovery)}` : detail;
 		if (conversation && mode === "post") {
-			const evidence  = showExample && context.comparison ? " " + comparisonNotice(context.comparison) : ""                    ;
-			const remaining = record.state === "PASS" ? "" : " " + inspectionOutcome(record)                                         ;
-			const review    = checked.some(item => item.result.summary.refused) ? " Review refused ranges with check --source." : "" ;
+			const evidence  = showExample && context.comparison ? " " + comparisonNotice(context.comparison) : "";
+			const remaining = record.state === "PASS" ? "" : " " + inspectionOutcome(record);
+			const review    = checked.some(item => item.result.summary.refused) ? " Review refused ranges with check --source." : "";
 			return { context: `${summary}${remaining} Re-read ${files} before editing.${review}${evidence}` };
 		}
 		return { systemMessage: summary, context: message };

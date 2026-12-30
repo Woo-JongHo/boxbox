@@ -5,7 +5,7 @@ import      {
               isPropertyAccessExpression ,
               isSourceFile               ,
                                            } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile             } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile     } from "typescript/unstable/ast"                               ;
 import      {
               LINE_REST                  ,
               ownLineOf                  ,
@@ -21,7 +21,7 @@ import      {
               subjectCall                ,
               unwrapExpression           ,
                                            } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
-import type { RowBoundary, RowKind         } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
+import type { RowBoundary, RowKind } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 function detectCallStatement(source: SourceFile, node: Node): readonly RowBoundary[] | undefined {
 	if (!isExpressionStatement(node))                                              return undefined;

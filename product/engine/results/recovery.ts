@@ -1,7 +1,7 @@
-import      { INTERFACE_RULE          } from "@/engine/rules/approval/approval-bundle.ts"   ;
-import type { ApprovalResult          } from "@/engine/rules/registry/registry.ts"          ;
-import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"     ;
-import type { SkippedAlignmentGroup   } from "@/engine/contracts/alignment.ts" ;
+import      { INTERFACE_RULE          } from "@/engine/rules/approval/approval-bundle.ts" ;
+import type { ApprovalResult          } from "@/engine/rules/registry/registry.ts"        ;
+import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"          ;
+import type { SkippedAlignmentGroup   } from "@/engine/contracts/alignment.ts"            ;
 
 export type RecoveryCategory = "alignment" | "approval" | "structural-prerequisite" | "safety" | "syntax" | "unsupported" | "tool";
 
@@ -77,8 +77,8 @@ function approvalNext(key: string, reasons: readonly string[], aligned = false):
 
 export function skippedRecovery(file: string, groups: readonly SkippedAlignmentGroup[]): RecoveryReport {
 	return boundedRecovery(groups.map(({ kind, category, key, startLine, endLine, reasons }) => {
-		const reason   = reasons.join(", ")                              ;
-		const location = { file, kind, key, startLine, endLine, reason } ;
+		const reason   = reasons.join(", ");
+		const location = { file, kind, key, startLine, endLine, reason };
 		if (category === "approval") return {
 			...location, category, owner: "human",
 			next: approvalNext(key, reasons),
@@ -146,12 +146,12 @@ export function errorRecovery(file: string, error: unknown): RecoveryReport {
 export function typeScriptWriteFailure(report: string | FileResult, file: string, code: number): PipelineError {
 	const message = `BoxBox alignment failed with exit code ${code}`;
 	try {
-		const result   = typeof report === "string" ? JSON.parse(report).results[0] as FileResult : report                                                                           ;
-		const groups   = result.groups.filter(group => group.state === "SUGGEST" || group.state === "REFUSE")                                  ;
-		const recovery = resultRecovery({ ...result, groups }, file)                                                                           ;
-		const findings = groups.slice(0, 5).map(group => `L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? group.state}`) ;
-		const omitted  = groups.length - findings.length                                                                                       ;
-		const detail   = findings.length ? ` (${findings.join("; ")}${omitted ? `; +${omitted} groups` : ""})` : ""                            ;
+		const result   = typeof report === "string" ? JSON.parse(report).results[0] as FileResult : report;
+		const groups   = result.groups.filter(group => group.state === "SUGGEST" || group.state === "REFUSE");
+		const recovery = resultRecovery({ ...result, groups }, file);
+		const findings = groups.slice(0, 5).map(group => `L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? group.state}`);
+		const omitted  = groups.length - findings.length;
+		const detail   = findings.length ? ` (${findings.join("; ")}${omitted ? `; +${omitted} groups` : ""})` : "";
 		return new PipelineError(`${message}${detail}`, recovery.issues.length ? recovery : operationRecovery(file, "safety", `TypeScript writer verification failed with exit code ${code}`));
 	} catch {
 		return new PipelineError(message, operationRecovery(file, "tool", `TypeScript writer returned exit code ${code} without a readable result report`));

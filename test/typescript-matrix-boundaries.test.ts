@@ -1,27 +1,27 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
+import      { afterEach, describe, expect, test } from "bun:test"                                                      ;
 import      {
               mkdtempSync                     ,
               readFileSync                    ,
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                     ;
-import      { tmpdir                            } from "node:os"                                                     ;
-import      { join, resolve                     } from "node:path"                                                   ;
+import      { tmpdir                            } from "node:os"                                                       ;
+import      { join, resolve                     } from "node:path"                                                     ;
 import      { preservesTokens                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                           ;
-import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"                   ;
+import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                             ;
+import      { lookupKeyOf                       } from "@/engine/inspection/grouping/signature.ts"                     ;
 
-const script               = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts") ;
-const workspaces: string[] = []                                                                                                     ;
+const script               = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts");
+const workspaces: string[] = [];
 
 afterEach(() => {
 	for (const workspace of workspaces.splice(0)) rmSync(workspace, { recursive: true, force: true });
 });
 
 function align(lines: readonly string[]): { text: string; groups: readonly ResultGroup[] } {
-	const root   = mkdtempSync(join(tmpdir(), "boxbox-matrix-")) ;
-	const file   = join(root, "sample.ts")                       ;
-	const before = `${lines.join("\n")}\n`                       ;
+	const root   = mkdtempSync(join(tmpdir(), "boxbox-matrix-"));
+	const file   = join(root, "sample.ts");
+	const before = `${lines.join("\n")}\n`;
 
 	workspaces.push(root);
 	writeFileSync(file, before);
@@ -315,9 +315,9 @@ describe("matrix syntax boundaries", () => {
 	}, 60_000);
 
 	test("preserves the approved same-call key and output while new envelopes have distinct keys", () => {
-		const approved      = align(["const short = make(1);", "const muchLonger = make(22);", "const middle = make(333);"]) ;
-		const heterogeneous = align(["const short = first(1);", "const longer = other(22);"])                                ;
-		const group         = approved.groups[0]!                                                                            ;
+		const approved      = align(["const short = make(1);", "const muchLonger = make(22);", "const middle = make(333);"]);
+		const heterogeneous = align(["const short = first(1);", "const longer = other(22);"]);
+		const group         = approved.groups[0]!;
 
 		expect(approved.text                                                   ).toBe("const short      = make(1  ) ;\nconst muchLonger = make(22 ) ;\nconst middle     = make(333) ;\n") ;
 		expect(lookupKeyOf("typescript", group.context, group.kind, group.axes)).toBe("v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon"   ) ;

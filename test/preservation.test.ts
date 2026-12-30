@@ -1,10 +1,10 @@
-import      { describe, expect, test } from "bun:test"                                                    ;
-import type { CodeSyntax             } from "@/engine/inspection/grouping/code-text.ts"                   ;
-import      { PYTHON_SYNTAX          } from "@/engine/languages/python/04_plan/profile.ts"                ;
-import      { changedLines           } from "@/engine/changes/preservation/preservation.ts"               ;
-import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"                ;
+import      { describe, expect, test } from "bun:test"                                                      ;
+import type { CodeSyntax             } from "@/engine/inspection/grouping/code-text.ts"                     ;
+import      { PYTHON_SYNTAX          } from "@/engine/languages/python/04_plan/profile.ts"                  ;
+import      { changedLines           } from "@/engine/changes/preservation/preservation.ts"                 ;
+import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"                  ;
 import      { preservesTokens        } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import type { LineProfiler           } from "@/engine/inspection/planning/table-engine.ts"                ;
+import type { LineProfiler           } from "@/engine/inspection/planning/table-engine.ts"                  ;
 
 const SYNTAX: CodeSyntax = {
 	lineComments  : ["//"]                                    ,
@@ -46,8 +46,8 @@ const NAIVE: LineProfiler = {
 	columnAxes    : ["name", "head"]                                     ,
 	canonicalGaps : { colon: " ", head: " ", tail: " ", semicolon: " " } ,
 	profile(code: string): ReturnType<LineProfiler["profile"]> {
-		const match   = /^(\w+)(\s*):(\s*)(\S+)(\s+)(\S+)(\s*);$/du.exec(code) ;
-		const indices = match?.indices                                         ;
+		const match   = /^(\w+)(\s*):(\s*)(\S+)(\s+)(\S+)(\s*);$/du.exec(code);
+		const indices = match?.indices;
 		if (!match || !indices) return null;
 		const at = (group: number): string => code.slice(indices[group]![0], indices[group]![1]);
 		return {

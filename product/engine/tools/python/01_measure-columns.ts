@@ -14,7 +14,7 @@ import type {
                                                    } from "@/engine/tools/measurement.ts"                  ;
 import      { alignSource                          } from "@/engine/inspection/planning/table-engine.ts"     ;
 import      { displayWidth                         } from "@/engine/inspection/measurement/display-width.ts" ;
-import      { PYTHON_ALIGNER                       } from "@/engine/languages/python/04_plan/profile.ts"      ;
+import      { PYTHON_ALIGNER                       } from "@/engine/languages/python/04_plan/profile.ts"     ;
 
 let file   = "";
 const json = process.argv.slice(2).includes("--json");

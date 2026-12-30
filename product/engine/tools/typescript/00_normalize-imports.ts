@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
-import      { readFileSync, writeFileSync } from "node:fs"                                                      ;
-import      { relative                    } from "node:path"                                                    ;
+import      { readFileSync, writeFileSync } from "node:fs"                                                         ;
+import      { relative                    } from "node:path"                                                       ;
 
 import      {
               commentIndex              ,
               renderSection             ,
               tableImport
                                           } from "@/engine/languages/typescript/03_detect/imports/declarations.ts"        ;
-import type { TableImport                 } from "@/engine/languages/typescript/03_detect/imports/declarations.ts"        ;
-import      { updateFileAtomically        } from "@/engine/pipeline/07_apply.ts"                                ;
-import      { compareTypeScriptLayout     } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
-import      { repositoryFile              } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;
+import type { TableImport                 } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
+import      { updateFileAtomically        } from "@/engine/pipeline/07_apply.ts"                                   ;
+import      { compareTypeScriptLayout     } from "@/engine/languages/typescript/06_verify/layout-preservation.ts"  ;
+import      { repositoryFile              } from "@/engine/languages/typescript/02_parse/load-source-file.ts"      ;
 
 interface ImportRow {
 	readonly text    : string;

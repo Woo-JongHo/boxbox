@@ -5,14 +5,14 @@ import      {
               isPropertySignatureDeclaration ,
               isTypeLiteralNode              ,
                                                } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                 } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile     } from "typescript/unstable/ast"                               ;
 import      {
               LINE_REST                      ,
               ownLineOf                      ,
               tokenAfter                     ,
               trailingComment                ,
                                                } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
-import type { RowBoundary, RowKind             } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
+import type { RowBoundary, RowKind } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 export function detectMember(source: SourceFile, node: Node): readonly RowBoundary[] | undefined {
 	if (!isPropertySignatureDeclaration(node) && !isPropertyDeclaration(node)) return undefined;

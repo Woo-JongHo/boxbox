@@ -24,9 +24,9 @@ type Observation = [caseId: string, coverage: Coverage, unsupported: number, fix
 const catalog = JSON.parse(readFileSync(new URL("../product/rules/patterns/catalog.json", import.meta.url), "utf8")) as {
 	readonly families: readonly { readonly cases: readonly CatalogCase[] }[];
 };
-const cases     = new Map(catalog.families.flatMap(family => family.cases.map(example => [example.id, example] as const))) ;
-const cli       = fileURLToPath(new URL("../product/packages/cli/entry.ts", import.meta.url))                              ;
-const extension = { typescript: "ts", python: "py", json: "json", yaml: "yaml" } as const                                  ;
+const cases     = new Map(catalog.families.flatMap(family => family.cases.map(example => [example.id, example] as const)));
+const cli       = fileURLToPath(new URL("../product/packages/cli/entry.ts", import.meta.url));
+const extension = { typescript: "ts", python: "py", json: "json", yaml: "yaml" } as const;
 
 // Each outcome describes this exact sample. Other cases in the family retain their design-only catalog status.
 const observations: Observation[] = [

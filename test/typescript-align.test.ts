@@ -1,4 +1,4 @@
-import      { afterEach, describe, expect, test } from "bun:test"                                                    ;
+import      { afterEach, describe, expect, test } from "bun:test"                                                      ;
 import      {
               mkdirSync                       ,
               mkdtempSync                     ,
@@ -6,7 +6,7 @@ import      {
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                     ;
-import      { join, relative, resolve           } from "node:path"                                                   ;
+import      { join, relative, resolve           } from "node:path"                                                     ;
 import      { preservesTokens                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
 const root                 = resolve(import.meta.dir, "..");

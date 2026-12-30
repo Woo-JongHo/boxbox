@@ -6,11 +6,11 @@
  *
  * Usage: bun development/tools/strip-stray-padding.ts [--write] <file>...
  */
-import      { spawnSync                   } from "node:child_process"                                          ;
-import      { readFileSync, writeFileSync } from "node:fs"                                                     ;
-import      { join                        } from "node:path"                                                   ;
+import      { spawnSync                   } from "node:child_process"                                            ;
+import      { readFileSync, writeFileSync } from "node:fs"                                                       ;
+import      { join                        } from "node:path"                                                     ;
 import      { preservesTokens             } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import      { straySemicolonPaddings      } from "@/engine/results/inspection-report.ts"                              ;
+import      { straySemicolonPaddings      } from "@/engine/results/inspection-report.ts"                         ;
 
 const ROOT = join(import.meta.dir, "..", "..");
 

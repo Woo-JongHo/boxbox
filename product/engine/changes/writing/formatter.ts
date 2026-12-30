@@ -1,7 +1,7 @@
-import      { spawn                                         } from "node:child_process"            ;
-import      { createHash                                    } from "node:crypto"                   ;
-import      { constants, realpathSync, statSync             } from "node:fs"                       ;
-import      { delimiter, extname, isAbsolute, join, resolve } from "node:path"                     ;
+import      { spawn                                         } from "node:child_process"             ;
+import      { createHash                                    } from "node:crypto"                    ;
+import      { constants, realpathSync, statSync             } from "node:fs"                        ;
+import      { delimiter, extname, isAbsolute, join, resolve } from "node:path"                      ;
 
 import type { FormatterConfig                               } from "@/engine/contracts/language.ts" ;
 

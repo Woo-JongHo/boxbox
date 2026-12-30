@@ -5,7 +5,7 @@ import      {
               test          ,
                               } from "bun:test"           ;
 import      { spawn, spawnSync } from "node:child_process" ;
-import      { createHash      } from "node:crypto"        ;
+import      { createHash       } from "node:crypto"        ;
 import      {
               chmodSync     ,
               cpSync        ,
@@ -20,16 +20,16 @@ import      {
               symlinkSync   ,
               writeFileSync ,
                               } from "node:fs"            ;
-import      { tmpdir          } from "node:os"            ;
-import      { join, resolve   } from "node:path"          ;
-import      { pathToFileURL   } from "node:url"           ;
-import      { createInterface } from "node:readline"       ;
-import      { once            } from "node:events"         ;
+import      { tmpdir           } from "node:os"            ;
+import      { join, resolve    } from "node:path"          ;
+import      { pathToFileURL    } from "node:url"           ;
+import      { createInterface  } from "node:readline"      ;
+import      { once             } from "node:events"        ;
 
-const ROOT                 = resolve(import.meta.dir, "..")                                                                ;
-const VERSION              = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version ;
-const NPM_NAME             = (JSON.parse(readFileSync(join(ROOT, "product.json"), "utf8")) as { npmName: string }).npmName ;
-const workspaces: string[] = []                                                                                            ;
+const ROOT                 = resolve(import.meta.dir, "..");
+const VERSION              = (JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { version: string }).version;
+const NPM_NAME             = (JSON.parse(readFileSync(join(ROOT, "product.json"), "utf8")) as { npmName: string }).npmName;
+const workspaces: string[] = [];
 
 let artifact : string ;
 let node     : string ;
@@ -157,12 +157,12 @@ afterAll(() => {
 });
 
 test("Windows native host discovery, permanent paths and PowerShell quotes support spaced and smart-quote paths", async () => {
-	const platform    = await import(resolve(ROOT, "product/installer/platform.mjs"))                                                                                                                                   ;
-	const executable  = "C:\\Program Files\\nodejs\\node.exe"                                                                                                                                                           ;
-	const npmEntry    = "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js"                                                                                                                                 ;
-	const codexEntry  = "C:\\Users\\A Person\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js"                                                                                                       ;
-	const claudeEntry = "C:\\Users\\A Person\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"                                                                                         ;
-	const options     = { windows: true, node: executable, path: "C:\\Users\\A Person\\AppData\\Roaming\\npm;C:\\Program Files\\nodejs", exists: (path: string) => [npmEntry, codexEntry, claudeEntry].includes(path) } ;
+	const platform    = await import(resolve(ROOT, "product/installer/platform.mjs"));
+	const executable  = "C:\\Program Files\\nodejs\\node.exe";
+	const npmEntry    = "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js";
+	const codexEntry  = "C:\\Users\\A Person\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js";
+	const claudeEntry = "C:\\Users\\A Person\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe";
+	const options     = { windows: true, node: executable, path: "C:\\Users\\A Person\\AppData\\Roaming\\npm;C:\\Program Files\\nodejs", exists: (path: string) => [npmEntry, codexEntry, claudeEntry].includes(path) };
 	expect(platform.findCommand("npm"   , options)).toEqual({ executable, args: [npmEntry] }     ) ;
 	expect(platform.findCommand("codex" , options)).toEqual({ executable, args: [codexEntry] }   ) ;
 	expect(platform.findCommand("claude", options)).toEqual({ executable: claudeEntry, args: [] }) ;
@@ -204,9 +204,9 @@ test("Windows native host discovery, permanent paths and PowerShell quotes suppo
 });
 
 test("Windows Claude Node bridge runs from Bash with literal paths, spaced arguments and child exit status", async () => {
-	const platform  = await import(resolve(ROOT, "product/installer/platform.mjs"))   ;
-	const workspace = temporary()                                                     ;
-	const directory = join(workspace, "profile '‘’‚‛ $& $` $' $$ \uD64D\uAE38\uB3D9") ;
+	const platform  = await import(resolve(ROOT, "product/installer/platform.mjs"));
+	const workspace = temporary();
+	const directory = join(workspace, "profile '‘’‚‛ $& $` $' $$ \uD64D\uAE38\uB3D9");
 	mkdirSync(directory);
 	const launcher = join(directory, "launcher.mjs");
 	writeFileSync(launcher, 'console.log(JSON.stringify(process.argv.slice(2))); process.exit(Number(process.env.BOXBOX_TEST_EXIT || 0));\n');
@@ -293,12 +293,12 @@ test("npm installer name differs from private engine and both host payloads have
 });
 
 test("real npx infers the boxbox bin from the public installer and installs both hosts independently of cache and origin", () => {
-	const workspace              = temporary()                                 ;
-	const environment            = runtimeEnvironment(workspace)               ;
-	const cache                  = join(workspace, "isolated npm cache")       ;
-	const staging                = join(workspace, "installer staging")        ;
-	const project                = join(workspace, "target project")           ;
-	const env: NodeJS.ProcessEnv = { ...environment, npm_config_cache: cache } ;
+	const workspace              = temporary();
+	const environment            = runtimeEnvironment(workspace);
+	const cache                  = join(workspace, "isolated npm cache");
+	const staging                = join(workspace, "installer staging");
+	const project                = join(workspace, "target project");
+	const env: NodeJS.ProcessEnv = { ...environment, npm_config_cache: cache };
 	mkdirSync(staging);
 	mkdirSync(project);
 	cpSync(join(npmCache, "_cacache"), join(cache, "_cacache"), { recursive: true });
@@ -346,8 +346,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(String(run(node, [launcher, "--version"], { env }).stdout).trim()).toBe       (VERSION) ;
 		expect(configuration.node                                               ).toBe       (node   ) ;
 		expect(configuration.cli                                                ).toStartWith(root   ) ;
-		const mcp     = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"))                                                ;
-		const profile = host === "codex" && process.platform === "darwin" ? { env: { BOXBOX_CODEX_PROFILE: env.CODEX_HOME } } : {} ;
+		const mcp     = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
+		const profile = host === "codex" && process.platform === "darwin" ? { env: { BOXBOX_CODEX_PROFILE: env.CODEX_HOME } } : {};
 		expect(mcp.mcpServers.boxbox).toEqual({ command: node, args: [configuration.cli, "approval-mcp"], ...profile });
 		if (host === "codex") expect(JSON.parse(readFileSync(join(plugin, ".codex-plugin/plugin.json"), "utf8")).mcpServers).toBe("./.mcp.json");
 		const skillRoot = join        (plugin, "skills/boxbox"            ) ;
@@ -375,8 +375,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		expect(JSON.parse(String(doctor.stdout))).toMatchObject({ command: "doctor", ok: true, runtimeUsable: true, releaseReady: false });
 		const hooks = JSON.parse(readFileSync(join(plugin, "hooks/hooks.json"), "utf8"));
 		const hook = (event: string) => {
-			const spec    = hooks.hooks[event][0].hooks[0]                                                                                                                                                                                                                                                                                                                                                                                                                         ;
-			const options = { cwd: targetProject, input: JSON.stringify({ session_id: host, cwd: targetProject, hook_event_name: event, tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Add File: sample.ts\n+const a = make(1);\n+const longer = make(22);\n+const mid = make(333);\n*** End Patch" } }), env: { ...env, ...(host === "codex" ? { PLUGIN_ROOT: plugin, PLUGIN_DATA: data } : { CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PLUGIN_DATA: data }) } } ;
+			const spec    = hooks.hooks[event][0].hooks[0];
+			const options = { cwd: targetProject, input: JSON.stringify({ session_id: host, cwd: targetProject, hook_event_name: event, tool_name: "apply_patch", tool_input: { command: "*** Begin Patch\n*** Add File: sample.ts\n+const a = make(1);\n+const longer = make(22);\n+const mid = make(333);\n*** End Patch" } }), env: { ...env, ...(host === "codex" ? { PLUGIN_ROOT: plugin, PLUGIN_DATA: data } : { CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PLUGIN_DATA: data }) } };
 			return host === "claude" ? run(spec.command, spec.args.map((arg: string) => arg.replaceAll("${CLAUDE_PLUGIN_ROOT}", plugin)), options) : run("/bin/sh", ["-c", spec.command], options);
 		};
 		if (host === "claude") {
@@ -388,8 +388,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 		const workflowKey = /hooks workflow (\S+)/u.exec(JSON.parse(String(session.stdout)).hookSpecificOutput.additionalContext)?.[1];
 		expect(workflowKey).toBeDefined();
 		expectStatus(run(node, [launcher, "hooks", "workflow", workflowKey!, "author"], { cwd: targetProject, env }), 0);
-		const target  = join(targetProject, "sample.ts")                                         ;
-		const content = "const a = make(1);\nconst longer = make(22);\nconst mid = make(333);\n" ;
+		const target  = join(targetProject, "sample.ts");
+		const content = "const a = make(1);\nconst longer = make(22);\nconst mid = make(333);\n";
 		expectStatus(hook("PreToolUse"), 0);
 		writeFileSync(target, content);
 		const check = run(node, [launcher, "check", "--file", "sample.ts", "--json"], { cwd: targetProject, env });
@@ -413,8 +413,8 @@ test("real npx infers the boxbox bin from the public installer and installs both
 	}
 	const codex = permanent(env, "codex");
 	writeFileSync(join(codex, "preserved.txt"), "user data\n");
-	const paths  = ["plugin/skills/boxbox/SKILL.md", "plugin/hooks/hooks.json", "plugin/runtime.json", "preserved.txt"] ;
-	const before = paths.map(path => readFileSync(join(codex, path)))                                                   ;
+	const paths  = ["plugin/skills/boxbox/SKILL.md", "plugin/hooks/hooks.json", "plugin/runtime.json", "preserved.txt"];
+	const before = paths.map(path => readFileSync(join(codex, path)));
 	cpSync(join(npmCache, "_cacache"), join(cache, "_cacache"), { recursive: true });
 	expectStatus(run(npm, ["exec", "--offline", "--yes", "--package", artifact, "--", "boxbox", "--codex"], { cwd: project, env }), 0);
 	for (const [index, path] of paths.entries()) expect(readFileSync(join(codex, path)).equals(before[index]!)).toBe(true);
@@ -431,20 +431,20 @@ test("installed MCP registers a rule that a fresh installed CLI can use for sepa
 	expectStatus(run(node, [join(packageRoot, "bin/boxbox.mjs"), "--codex"], { env, cwd: project }), 0);
 	const plugin = join(permanent(env, "codex"), "plugin");
 	const { mcpServers: { boxbox: mcp } } = JSON.parse(readFileSync(join(plugin, ".mcp.json"), "utf8"));
-	const launcher = join(plugin, "scripts/boxbox.mjs")                                               ;
-	const file     = "pilot.ts"                                                                       ;
-	const target   = join(project, file)                                                              ;
-	const content  = "interface Pilot {\n\ta: string;\n\tlongValue: number;\n\tmiddle: boolean;\n}\n" ;
-	const key      = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"           ;
+	const launcher = join(plugin, "scripts/boxbox.mjs");
+	const file     = "pilot.ts";
+	const target   = join(project, file);
+	const content  = "interface Pilot {\n\ta: string;\n\tlongValue: number;\n\tmiddle: boolean;\n}\n";
+	const key      = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon";
 	writeFileSync(target, content);
 	expect(readFileSync(join(plugin, "skills/boxbox/SKILL.md"), "utf8")).toContain("request_rule_approval");
 
 	// This is the installed process over its real stdio transport, not native host UI evidence.
-	const server   = spawn(mcp.command, mcp.args, { env, cwd: project, timeout: 50_000 })                           ;
-	const finished = once(server, "exit")                                                                           ;
-	const lines    = createInterface({ input: server.stdout })[Symbol.asyncIterator]()                              ;
-	const send     = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`) ;
-	const next     = async () => JSON.parse((await lines.next()).value!)                                            ;
+	const server   = spawn(mcp.command, mcp.args, { env, cwd: project, timeout: 50_000 });
+	const finished = once(server, "exit");
+	const lines    = createInterface({ input: server.stdout })[Symbol.asyncIterator]();
+	const send     = (message: object) => server.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+	const next     = async () => JSON.parse((await lines.next()).value!);
 	const sendRoot = async () => {
 		const request = await next();
 		expect(request.method).toBe("roots/list");
@@ -492,11 +492,11 @@ test("explicit host flags install only selected adapters and engine-only does no
 		const calls = readFileSync(env.BOXBOX_TEST_LOG!, "utf8").trim().split("\n").map(line => JSON.parse(line));
 		expect(calls.every(call => call.host === host)).toBe(true);
 		if (host === "claude") {
-			const statePath   = env.BOXBOX_TEST_LOG! + ".claude.json"                                                                             ;
-			const stateBefore = readFileSync(statePath)                                                                                           ;
-			const skillPath   = join(permanent(env, host), "plugin/skills/boxbox/SKILL.md")                                                       ;
-			const skillBefore = readFileSync(skillPath)                                                                                           ;
-			const unsupported = run(node, [join(packageRoot, "bin/boxbox.mjs"), "--claude"], { env: { ...targeted, BOXBOX_TEST_NO_SCOPE: "1" } }) ;
+			const statePath   = env.BOXBOX_TEST_LOG! + ".claude.json";
+			const stateBefore = readFileSync(statePath);
+			const skillPath   = join(permanent(env, host), "plugin/skills/boxbox/SKILL.md");
+			const skillBefore = readFileSync(skillPath);
+			const unsupported = run(node, [join(packageRoot, "bin/boxbox.mjs"), "--claude"], { env: { ...targeted, BOXBOX_TEST_NO_SCOPE: "1" } });
 			expectStatus(unsupported, 1);
 			expect(String(unsupported.stderr)                                          ).toContain("does not advertise --scope") ;
 			expect(readFileSync(statePath).equals(stateBefore)                         ).toBe     (true                        ) ;
@@ -577,9 +577,9 @@ test("a corrupt outer payload restores a same-version engine-only installation b
 	expectStatus(run(node, [entry, "--engine-only"], { env }), 0);
 	const receipt = join(destination, ".boxbox-install-state.json");
 	expect(existsSync(receipt)).toBe(false);
-	const paths   = ["plugin/runtime.json", "runtime/package.json", "runtime/package-lock.json", "runtime/node_modules/boxbox/package.json", "runtime/node_modules/boxbox/dist/cli.js"] ;
-	const before  = paths.map(path => readFileSync(join(destination, path)))                                                                                                            ;
-	const tarball = join(packageRoot, "payload/codex/packages", `boxbox-${VERSION}.tgz`)                                                                                                ;
+	const paths   = ["plugin/runtime.json", "runtime/package.json", "runtime/package-lock.json", "runtime/node_modules/boxbox/package.json", "runtime/node_modules/boxbox/dist/cli.js"];
+	const before  = paths.map(path => readFileSync(join(destination, path)));
+	const tarball = join(packageRoot, "payload/codex/packages", `boxbox-${VERSION}.tgz`);
 	writeFileSync(tarball, Buffer.concat([readFileSync(tarball), Buffer.from("corrupt outer archive\n")]));
 	const result = run(node, [entry, "--engine-only"], { env });
 	expectStatus(result, 1);
@@ -608,8 +608,8 @@ test("repair filesystem failures retain a recovery backup and report its path", 
 		writeFileSync(entry, readFileSync(entry, "utf8").replaceAll('"node:fs"', JSON.stringify(pathToFileURL(shim).href)));
 		const result = run(node, [entry, "--engine-only"], { env: { ...environment, BOXBOX_TEST_FS_FAULT: fault, BOXBOX_TEST_DESTINATION: destination } });
 		expectStatus(result, fault === "cleanup" ? 19 : 1);
-		const parent  = join(environment.XDG_DATA_HOME!, "boxbox/codex")                       ;
-		const backups = readdirSync(parent).filter(name => name.startsWith(".boxbox-repair-")) ;
+		const parent  = join(environment.XDG_DATA_HOME!, "boxbox/codex");
+		const backups = readdirSync(parent).filter(name => name.startsWith(".boxbox-repair-"));
 		if (fault === "backup") {
 			expect(backups).toEqual([]);
 			expect(readFileSync(join(destination, "preserved.txt"), "utf8")).toBe("previous installation\n");

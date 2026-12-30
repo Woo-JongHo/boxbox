@@ -2,9 +2,9 @@ import      { afterEach, describe, expect, test                } from "bun:test"
 import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"   ;
 import      { join, relative, resolve                          } from "node:path" ;
 
-const root                 = resolve(import.meta.dir, "..")                                                              ;
-const script               = resolve(root, "product/engine/tools/typescript/08_wrap-conditions.ts") ;
-const workspaces: string[] = []                                                                                          ;
+const root                 = resolve(import.meta.dir, "..");
+const script               = resolve(root, "product/engine/tools/typescript/08_wrap-conditions.ts");
+const workspaces: string[] = [];
 
 function target(text: string, name = "sample.ts"): string {
 	const directory = mkdtempSync(join(import.meta.dir, "boxbox-wrap-")) ;
@@ -129,8 +129,8 @@ describe("condition authoring preservation", () => {
 	});
 
 	test("preserves block and trailing line comments byte-for-byte", () => {
-		const source = "if (a /* one */ && b && /* two */ c && d) run(); // trailing note\n" ;
-		const file   = target(source)                                                        ;
+		const source = "if (a /* one */ && b && /* two */ c && d) run(); // trailing note\n";
+		const file   = target(source);
 
 		expect(wrap(file).exitCode).toBe(0);
 		const output = readFileSync(file, "utf8");
@@ -164,8 +164,8 @@ describe("condition authoring preservation", () => {
 	});
 
 	test("keeps an already-leading multiline if byte-identical", () => {
-		const source = "if (\n\t   alpha\n\t|| beta\n\t|| gamma\n\t|| delta\n) run();\n" ;
-		const file   = target(source)                                                    ;
+		const source = "if (\n\t   alpha\n\t|| beta\n\t|| gamma\n\t|| delta\n) run();\n";
+		const file   = target(source);
 
 		expect(wrap(file).exitCode        ).toBe   (0     ) ;
 		expect(readFileSync(file, "utf8") ).toBe   (source) ;
@@ -173,8 +173,8 @@ describe("condition authoring preservation", () => {
 	});
 
 	test("reuses CRLF and tab-indented multiline if trivia without blank padding", () => {
-		const source = "function run(): void {\r\n\tif (\r\n\t\talpha ||\r\n\t\tbeta ||\r\n\t\tgamma ||\r\n\t\tdelta\r\n\t) call();\r\n}\r\n" ;
-		const file   = target(source)                                                                                                         ;
+		const source = "function run(): void {\r\n\tif (\r\n\t\talpha ||\r\n\t\tbeta ||\r\n\t\tgamma ||\r\n\t\tdelta\r\n\t) call();\r\n}\r\n";
+		const file   = target(source);
 
 		expect(wrap(file).exitCode).toBe(0);
 		const once = readFileSync(file);
@@ -186,8 +186,8 @@ describe("condition authoring preservation", () => {
 	});
 
 	test("refuses a line comment between an operator and its operand without changing bytes", () => {
-		const source = "const value = a && // keep attachment\n              b && c && d;\n" ;
-		const file   = target(source)                                                        ;
+		const source = "const value = a && // keep attachment\n              b && c && d;\n";
+		const file   = target(source);
 
 		expect(wrap(file).exitCode).toBe(1);
 		expect(readFileSync(file, "utf8")).toBe(source);

@@ -1,14 +1,14 @@
-import { comparePythonStructure } from "@/engine/languages/python/06_verify/structure.ts";
-import      { describe, expect, test    } from "bun:test"                                                  ;
+import      { comparePythonStructure    } from "@/engine/languages/python/06_verify/structure.ts"           ;
+import      { describe, expect, test    } from "bun:test"                                                   ;
 import      {
               chmodSync               ,
               mkdtempSync             ,
               rmSync                  ,
               writeFileSync
                                         } from "node:fs"                                                   ;
-import      { readFileSync, readdirSync } from "node:fs"                                                   ;
-import      { tmpdir                    } from "node:os"                                                   ;
-import      { join, resolve             } from "node:path"                                                 ;
+import      { readFileSync, readdirSync } from "node:fs"                                                    ;
+import      { tmpdir                    } from "node:os"                                                    ;
+import      { join, resolve             } from "node:path"                                                  ;
 import      {
               compareParse            ,
               parserAvailable         ,
@@ -77,11 +77,11 @@ test("Python syntax diagnostics preserve Unicode and CRLF independently of stdou
 		const executable = join(root, "python3");
 		writeFileSync(executable, `#!${process.execPath}\nimport { readFileSync } from "node:fs";\nconst args=process.argv.slice(2);if(!args.includes("--version"))args[args.length-1]="import sys;sys.stdout.reconfigure(encoding='ascii')\\n"+args.at(-1);const child=Bun.spawnSync([${JSON.stringify(python)},...args],{stdin:readFileSync(0),stdout:"pipe",stderr:"pipe"});process.stdout.write(child.stdout);process.stderr.write(child.stderr);process.exit(child.exitCode);\n`);
 		chmodSync(executable, 0o755);
-		const module   = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts")                                                                              ;
-		const source   = "bad \u2603\r\n"                                                                                                                                  ;
-		const expected = syntaxDiagnostics("python", source)                                                                                                               ;
-		const program  = `import { syntaxDiagnostics } from ${JSON.stringify(module)};console.log(JSON.stringify(syntaxDiagnostics("python",${JSON.stringify(source)})));` ;
-		const run      = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                         ;
+		const module   = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts");
+		const source   = "bad \u2603\r\n";
+		const expected = syntaxDiagnostics("python", source);
+		const program  = `import { syntaxDiagnostics } from ${JSON.stringify(module)};console.log(JSON.stringify(syntaxDiagnostics("python",${JSON.stringify(source)})));`;
+		const run      = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(run.exitCode, run.stderr.toString()).toBe(0);
 		expect(JSON.parse(run.stdout.toString())).toEqual(expected);
 		expect(expected.diagnostics.join("\n")).toContain("\u2603");
@@ -91,11 +91,11 @@ test("Python syntax diagnostics preserve Unicode and CRLF independently of stdou
 test("Python diagnostics and comparisons do not require a writable temporary directory", () => {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-parser-readonly-"));
 	try {
-		const blocked  = join(root, "not-a-directory")                                        ;
-		const valid    = 'label = "caf\u00e9"\r\ncount = 2\r\n'                               ;
-		const broken   = "if:\r\n"                                                            ;
-		const expected = syntaxDiagnostics("python", broken).diagnostics                      ;
-		const module   = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts") ;
+		const blocked  = join(root, "not-a-directory");
+		const valid    = 'label = "caf\u00e9"\r\ncount = 2\r\n';
+		const broken   = "if:\r\n";
+		const expected = syntaxDiagnostics("python", broken).diagnostics;
+		const module   = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts");
 		writeFileSync(blocked, "reserved\n");
 		const program = `import { compareParse, syntaxDiagnostics } from ${JSON.stringify(module)};
 process.env.TMPDIR = ${JSON.stringify(blocked)};
@@ -154,10 +154,10 @@ describe("independent Python structure comparison", () => {
 	});
 
 	test("nested formatted strings receive the actual interpreter's syntax result", () => {
-		const source      = 'text = f"""{ """\na = 1\nlonger = 2\nthird = 3\n""" }"""\n' ;
-		const corrupted   = source.replace("a = 1", "a      = 1")                        ;
-		const diagnostics = syntaxDiagnostics("python", source).diagnostics              ;
-		const result      = comparePythonStructure(source, corrupted)                    ;
+		const source      = 'text = f"""{ """\na = 1\nlonger = 2\nthird = 3\n""" }"""\n';
+		const corrupted   = source.replace("a = 1", "a      = 1");
+		const diagnostics = syntaxDiagnostics("python", source).diagnostics;
+		const result      = comparePythonStructure(source, corrupted);
 		expect(result.status).toBe("changed");
 		expect(result.delta).toEqual([diagnostics.length === 0 ? "Python AST differs" : "Python source is invalid"]);
 	});
@@ -175,19 +175,19 @@ test("structure markers accept CRLF without accepting unrelated output", () => {
 		const executable = join(root, "python3");
 		writeFileSync(executable, `#!${process.execPath}\nif (!process.argv.includes("--version")) process.stdout.write("BOXBOX_AST_EQUAL\\r\\n");\n`);
 		chmodSync(executable, 0o755);
-		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts")                                                            ;
-		const program = `import { comparePythonStructure } from ${JSON.stringify(module)}; console.log(comparePythonStructure("a=1", "a = 1").status);` ;
-		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })       ;
+		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts");
+		const program = `import { comparePythonStructure } from ${JSON.stringify(module)}; console.log(comparePythonStructure("a=1", "a = 1").status);`;
+		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(result.exitCode).toBe(0);
 		expect(result.stdout.toString().trim()).toBe("ok");
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
 
 test("Python warning overrides do not turn helper parsing into syntax errors", () => {
-	const parseModule = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts")                                                                                                                                                                                                                                                                                                                             ;
-	const rangeModule = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts")                                                                                                                                                                                                                                                                                                  ;
-	const program     = `import { comparePythonStructure } from ${JSON.stringify(join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts"))}; import { syntaxDiagnostics } from ${JSON.stringify(parseModule)}; import { pythonStringRanges } from ${JSON.stringify(rangeModule)}; const s = ${JSON.stringify('PAT = "\\d+"\ntext = f"{1}"\n')}; if (syntaxDiagnostics("python", s).diagnostics.length !== 0 || comparePythonStructure(s, s).status !== "ok" || pythonStringRanges(s).length !== 1) process.exit(7);` ;
-	const result      = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PYTHONWARNINGS: "error" }, stdout: "pipe", stderr: "pipe" })                                                                                                                                                                                                                                                           ;
+	const parseModule = join(import.meta.dir, "../product/engine/languages/python/02_parse/diagnostics.ts");
+	const rangeModule = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts");
+	const program     = `import { comparePythonStructure } from ${JSON.stringify(join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts"))}; import { syntaxDiagnostics } from ${JSON.stringify(parseModule)}; import { pythonStringRanges } from ${JSON.stringify(rangeModule)}; const s = ${JSON.stringify('PAT = "\\d+"\ntext = f"{1}"\n')}; if (syntaxDiagnostics("python", s).diagnostics.length !== 0 || comparePythonStructure(s, s).status !== "ok" || pythonStringRanges(s).length !== 1) process.exit(7);`;
+	const result      = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PYTHONWARNINGS: "error" }, stdout: "pipe", stderr: "pipe" });
 	expect(result.exitCode).toBe(0);
 });
 
@@ -198,9 +198,9 @@ test("the available Python interpreter protects formatted-string prefixes", () =
 	try {
 		const { symlinkSync } = require("node:fs");
 		symlinkSync(python!, join(root, "python3"));
-		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts")                                                                                              ;
-		const program = `import { pythonStringRanges } from ${JSON.stringify(module)}; for (const p of ["F", "FR", "RF", "rF", "Fr"]) if (pythonStringRanges('x = ' + p + '\"{1}\"').length !== 1) process.exit(7);` ;
-		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                    ;
+		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts");
+		const program = `import { pythonStringRanges } from ${JSON.stringify(module)}; for (const p of ["F", "FR", "RF", "rF", "Fr"]) if (pythonStringRanges('x = ' + p + '\"{1}\"').length !== 1) process.exit(7);`;
+		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(result.exitCode).toBe(0);
 	} finally { rmSync(root, { recursive: true, force: true }); }
 });
@@ -222,8 +222,8 @@ for (const [mode, body] of [
 			["../product/engine/languages/python/06_verify/string-ranges.ts", String.raw`pythonStringRanges('text = f"{1}"\n', 500)`],
 			["../product/engine/languages/python/06_verify/structure.ts", 'comparePythonStructure("a=1\\n", "a = 1\\n", { timeoutMs: 500 })'],
 		]) {
-			const name    = module.includes("string-ranges") ? "pythonStringRanges" : "comparePythonStructure"                                                                           ;
-			const program = `import { ${name} } from ${JSON.stringify(join(import.meta.dir, module))}; try { ${call}; } catch(error) { console.error(error.message); process.exit(7); }` ;
+			const name    = module.includes("string-ranges") ? "pythonStringRanges" : "comparePythonStructure";
+			const program = `import { ${name} } from ${JSON.stringify(join(import.meta.dir, module))}; try { ${call}; } catch(error) { console.error(error.message); process.exit(7); }`;
 			const result = Bun.spawnSync([process.execPath, "-e", program], {
 				env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe", timeout: 5_000,
 			});
@@ -237,9 +237,9 @@ for (const [mode, body] of [
 });
 
 test("ordinary Python masking never requires a tokenizer process for identifier suffixes", () => {
-	const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts")                                   ;
-	const program = `import { pythonStringRanges } from ${JSON.stringify(module)}; console.log(JSON.stringify(pythonStringRanges("flag='off'\\n")));` ;
-	const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: "" }, stdout: "pipe", stderr: "pipe" })           ;
+	const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/string-ranges.ts");
+	const program = `import { pythonStringRanges } from ${JSON.stringify(module)}; console.log(JSON.stringify(pythonStringRanges("flag='off'\\n")));`;
+	const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: "" }, stdout: "pipe", stderr: "pipe" });
 
 	expect(result.exitCode).toBe(0);
 	expect(result.stdout.toString().trim()).toBe("[]");
@@ -260,9 +260,9 @@ test("a non-NUL AST failure stays a tool error even if the other source contains
 		const wrapper = `#!${process.execPath}\nimport { readFileSync } from "node:fs";\nconst args=process.argv.slice(2).map(arg => arg.replace("left=normalized(before)", "raise ValueError('synthetic-non-nul')"));\nconst child=Bun.spawnSync([${JSON.stringify(python)},...args],{stdin:readFileSync(0),stdout:"pipe",stderr:"pipe"}); process.stdout.write(child.stdout); process.stderr.write(child.stderr); process.exit(child.exitCode);\n`;
 		writeFileSync(executable, wrapper);
 		chmodSync(executable, 0o755);
-		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts")                                                                                                                                                ;
-		const program = `import { comparePythonStructure } from ${JSON.stringify(module)}; try { comparePythonStructure("a=1\\n", "a=1\\n\\u0000\\n"); process.exit(5); } catch (error) { console.error(error.message); process.exit(7); }` ;
-		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                           ;
+		const module  = join(import.meta.dir, "../product/engine/languages/python/06_verify/structure.ts");
+		const program = `import { comparePythonStructure } from ${JSON.stringify(module)}; try { comparePythonStructure("a=1\\n", "a=1\\n\\u0000\\n"); process.exit(5); } catch (error) { console.error(error.message); process.exit(7); }`;
+		const result  = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 		expect(result.exitCode).toBe(7);
 		expect(result.stderr.toString()).toContain("synthetic-non-nul");
 	} finally { rmSync(root, { recursive: true, force: true }); }

@@ -1,5 +1,5 @@
-import      { describe, expect, test                           } from "bun:test"                           ;
-import      { spawnSync                                        } from "node:child_process"                 ;
+import      { describe, expect, test     } from "bun:test"                              ;
+import      { spawnSync                  } from "node:child_process"                    ;
 import      {
               existsSync                                     ,
               mkdtempSync                                    ,
@@ -7,11 +7,11 @@ import      {
               readFileSync                                   ,
               writeFileSync
                                                                } from "node:fs"                            ;
-import      { tmpdir                                           } from "node:os"                            ;
-import      { join                                             } from "node:path"                          ;
+import      { tmpdir                     } from "node:os"                               ;
+import      { join                       } from "node:path"                             ;
 import      { AGENT_ALARMS, coreLines, hookTarget, postMessage } from "@/engine/results/authoring-hook.ts" ;
-import      { buildReport, compareAlarms                       } from "@/engine/results/inspection-report.ts"     ;
-import type { FileResult                                       } from "@/engine/contracts/file-result.ts"  ;
+import      { buildReport, compareAlarms } from "@/engine/results/inspection-report.ts" ;
+import type { FileResult                 } from "@/engine/contracts/file-result.ts"     ;
 
 const ROOT    = join(import.meta.dir, ".."                            ) ;
 const HOOK    = join(ROOT           , "product/engine/02_hook.ts"     ) ;
@@ -73,9 +73,9 @@ describe("hook — flow (simulating Claude Code input)", () => {
 	const context = (stdout: string): string | undefined => stdout.trim() === "" ? undefined : (JSON.parse(stdout) as { hookSpecificOutput: { additionalContext: string } }).hookSpecificOutput.additionalContext;
 
 	test("editing an existing file returns only the alarms that edit introduced, and the baseline is cleaned up", () => {
-		const project = mkdtempSync(join(tmpdir(), "boxbox-hook-"))                                                ;
-		const file    = join(project, "app.py")                                                                    ;
-		const input   = { session_id: "s", tool_name: "Edit", tool_use_id: "t1", tool_input: { file_path: file } } ;
+		const project = mkdtempSync(join(tmpdir(), "boxbox-hook-"));
+		const file    = join(project, "app.py");
+		const input   = { session_id: "s", tool_name: "Edit", tool_use_id: "t1", tool_input: { file_path: file } };
 		writeFileSync(file, readFileSync(FIXTURE, "utf8"));
 
 		expect(context(run(project, "pre", input).stdout)).toBeUndefined();
@@ -91,9 +91,9 @@ describe("hook — flow (simulating Claude Code input)", () => {
 	});
 
 	test("a new file gets guidance once per language per session, and an edit without new alarms is silent", () => {
-		const project = mkdtempSync(join(tmpdir(), "boxbox-hook-"))                                                                  ;
-		const first   = { session_id: "s", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: join(project, "a.py") } } ;
-		const second  = { session_id: "s", tool_name: "Write", tool_use_id: "t2", tool_input: { file_path: join(project, "b.py") } } ;
+		const project = mkdtempSync(join(tmpdir(), "boxbox-hook-"));
+		const first   = { session_id: "s", tool_name: "Write", tool_use_id: "t1", tool_input: { file_path: join(project, "a.py") } };
+		const second  = { session_id: "s", tool_name: "Write", tool_use_id: "t2", tool_input: { file_path: join(project, "b.py") } };
 
 		expect(context(run(project, "pre", first ).stdout)).toContain("New python file");
 		expect(context(run(project, "pre", second).stdout)).toBeUndefined();

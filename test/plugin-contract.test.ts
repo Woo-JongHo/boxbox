@@ -3,19 +3,19 @@ import      {
               lstatSync                ,
               readdirSync
                                          } from "node:fs"                                                        ;
-import      { readFileSync, statSync     } from "node:fs"                                                        ;
-import      { join, resolve              } from "node:path"                                                      ;
-import      { describe, expect, test     } from "bun:test"                                                       ;
-import      { AXIS_NOTES, KIND_AXES      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import      { readFileSync, statSync } from "node:fs"                                               ;
+import      { join, resolve          } from "node:path"                                             ;
+import      { describe, expect, test } from "bun:test"                                              ;
+import      { AXIS_NOTES, KIND_AXES  } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 import      {
               pluginDrift              ,
               stampMarketplaceVersions
                                          } from "../development/tools/sync-plugin.ts"                            ;
 
-const ROOT                    = resolve(import.meta.dir, "..")                                                               ;
-const read                    = (path: string): string => readFileSync(resolve(ROOT, path), "utf8")                          ;
-const parseJson               = (path: string): Record<string, unknown> => JSON.parse(read(path)) as Record<string, unknown> ;
-const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, JSON, YAML, and CSS"                                                    ;
+const ROOT                    = resolve(import.meta.dir, "..");
+const read                    = (path: string): string => readFileSync(resolve(ROOT, path), "utf8");
+const parseJson               = (path: string): Record<string, unknown> => JSON.parse(read(path)) as Record<string, unknown>;
+const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, JSON, YAML, and CSS";
 
 describe("plugin distribution contract", () => {
 	test("marketplace version stamping preserves authored JSON layout and unrelated content", () => {
@@ -60,11 +60,11 @@ describe("plugin distribution contract", () => {
 	});
 
 	test("package, Claude and Codex manifests and both marketplaces share name and version", () => {
-		const packageJson = parseJson("package.json")                                                                     ;
-		const claude      = parseJson("plugin/.claude-plugin/plugin.json")                                                ;
-		const codex       = parseJson("plugin/.codex-plugin/plugin.json")                                                 ;
-		const entry       = (parseJson(".claude-plugin/marketplace.json").plugins as Array<Record<string, unknown>>)[0]!  ;
-		const codexEntry  = (parseJson(".agents/plugins/marketplace.json").plugins as Array<Record<string, unknown>>)[0]! ;
+		const packageJson = parseJson("package.json");
+		const claude      = parseJson("plugin/.claude-plugin/plugin.json");
+		const codex       = parseJson("plugin/.codex-plugin/plugin.json");
+		const entry       = (parseJson(".claude-plugin/marketplace.json").plugins as Array<Record<string, unknown>>)[0]!;
+		const codexEntry  = (parseJson(".agents/plugins/marketplace.json").plugins as Array<Record<string, unknown>>)[0]!;
 
 		for (const manifest of [claude, codex]) {
 			expect(manifest.name   ).toBe(packageJson.name   ) ;
@@ -160,8 +160,8 @@ describe("plugin distribution contract", () => {
 	});
 
 	test("hooks call only the shim inside the plugin, and the shim requires an explicit local engine", () => {
-		const hooks    = JSON.parse(read("plugin/hooks/hooks.json")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> } ;
-		const commands = Object.values(hooks.hooks).flat().flatMap(entry => entry.hooks.map(hook => hook.command))                              ;
+		const hooks    = JSON.parse(read("plugin/hooks/hooks.json")) as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> };
+		const commands = Object.values(hooks.hooks).flat().flatMap(entry => entry.hooks.map(hook => hook.command));
 		expect(commands.length).toBe(5);
 		for (const command of commands) expect(command).toMatch(/^"\$\{CLAUDE_PLUGIN_ROOT\}"\/scripts\/boxbox hook (session|pre|post|stop|approval) --dynamic$/u);
 		expect(read("plugin/scripts/boxbox")).toContain('exec node "$BOXBOX_CLI" "$@"');

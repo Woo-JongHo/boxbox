@@ -145,10 +145,10 @@ function main(): void {
 		console.log(`pending=${pending.length} judged=${records.length}`);
 		return;
 	}
-	const rankIndex = args.indexOf("--rank")                                    ;
-	const rank      = rankIndex >= 0 ? Number(args[rankIndex + 1]) : Number.NaN ;
-	const census    = readCensusReport<SignatureType>()                         ;
-	const type      = census.types[rank - 1]                                    ;
+	const rankIndex = args.indexOf("--rank");
+	const rank      = rankIndex >= 0 ? Number(args[rankIndex + 1]) : Number.NaN;
+	const census    = readCensusReport<SignatureType>();
+	const type      = census.types[rank - 1];
 	if (type === undefined) throw new Error(`no type at rank ${rank} — run development/tools/corpus-judge.ts --status`);
 	const record = readVerdicts().filter(candidate => candidate.signature === type.signature).at(-1);
 	if (record === undefined) throw new Error(`rank ${rank} has no verdict yet — judge it with development/tools/corpus-judge.ts --verdict ${rank} <verdict>`)  ;

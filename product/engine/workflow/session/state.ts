@@ -1,4 +1,4 @@
-import      { createHash, randomUUID } from "node:crypto"                        ;
+import      { createHash, randomUUID          } from "node:crypto"                        ;
 import      {
               existsSync           ,
               lstatSync            ,
@@ -19,19 +19,19 @@ import      {
               resolve              ,
               sep
                                      } from "node:path"                          ;
-import      { projectScope           } from "@/engine/workflow/session/scope.ts" ;
+import      { projectScope                    } from "@/engine/workflow/session/scope.ts" ;
 import      { communicationLevel, resolveMode } from "@/engine/operations/mode.ts"        ;
 
-const plan   = "Before editing, state the goal and next step once. In Check, describe inspection only for BoxBox. Mention specific rules only after verifying them.";
-const result = "Finish once with verified results, distinguishing agent edits from engine changes.";
-const detail = "Include one verified example if available and explain the relevant finding.";
+const plan   = "Before editing, state the goal and next step once. In Check, describe inspection only for BoxBox. Mention specific rules only after verifying them." ;
+const result = "Finish once with verified results, distinguishing agent edits from engine changes."                                                                  ;
+const detail = "Include one verified example if available and explain the relevant finding."                                                                         ;
 
 const progress = {
-	silent   : "Skip optional BoxBox updates. Surface only blocking errors, material verification gaps and required decisions.",
-	brief    : "Give one short opening sentence about the intended action. " + result,
-	normal   : [plan, result].join(" "),
-	detailed : [plan, result, detail].join(" "),
-	learning : [plan, result, detail, "Explain why the rule helps and when it applies."].join(" "),
+	silent   : "Skip optional BoxBox updates. Surface only blocking errors, material verification gaps and required decisions." ,
+	brief    : "Give one short opening sentence about the intended action. " + result                                           ,
+	normal   : [plan, result].join(" ")                                                                                         ,
+	detailed : [plan, result, detail].join(" ")                                                                                 ,
+	learning : [plan, result, detail, "Explain why the rule helps and when it applies."].join(" ")                              ,
 };
 
 export const sessionInstruction = [
@@ -195,9 +195,9 @@ export function activeApprovalSession(start: string, key: string): { root: strin
 	const data = Buffer.from(parts[2]!, "base64url").toString("utf8");
 	if (!isAbsolute(data)) throw new Error("Invalid approval session directory");
 
-	const canonical = realpathSync(start)                                                                      ;
-	const dynamic   = registeredSessionRoots(canonical, parts[1]!, data).length > 0                            ;
-	const root      = dynamic ? projectScope(canonical) ?? canonical : sessionRoot(canonical, parts[1]!, data) ;
+	const canonical = realpathSync(start);
+	const dynamic   = registeredSessionRoots(canonical, parts[1]!, data).length > 0;
+	const root      = dynamic ? projectScope(canonical) ?? canonical : sessionRoot(canonical, parts[1]!, data);
 	if (resolveMode(root) === "off") throw new Error("Approval session is disabled in mode off");
 	if (!isExternalApprovalData(root, data)) throw new Error("Approval data must be outside the workspace");
 	if (dynamic) return { root, directory: registerSessionScope(root, parts[1]!, data) };
@@ -261,7 +261,7 @@ export function sessionIdentity(given: string | undefined, input: SessionInput):
 	const suppliedRoot = given ?? input.project;
 	if (typeof suppliedRoot !== "string" || !isAbsolute(suppliedRoot)) throw new Error("Missing absolute cwd");
 
-	const root = realpathSync(resolve(suppliedRoot))                         ;
-	const id   = createHash("sha256").update(String(input.id)).digest("hex") ;
+	const root = realpathSync(resolve(suppliedRoot));
+	const id   = createHash("sha256").update(String(input.id)).digest("hex");
 	return { root, id };
 }

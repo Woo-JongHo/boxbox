@@ -1,9 +1,9 @@
-import      { describe, expect, test   } from "bun:test"                                    ;
+import      { describe, expect, test } from "bun:test"                                    ;
 import      {
               straySemicolonPadding  ,
               straySemicolonPaddings
                                        } from "@/engine/results/inspection-report.ts"              ;
-import      { stripSemicolonPadding    } from "../development/tools/strip-stray-padding.ts" ;
+import      { stripSemicolonPadding  } from "../development/tools/strip-stray-padding.ts" ;
 
 const at = (text: string, line: number): number | undefined => straySemicolonPadding(text.split("\n"), line - 1);
 
@@ -36,8 +36,8 @@ describe("out-of-table padding (A12)", () => {
 	});
 
 	test("batch scanner decisions match independent token-preservation checks in mixed source", () => {
-		const lines = ['const name = "😀";', 'const a = 1; // note ;', 'const pattern = /a ;/;', '/*', 'body ;', '*/', 'const value = `', 'literal ;', '`;', '', 'return value  ;', '', 'throw error   ;'].map(line => `${line}\r`) ;
-		const batch = straySemicolonPaddings(lines)                                                                                                                                                                                ;
+		const lines = ['const name = "😀";', 'const a = 1; // note ;', 'const pattern = /a ;/;', '/*', 'body ;', '*/', 'const value = `', 'literal ;', '`;', '', 'return value  ;', '', 'throw error   ;'].map(line => `${line}\r`);
+		const batch = straySemicolonPaddings(lines);
 		for (const [index] of lines.entries()) expect(batch.get(index)).toBe(straySemicolonPadding(lines, index));
 		expect([...batch.keys()]).toEqual([10, 12]);
 	});

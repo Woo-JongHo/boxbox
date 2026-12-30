@@ -102,8 +102,8 @@ export function patternNameOf(signature: string): string {
 export function patternSharesOf(types: readonly SignatureType[]): ReadonlyMap<string, ReadonlyMap<string, number>> {
 	const shares = new Map<string, Map<string, number>>();
 	for (const type of types) {
-		const bucket = shares.get(type.language) ?? new Map<string, number>() ;
-		const name   = patternNameOf(type.signature)                          ;
+		const bucket = shares.get(type.language) ?? new Map<string, number>();
+		const name   = patternNameOf(type.signature);
 		bucket.set(name, (bucket.get(name) ?? 0) + type.count)                                               ;
 		shares.set(type.language, bucket)                                                                    ;
 	}
@@ -111,12 +111,12 @@ export function patternSharesOf(types: readonly SignatureType[]): ReadonlyMap<st
 }
 
 function main(): void {
-	const report      = readCensusReport<SignatureType>()                                                                          ;
-	const logPath     = join(ROOT, "development", "corpus", "verdicts.jsonl")                                                      ;
-	const logLines    = existsSync(logPath) ? readFileSync(logPath, "utf8").split("\n") : []                                       ;
-	const verdicts    = verdictOf(logLines)                                                                                        ;
-	const measures    = measuresOf(report.types, verdicts)                                                                         ;
-	const baselineArg = process.argv.indexOf("--baseline") >= 0 ? process.argv[process.argv.indexOf("--baseline") + 1] : undefined ;
+	const report      = readCensusReport<SignatureType>();
+	const logPath     = join(ROOT, "development", "corpus", "verdicts.jsonl");
+	const logLines    = existsSync(logPath) ? readFileSync(logPath, "utf8").split("\n") : [];
+	const verdicts    = verdictOf(logLines);
+	const measures    = measuresOf(report.types, verdicts);
+	const baselineArg = process.argv.indexOf("--baseline") >= 0 ? process.argv[process.argv.indexOf("--baseline") + 1] : undefined;
 	console.log(`measures language types tables judgedTypes judgedShare tableShare wrongGrouping`);
 	for (const measure of [...measures.values()].sort((left, right) => left.language.localeCompare(right.language))) {
 		console.log(`measures ${measure.language} ${measure.types} ${measure.tables} ${measure.judgedTypes} ${fraction(measure.judgedShare)} ${fraction(measure.tableShare)} ${fraction(measure.wrongGrouping)}`);

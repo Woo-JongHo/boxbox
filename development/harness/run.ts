@@ -27,16 +27,16 @@ import      {
               type RunStage         ,
                                       } from "./db.ts"            ;
 
-const root           = resolve(import.meta.dir, "..", "..") ;
-const evidenceDir    = resolve(import.meta.dir, "evidence") ;
-const bun            = process.execPath                     ;
-const TYPESCRIPT_PIN = "7.0.2"                              ;
+const root           = resolve(import.meta.dir, "..", "..");
+const evidenceDir    = resolve(import.meta.dir, "evidence");
+const bun            = process.execPath;
+const TYPESCRIPT_PIN = "7.0.2";
 
 /** All stages in default run order. eval calls a paid model, so it is requested only with --with-eval. */
 const ALL_STAGES = ["self-align", "check", "pack", "artifact-journey", "corpus-gate", "eval"] as const;
 
-const SELF_ALIGN_ROOTS = ["product", "development/tools", "test", "development/harness"]                                  ;
-const SELF_ALIGN_SKIP  = new Set(["node_modules", "dist", "fixtures", "stress", "TEST_COMPLETED", ".boxbox", "evidence"]) ;
+const SELF_ALIGN_ROOTS = ["product", "development/tools", "test", "development/harness"];
+const SELF_ALIGN_SKIP  = new Set(["node_modules", "dist", "fixtures", "stress", "TEST_COMPLETED", ".boxbox", "evidence"]);
 
 interface SpawnResult {
 	readonly status : number | null ;
@@ -45,8 +45,8 @@ interface SpawnResult {
 }
 
 function spawn(command: string, args: readonly string[], timeoutMs: number): SpawnResult {
-	const result = spawnSync(command, args, { cwd: root, encoding: "utf8", timeout: timeoutMs }) ;
-	const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`                              ;
+	const result = spawnSync(command, args, { cwd: root, encoding: "utf8", timeout: timeoutMs });
+	const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
 	if (result.error) return { status: result.status, output, error: String(result.error.message) };
 	return { status: result.status, output };
 }
@@ -147,9 +147,9 @@ function runSelfAlign(): StageOutcome {
 		.sort()                                                                                  ;
 	const normalizeScript = resolve(root, "product/engine/tools/typescript/00_normalize-imports.ts") ;
 	const alignScript     = resolve(root, "product/engine/tools/typescript/07_align-tables.ts"     ) ;
-	const normalize       = spawn  (bun, [normalizeScript, ...files], 600_000                                           ) ;
-	const changed         = countOf(normalize.output, /changed=(\d+)/                                                   ) ;
-	const errors          = countOf(normalize.output, /errors=(\d+)/                                                    ) ;
+	const normalize       = spawn  (bun, [normalizeScript, ...files], 600_000                      ) ;
+	const changed         = countOf(normalize.output, /changed=(\d+)/                              ) ;
+	const errors          = countOf(normalize.output, /errors=(\d+)/                               ) ;
 	let misaligned = 0, misalignedFiles = 0, compressed = 0                                      ;
 	for (const path of files) {
 		const result          = spawn  (bun, [alignScript, "--file", path], 120_000) ;
@@ -193,9 +193,9 @@ function runCheck(): StageOutcome {
 function packedArtifact(directory: string, version: string): RunArtifact {
 	const packed = spawn("npm", ["pack", resolve(root, directory), "--pack-destination", resolve(root, "dist"), "--json"], 300_000) ;
 	if (packed.status !== 0) throw new Error(`npm pack failed (${directory}): ${packed.output.slice(-500)}`) ;
-	const parsed  = JSON.parse(packed.output.slice(packed.output.indexOf("["))) as { readonly filename: string; readonly files: readonly unknown[] }[] ;
-	const entry   = parsed[0]!                                                                                                                         ;
-	const tarball = resolve(root, "dist", entry.filename)                                                                                              ;
+	const parsed  = JSON.parse(packed.output.slice(packed.output.indexOf("["))) as { readonly filename: string; readonly files: readonly unknown[] }[];
+	const entry   = parsed[0]!;
+	const tarball = resolve(root, "dist", entry.filename);
 	return {
 		stage  : "pack"                 ,
 		target : directory              ,
@@ -265,8 +265,8 @@ function executeStage(id: string): StageExecution {
 	const started = Date.now()                                                     ;
 	process.stderr.write(`harness: running ${id}…\n`)                              ;
 	try {
-		const outcome = STAGE_RUNNERS[id]!()                        ;
-		const seconds = ((Date.now() - started) / 1_000).toFixed(1) ;
+		const outcome = STAGE_RUNNERS[id]!();
+		const seconds = ((Date.now() - started) / 1_000).toFixed(1);
 		process.stderr.write(`harness: ${id} ${outcome.ok ? "ok" : "FAIL"} (${seconds}s)\n`) ;
 		return {
 			stage     : { id, ok: outcome.ok, skipped: false, exitCode: outcome.exitCode, durationMs: Date.now() - started, metrics: outcome.metrics, error: outcome.error },
@@ -289,18 +289,18 @@ function skippedStage(id: string, reason: string): RunStage {
 // ─── entry point ─────────────────────────────────────────────────────────────
 
 function main(): void {
-	const args      = process.argv.slice(2)                                                                                                         ;
-	const dryRun    = hasFlag(args, "--dry-run")                                                                                                    ;
-	const withEval  = hasFlag(args, "--with-eval")                                                                                                  ;
-	const stagesArg = argOf(args, "--stages")                                                                                                       ;
-	const skipArg   = argOf(args, "--skip")                                                                                                         ;
-	const note      = argOf(args, "--note") ?? ""                                                                                                   ;
-	const asJson    = hasFlag(args, "--json")                                                                                                       ;
-	const known     = stagesArg === undefined ? [...ALL_STAGES] : stagesArg.split(",").map(value => value.trim()).filter(value => value.length > 0) ;
-	const unknown   = known.filter(id => !(ALL_STAGES as readonly string[]).includes(id))                                                           ;
+	const args      = process.argv.slice(2);
+	const dryRun    = hasFlag(args, "--dry-run");
+	const withEval  = hasFlag(args, "--with-eval");
+	const stagesArg = argOf(args, "--stages");
+	const skipArg   = argOf(args, "--skip");
+	const note      = argOf(args, "--note") ?? "";
+	const asJson    = hasFlag(args, "--json");
+	const known     = stagesArg === undefined ? [...ALL_STAGES] : stagesArg.split(",").map(value => value.trim()).filter(value => value.length > 0);
+	const unknown   = known.filter(id => !(ALL_STAGES as readonly string[]).includes(id));
 	if (unknown.length > 0) throw new Error(`unknown stage(s): ${unknown.join(", ")} (available: ${ALL_STAGES.join(", ")})`) ;
-	const skip            = new Set((skipArg ?? "").split(",").map(value => value.trim()).filter(value => value.length > 0)) ;
-	const requestedStages = known.filter(id => !skip.has(id))                                                                ;
+	const skip            = new Set((skipArg ?? "").split(",").map(value => value.trim()).filter(value => value.length > 0));
+	const requestedStages = known.filter(id => !skip.has(id));
 	if (requestedStages.length === 0) throw new Error("no stages requested") ;
 
 	const git           = gitFingerprint       () ;
@@ -312,10 +312,10 @@ function main(): void {
 		return                                                                                               ;
 	}
 
-	const startedAt                   = new Date().toISOString() ;
-	const stages      : RunStage[]    = []                       ;
-	const artifacts   : RunArtifact[] = []                       ;
-	const limitations : string[]      = []                       ;
+	const startedAt                   = new Date().toISOString();
+	const stages      : RunStage[]    = [];
+	const artifacts   : RunArtifact[] = [];
+	const limitations : string[]      = [];
 
 	for (const id of requestedStages) {
 		if (id === "eval" && !withEval) {

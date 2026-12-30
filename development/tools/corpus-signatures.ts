@@ -21,12 +21,12 @@ import      {
               mkdirSync                  ,
               writeFileSync              ,
                                            } from "node:fs"                                                ;
-import      { createHash                   } from "node:crypto"                                            ;
-import      { homedir                      } from "node:os"                                                ;
-import      { join, relative               } from "node:path"                                              ;
-import      { API                          } from "typescript/unstable/async"                              ;
-import      { alignSource                  } from "@/engine/inspection/planning/table-engine.ts"           ;
-import      { PYTHON_ALIGNER               } from "@/engine/languages/python/04_plan/profile.ts"           ;
+import      { createHash                   } from "node:crypto"                                  ;
+import      { homedir                      } from "node:os"                                      ;
+import      { join, relative               } from "node:path"                                    ;
+import      { API                          } from "typescript/unstable/async"                    ;
+import      { alignSource                  } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER               } from "@/engine/languages/python/04_plan/profile.ts" ;
 import      {
               indentDepth                ,
               lookupKeyOf                ,
@@ -205,12 +205,12 @@ function replaceFile(path: string, text: string): void {
 }
 
 async function censusSource(source: CorpusSource, maxFiles: number): Promise<CensusResult> {
-	const root              = join(CACHE, source.id)                           ;
-	const suffix            = source.language === "typescript" ? ".ts" : ".py" ;
-	const discovered        = walkFiles(root, suffix, maxFiles + 1)            ;
-	const capped            = discovered.length > maxFiles                     ;
-	const files             = discovered.slice(0, maxFiles)                    ;
-	const rows: CensusRow[] = []                                               ;
+	const root              = join(CACHE, source.id);
+	const suffix            = source.language === "typescript" ? ".ts" : ".py";
+	const discovered        = walkFiles(root, suffix, maxFiles + 1);
+	const capped            = discovered.length > maxFiles;
+	const files             = discovered.slice(0, maxFiles);
+	const rows: CensusRow[] = [];
 	if (source.language === "typescript") {
 		// One server for the whole source: opening per file spawns a TypeScript 7 project per file and leaks gigabytes.
 		// A batch that triggers huge-project inference can wedge the server for many minutes (vscode's src/), so every
@@ -224,17 +224,17 @@ async function censusSource(source: CorpusSource, maxFiles: number): Promise<Cen
 			if (settled === null) console.error(`corpus-signatures ${source.id} ${what} timed out after 900s`)   ;
 			return settled                                                                                       ;
 		};
-		let api           = new API({ cwd: root }) ;
-		let batchesFailed = 0                      ;
-		let succeeded     = 0                      ;
+		let api           = new API({ cwd: root });
+		let batchesFailed = 0;
+		let succeeded     = 0;
 		try {
 			const size = 25;
 			for (let index = 0; index < files.length; index += size) {
-				const batch = files.slice(index, index + size)                                     ;
-				const label = (file: string): string => relative(root, file).replaceAll("\\", "/") ;
+				const batch = files.slice(index, index + size);
+				const label = (file: string): string => relative(root, file).replaceAll("\\", "/");
 				const run = async (): Promise<boolean> => {
-					const batchRows: CensusRow[] = []                                             ;
-					const state                  = await api.updateSnapshot({ openFiles: batch }) ;
+					const batchRows: CensusRow[] = [];
+					const state                  = await api.updateSnapshot({ openFiles: batch });
 					for (const file of batch) {
 						const project = await state.getDefaultProjectForFile(file)       ;
 						if (!project) continue                                           ;
@@ -242,8 +242,8 @@ async function censusSource(source: CorpusSource, maxFiles: number): Promise<Cen
 						if (!ast) continue                                               ;
 						const text = readFileSync(file, "utf8");
 						for (const group of censusGroups(ast, 3)) {
-							const safe  = groupPreserved(ast, group)                                      ;
-							const state = group.edits.length === 0 ? "PASS" : safe ? "FIXABLE" : "REFUSE" ;
+							const safe  = groupPreserved(ast, group);
+							const state = group.edits.length === 0 ? "PASS" : safe ? "FIXABLE" : "REFUSE";
 							batchRows.push({
 								signature  : signatureOf(source.language, group.context, group.kind, group.axes, group.depth)                                   ,
 								lookupKey  : lookupKeyOf(source.language, group.context, group.kind, group.axes)                                                ,
@@ -287,10 +287,10 @@ async function censusSource(source: CorpusSource, maxFiles: number): Promise<Cen
 	let succeeded = 0;
 	for (const file of files) {
 		try {
-			const label  = relative(root, file).replaceAll("\\", "/")                                                                                                 ;
-			const text   = readFileSync(file, "utf8")                                                                                                                 ;
-			const result = alignSource(text, PYTHON_ALIGNER, { minRows: 3, apply: false })                                                                            ;
-			const spotOf = (startLine: number, endLine: number): TableSpot => ({ source: source.id, file: label, startLine, endLine, rows: endLine - startLine + 1 }) ;
+			const label  = relative(root, file).replaceAll("\\", "/");
+			const text   = readFileSync(file, "utf8");
+			const result = alignSource(text, PYTHON_ALIGNER, { minRows: 3, apply: false });
+			const spotOf = (startLine: number, endLine: number): TableSpot => ({ source: source.id, file: label, startLine, endLine, rows: endLine - startLine + 1 });
 			for (const table of result.details) {
 				const state = table.edits.length === 0 ? "PASS" : "FIXABLE";
 				rows.push({ signature: signatureOf(source.language, "", "table", table.axes, indentDepth(table.indent)), lookupKey: lookupKeyOf(source.language, "", "table", table.axes), language: source.language, kind: "table", state, rows: table.rows, edits: table.edits.length, spot: spotOf(table.startLine, table.endLine), sourceHash: sha256(text) });
@@ -337,16 +337,16 @@ function collapse(rows: readonly CensusRow[]): readonly SignatureType[] {
 }
 
 async function main(): Promise<void> {
-	const maxFilesIndex                                                                                                                             = process.argv.indexOf("--max-files")                                                ;
-	const maxFiles                                                                                                                                  = maxFilesIndex < 0 ? 400 : Number(process.argv[maxFilesIndex + 1])                  ;
-	const maxPythonFilesIndex                                                                                                                       = process.argv.indexOf("--max-python-files")                                         ;
-	const maxPythonFiles                                                                                                                            = maxPythonFilesIndex < 0 ? maxFiles : Number(process.argv[maxPythonFilesIndex + 1]) ;
-	const manifest                                                                                                                                  = readManifest("manifest.json")                                                      ;
-	const local                                                                                                                                     = readManifest("local.json")                                                         ;
-	const sources                                                                                                                                   = [...manifest.sources, ...local.sources]                                            ;
-	const all           : CensusRow[]                                                                                                               = []                                                                                 ;
-	const sourceReports : Record<string, { attempted: number; succeeded: number; failed: number; capped: boolean; status: string; error?: string }> = {}                                                                                 ;
-	const failedBatches : Record<string, number>                                                                                                    = {}                                                                                 ;
+	const maxFilesIndex                                                                                                                             = process.argv.indexOf("--max-files");
+	const maxFiles                                                                                                                                  = maxFilesIndex < 0 ? 400 : Number(process.argv[maxFilesIndex + 1]);
+	const maxPythonFilesIndex                                                                                                                       = process.argv.indexOf("--max-python-files");
+	const maxPythonFiles                                                                                                                            = maxPythonFilesIndex < 0 ? maxFiles : Number(process.argv[maxPythonFilesIndex + 1]);
+	const manifest                                                                                                                                  = readManifest("manifest.json");
+	const local                                                                                                                                     = readManifest("local.json");
+	const sources                                                                                                                                   = [...manifest.sources, ...local.sources];
+	const all           : CensusRow[]                                                                                                               = [];
+	const sourceReports : Record<string, { attempted: number; succeeded: number; failed: number; capped: boolean; status: string; error?: string }> = {};
+	const failedBatches : Record<string, number>                                                                                                    = {};
 	for (const source of sources) {
 		const root = join(CACHE, source.id);
 		if (!existsSync(root)) {
@@ -367,14 +367,14 @@ async function main(): Promise<void> {
 		all.push(...census.rows);
 		console.error(`corpus-signatures ${source.id} attempted=${census.attempted} succeeded=${census.succeeded} capped=${census.capped} tables=${census.rows.length}${census.failedBatches ? ` failedBatches=${census.failedBatches}` : ""}`);
 	}
-	const bySource     = new Map(sources.map(source => [source.id, source]))                                                                       ;
-	const filesScanned = Object.fromEntries(Object.entries(sourceReports).map(([id, status]) => [id, status.attempted]))                           ;
-	const observations = all.map(row => observationOf(row, bySource.get(row.spot.source)!)).sort((left, right) => left.id.localeCompare(right.id)) ;
+	const bySource     = new Map(sources.map(source => [source.id, source]));
+	const filesScanned = Object.fromEntries(Object.entries(sourceReports).map(([id, status]) => [id, status.attempted]));
+	const observations = all.map(row => observationOf(row, bySource.get(row.spot.source)!)).sort((left, right) => left.id.localeCompare(right.id));
 	if (new Set(observations.map(row => row.id)).size !== observations.length) throw new Error("duplicate corpus observation id");
-	const observationsText = observations.map(row => JSON.stringify(row)).join("\n") + (observations.length > 0 ? "\n" : "")                                                                                                                                               ;
-	const types            = collapse(all)                                                                                                                                                                                                                                 ;
-	const observationLink  = { schemaVersion: 1, path: "observations.jsonl", sha256: sha256(observationsText), rows: observations.length }                                                                                                                                 ;
-	const report           = { schemaVersion: 2, signatureVersion: SIGNATURE_VERSION, sources: sources.map(source => source.id), maxFiles, maxPythonFiles, filesScanned, sourceReports, failedBatches, tables: observations.length, observations: observationLink, types } ;
+	const observationsText = observations.map(row => JSON.stringify(row)).join("\n") + (observations.length > 0 ? "\n" : "");
+	const types            = collapse(all);
+	const observationLink  = { schemaVersion: 1, path: "observations.jsonl", sha256: sha256(observationsText), rows: observations.length };
+	const report           = { schemaVersion: 2, signatureVersion: SIGNATURE_VERSION, sources: sources.map(source => source.id), maxFiles, maxPythonFiles, filesScanned, sourceReports, failedBatches, tables: observations.length, observations: observationLink, types };
 	if (report.tables !== observations.length || types.reduce((count, type) => count + type.count, 0) !== observations.length) throw new Error("corpus observation count mismatch");
 	mkdirSync(CACHE, { recursive: true })                              ;
 	const observationsOut = join(CACHE, "observations.jsonl") ;

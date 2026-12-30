@@ -1,5 +1,5 @@
-import      { PUBLIC_LANGUAGES } from "@/engine/contracts/language.ts";
-import type { FormatterConfig, PublicLanguage } from "@/engine/contracts/language.ts";
+import      { PUBLIC_LANGUAGES                } from "@/engine/contracts/language.ts" ;
+import type { FormatterConfig, PublicLanguage } from "@/engine/contracts/language.ts" ;
 export      { PUBLIC_LANGUAGES };
 export type { FormatterConfig, PublicLanguage };
 

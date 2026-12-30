@@ -119,9 +119,9 @@ export function subjectCall(node: Node): Node | undefined {
 export function callLayer(source: SourceFile, call: Node): readonly RowBoundary[] | undefined {
 	if ((call as unknown as { readonly typeArguments?: unknown }).typeArguments) return undefined;
 
-	const callee = (call as unknown as { readonly expression: Node }).expression ;
-	const open   = tokenAfter(source, callee.getEnd(), "(")                      ;
-	const items  = callArguments(call)                                           ;
+	const callee = (call as unknown as { readonly expression: Node }).expression;
+	const open   = tokenAfter(source, callee.getEnd(), "(");
+	const items  = callArguments(call);
 	if (open === undefined || items.length === 0)                                return undefined;
 
 	const boundaries: RowBoundary[] = [{ axis: "call-open-paren", from: open, at: open, insert: true, layer: "call" }];
@@ -242,8 +242,8 @@ export function itemLayer(source: SourceFile, cell: ListCell, prefix: string, ta
 		boundaries.push({ axis: `${prefix}-comma${index + 1}`, from: end, at: comma, insert: true, layer: tag });
 		boundaries.push({ axis: `${prefix}-el${index + 2}`, from: comma + 1, at: next, layer: tag });
 	}
-	const last  = cell.items.at(-1)!.getEnd()                       ;
-	const close = tokenAfter(source, last, source.text[cell.close]) ;
+	const last  = cell.items.at(-1)!.getEnd();
+	const close = tokenAfter(source, last, source.text[cell.close]);
 	if (close === undefined || close !== cell.close) return [];
 	boundaries.push({ axis: `${prefix}-close`, from: last, at: close, insert: true, layer: tag });
 	return boundaries;
@@ -548,9 +548,9 @@ function envelopeCall(node: Node): Node | undefined {
 
 /** The outer call is one cell; commas and nested expressions inside that cell are deliberately not edited. */
 function envelopeBoundaries(source: SourceFile, call: Node): readonly RowBoundary[] | undefined {
-	const callee = (call as unknown as { readonly expression: Node }).expression ;
-	const open   = tokenAfter(source, callee.getEnd(), "(")                      ;
-	const items  = callArguments(call)                                           ;
+	const callee = (call as unknown as { readonly expression: Node }).expression;
+	const open   = tokenAfter(source, callee.getEnd(), "(");
+	const items  = callArguments(call);
 	if (open === undefined) return undefined;
 
 	const end   = items.at(-1)?.getEnd() ?? open + 1 ;
@@ -622,11 +622,11 @@ function withCallEnvelope(source: SourceFile, run: readonly DetectedRow[]): read
 
 	const envelopes = calls.map(call => envelopeBoundaries(source, call!));
 	if (envelopes.some(boundaries => boundaries === undefined))                     return run;
-	const receiverShapes = new Set(calls.map(call => memberReceiverShape(source, call!)))                                                           ;
-	const keepMemberDot  = receiverShapes.size === 1 && !receiverShapes.has(undefined)                                                              ;
-	const bareCalls      = receiverShapes.size === 1 && receiverShapes.has(undefined)                                                               ;
-	const keepOpenParen  = bareCalls || keepMemberDot || !calls.every(call => callArguments(call!).length === 0)                                    ;
-	const innerDots      = keepMemberDot ? calls.map(() => [] as readonly RowBoundary[]) : calls.map(call => compactInnerMemberDots(source, call!)) ;
+	const receiverShapes = new Set(calls.map(call => memberReceiverShape(source, call!)));
+	const keepMemberDot  = receiverShapes.size === 1 && !receiverShapes.has(undefined);
+	const bareCalls      = receiverShapes.size === 1 && receiverShapes.has(undefined);
+	const keepOpenParen  = bareCalls || keepMemberDot || !calls.every(call => callArguments(call!).length === 0);
+	const innerDots      = keepMemberDot ? calls.map(() => [] as readonly RowBoundary[]) : calls.map(call => compactInnerMemberDots(source, call!));
 	if (innerDots.some(boundaries => boundaries === undefined))                     return run;
 
 	return run.map((row, index) => ({
@@ -657,11 +657,11 @@ export function withDeclarationLayers(source: SourceFile, kind: RowKind, run: re
 export function withLayers(source: SourceFile, kind: RowKind, run: readonly DetectedRow[], verticalOutliers = false): readonly DetectedRow[] {
 	const tags = new Set(run.flatMap(row => row.boundaries.filter(boundary => boundary.layer !== undefined).map(boundary => boundary.layer!)));
 	if (tags.size === 0) return run;
-	const keep       = new Set<string>()                                                                        ;
-	let rows         = run                                                                                      ;
-	const calls      = run.map(row => kind.layerCall?.(row.node))                                               ;
-	const signatures = new Set(calls.map(call => call === undefined ? undefined : callSignature(source, call))) ;
-	const complete   = run.every(row => row.boundaries.some(boundary => boundary.axis === "call-close-paren"))  ;
+	const keep       = new Set<string>();
+	let rows         = run;
+	const calls      = run.map(row => kind.layerCall?.(row.node));
+	const signatures = new Set(calls.map(call => call === undefined ? undefined : callSignature(source, call)));
+	const complete   = run.every(row => row.boundaries.some(boundary => boundary.axis === "call-close-paren"));
 	const sameCall   =     tags.has("call")
                        &&  complete
                        &&  signatures.size === 1

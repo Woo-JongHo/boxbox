@@ -19,14 +19,14 @@ import      {
 import      { tmpdir          } from "node:os"     ;
 import      { join, resolve   } from "node:path"   ;
 
-const CLI             = resolve(import.meta.dir, "../product/packages/cli/cli.ts")                                      ;
-const FORMAT_FILE     = resolve(import.meta.dir, "../product/engine/changes/writing/format-file.ts")                            ;
-const VERSION         = JSON.parse(readFileSync(resolve(import.meta.dir, "../package.json"), "utf8")).version as string ;
-const roots: string[] = []                                                                                              ;
-const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n"                                                               ;
-const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n"                                                ;
-const SECRET          = "PRIVATE_CONVERSATION_COMMAND_SOURCE"                                                           ;
-const hash            = (value: string): string => createHash("sha256").update(value).digest("hex")                     ;
+const CLI             = resolve(import.meta.dir, "../product/packages/cli/cli.ts");
+const FORMAT_FILE     = resolve(import.meta.dir, "../product/engine/changes/writing/format-file.ts");
+const VERSION         = JSON.parse(readFileSync(resolve(import.meta.dir, "../package.json"), "utf8")).version as string;
+const roots: string[] = [];
+const SOURCE          = "a = 1\nlonger = 22\nmid = 333\n";
+const DENIED          = "a: int = 1\nlonger: int = 22\nmid: int = 333\n";
+const SECRET          = "PRIVATE_CONVERSATION_COMMAND_SOURCE";
+const hash            = (value: string): string => createHash("sha256").update(value).digest("hex");
 
 function fixture() {
 	const base = realpathSync(mkdtempSync(join(tmpdir(), "boxbox-cli-controls-")));
@@ -72,8 +72,8 @@ function receipts(value: Fixture, id = "controls-session") {
 function claudeRecord(value: Fixture, id = "controls-session"): void {
 	const directory = join(value.claude, "projects", "isolated");
 	mkdirSync(directory, { recursive: true });
-	const first = { type: "assistant", cwd: value.root, sessionId: id, message: { id: "one-message", model: "claude-test", content: [{ type: "text", text: SECRET }], usage: { input_tokens: 3, cache_read_input_tokens: 9, cache_creation_input_tokens: 2, output_tokens: 5 } } } ;
-	const last  = structuredClone(first)                                                                                                                                                                                                                                           ;
+	const first = { type: "assistant", cwd: value.root, sessionId: id, message: { id: "one-message", model: "claude-test", content: [{ type: "text", text: SECRET }], usage: { input_tokens: 3, cache_read_input_tokens: 9, cache_creation_input_tokens: 2, output_tokens: 5 } } };
+	const last  = structuredClone(first);
 	last.message.usage.output_tokens = 12;
 	writeFileSync(join(directory, "session.jsonl"), [first, last, first].map(value => JSON.stringify(value)).join("\n") + "\n");
 }
@@ -89,9 +89,9 @@ describe("production CLI session controls", () => {
 		expect(JSON.parse(run(value, ["mode", "refactor", "--json"]).stdout)         ).toMatchObject({ mode: "refactor", scope: "project" }) ;
 		expect(JSON.parse(run(value, ["mode", "--json"]).stdout).mode                ).toBe         ("refactor"                            ) ;
 		expect(JSON.parse(run(value, ["mode", "--global", "--json"]).stdout).mode    ).toBe         ("align"                               ) ;
-		const payload = { workspace: { current_dir: value.root } }                                                          ;
-		const plain   = run(value, ["statusline", "--left", "--no-color"], payload)                                         ;
-		const colored = run(value, ["statusline", "--left"], payload, { NO_COLOR: undefined, BOXBOX_COLOR: "1", PATH: "" }) ;
+		const payload = { workspace: { current_dir: value.root } };
+		const plain   = run(value, ["statusline", "--left", "--no-color"], payload);
+		const colored = run(value, ["statusline", "--left"], payload, { NO_COLOR: undefined, BOXBOX_COLOR: "1", PATH: "" });
 
 		expect(plain.status                           )    .toBe     (0            ) ;
 		expect(plain.stdout                           )    .toContain("BB·REFACTOR") ;
@@ -118,8 +118,8 @@ mock.module("node:child_process",()=>({...child,spawnSync:(command,args,options)
 const {runCli}=await import(${JSON.stringify(CLI)});
 process.exitCode=await runCli(["update","--check","--json"],process.cwd());
 `;
-		const processResult = Bun.spawnSync([process.execPath, "-e", driver], { cwd: value.root, env: environment(value, { PATH: emptyPath }), stdout: "pipe", stderr: "pipe" }) ;
-		const result        = { status: processResult.exitCode, stdout: processResult.stdout.toString() }                                                                        ;
+		const processResult = Bun.spawnSync([process.execPath, "-e", driver], { cwd: value.root, env: environment(value, { PATH: emptyPath }), stdout: "pipe", stderr: "pipe" });
+		const result        = { status: processResult.exitCode, stdout: processResult.stdout.toString() };
 
 		expect(result.status                          ).toBe         (2                                                                                   ) ;
 		expect(JSON.parse(result.stdout)              ).toMatchObject({ command: "update", ok: false, error: { code: "UPDATE_CHECK_FAILED" } }            ) ;
@@ -161,9 +161,9 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		expect(readFileSync(join(value.root, "approved.py"), "utf8")).toBe(SOURCE);
 		run(value, ["mode", "align"]);
 		expect(hook(value, "post").decision).toBeUndefined();
-		const aligned = receipts(value).at(-1)                                                                ;
-		const output  = readFileSync(join(value.root, "approved.py"), "utf8")                                 ;
-		const lines   = SOURCE.split("\n").filter((line, index) => line !== output.split("\n")[index]).length ;
+		const aligned = receipts(value).at(-1);
+		const output  = readFileSync(join(value.root, "approved.py"), "utf8");
+		const lines   = SOURCE.split("\n").filter((line, index) => line !== output.split("\n")[index]).length;
 
 		expect(aligned).toMatchObject({ mode: "align", state: "PASS", automaticFixPerformed: true, aligned: [{ file: "approved.py", edits: lines }] });
 		expect(readFileSync(join(sessionFolder(value), "baseline.json"), "utf8")).toBe(baseline);
@@ -185,8 +185,8 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 			expect(Bun.spawnSync(["git", ...args], { cwd: value.root }).exitCode).toBe(0);
 		}
 		expect(JSON.parse(run(value, ["mode", "--json"]).stdout)).toMatchObject({ mode: "auto" });
-		const session = hook(value, "session")                                                          ;
-		const key     = /hooks workflow (\S+)/u.exec(session.hookSpecificOutput.additionalContext)?.[1] ;
+		const session = hook(value, "session");
+		const key     = /hooks workflow (\S+)/u.exec(session.hookSpecificOutput.additionalContext)?.[1];
 		expect(key).toBeDefined();
 
 		const active = run(value, ["hooks", "workflow", key!, "author"], {}, { CLAUDE_PLUGIN_DATA: "" });
@@ -219,8 +219,8 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		const value  = fixture()                        ;
 		const target = join   (value.root, "sample.py") ;
 		writeFileSync(target, SOURCE);
-		const driver = `import { alignApprovedHook } from ${JSON.stringify(FORMAT_FILE)};const root=process.cwd();const a=await alignApprovedHook(root,"sample.py");const b=await alignApprovedHook(root,"sample.py");console.log(JSON.stringify([a,b]));` ;
-		const result = Bun.spawnSync([process.execPath, "-e", driver], { cwd: value.root, env: environment(value), stdout: "pipe", stderr: "pipe" })                                                                                                       ;
+		const driver = `import { alignApprovedHook } from ${JSON.stringify(FORMAT_FILE)};const root=process.cwd();const a=await alignApprovedHook(root,"sample.py");const b=await alignApprovedHook(root,"sample.py");console.log(JSON.stringify([a,b]));`;
+		const result = Bun.spawnSync([process.execPath, "-e", driver], { cwd: value.root, env: environment(value), stdout: "pipe", stderr: "pipe" });
 
 		expect(result.exitCode                        ).toBe         (0                           ) ;
 		expect(JSON.parse(result.stdout.toString())[0]).toMatchObject({ written: true }           ) ;
@@ -268,9 +268,9 @@ catch(error){console.log(JSON.stringify({error:error.message,calls}));}
 	test("human checks display Python semantic kinds without changing legacy table identity", () => {
 		const value = fixture();
 		writeFileSync(join(value.root, "sample.py"), SOURCE);
-		const text  = run(value, ["check", "--file", "sample.py"])                                          ;
-		const json  = JSON.parse(run(value, ["check", "--file", "sample.py", "--json"]).stdout)             ;
-		const group = json.results[0].groups.find((entry: { semanticKind?: string }) => entry.semanticKind) ;
+		const text  = run(value, ["check", "--file", "sample.py"]);
+		const json  = JSON.parse(run(value, ["check", "--file", "sample.py", "--json"]).stdout);
+		const group = json.results[0].groups.find((entry: { semanticKind?: string }) => entry.semanticKind);
 
 		expect(group).toBeDefined();
 		expect(text.stdout).toContain(`group ${group.semanticKind} kind=${group.kind} lines=${group.startLine}-${group.endLine} rows=${group.rows} state=${group.state}`);
@@ -337,8 +337,8 @@ describe("public monitor commands", () => {
 		writeFileSync(join(directory, "legacy.json"), JSON.stringify(legacy));
 		const baseline = JSON.parse(readFileSync(join(directory, "baseline.json"), "utf8"));
 		writeFileSync(join(directory, "baseline.json"), JSON.stringify(baseline.hashes));
-		const result  = run(value, ["monitor", "--session", "controls-session", "--json"]) ;
-		const session = JSON.parse(result.stdout).sessions[0]                              ;
+		const result  = run(value, ["monitor", "--session", "controls-session", "--json"]);
+		const session = JSON.parse(result.stdout).sessions[0];
 
 		expect(result.status                                                        ).toBe        (0    ) ;
 		expect(session.footprint.available                                          ).toBe        (false) ;
@@ -348,8 +348,8 @@ describe("public monitor commands", () => {
 	});
 
 	test("Codex auto discovery uses cumulative usage and escapes raw session identity in one custom HTML page", () => {
-		const value = fixture()                           ;
-		const id    = "session-<script>alert(1)</script>" ;
+		const value = fixture();
+		const id    = "session-<script>alert(1)</script>";
 		mkdirSync(join(value.codex, "sessions"));
 		const usage = (input: number, cache: number, output: number) => ({ type: "event_msg", payload: { type: "token_count", info: { total_token_usage: { input_tokens: input, cached_input_tokens: cache, output_tokens: output } } } });
 		const lines = [

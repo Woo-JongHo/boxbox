@@ -1,5 +1,5 @@
-import { PUBLIC_LANGUAGES } from "../product/engine/contracts/language.ts";
-import      { afterEach, expect, test                      } from "bun:test"                             ;
+import      { PUBLIC_LANGUAGES        } from "../product/engine/contracts/language.ts" ;
+import      { afterEach, expect, test } from "bun:test"                                ;
 import      {
               cpSync                                     ,
               existsSync                                 ,
@@ -10,8 +10,8 @@ import      {
               symlinkSync                                ,
               writeFileSync                              ,
                                                            } from "node:fs"                              ;
-import      { tmpdir                                       } from "node:os"                              ;
-import      { join, resolve                                } from "node:path"                            ;
+import      { tmpdir                  } from "node:os"                                 ;
+import      { join, resolve           } from "node:path"                               ;
 import      {
               engineStructureViolations                  ,
               containedRelative                          ,
@@ -265,16 +265,16 @@ test("a shared contract cannot pull an implementation into every language", () =
 });
 
 test("engine dependencies stay acyclic even through erased type imports", () => {
-	const root = workspace();
-	const folder = join(root, "product/engine/contracts");
+	const root   = workspace()                                 ;
+	const folder = join     (root, "product/engine/contracts") ;
 	mkdirSync(folder, { recursive: true });
 	writeFileSync(join(folder, "a.ts"), 'import type { B } from "@/engine/contracts/b.ts"; export interface A { b: B }');
 	writeFileSync(join(folder, "b.ts"), 'import type { A } from "@/engine/contracts/a.ts"; export interface B { a: A }');
 	const failures = layoutViolations(root);
-	expect(failures).toHaveLength(1);
-	expect(failures[0]).toContain("engine dependency cycle");
-	expect(failures[0]).toContain("contracts/a.ts");
-	expect(failures[0]).toContain("contracts/b.ts");
+	expect(failures   ).toHaveLength(1                        ) ;
+	expect(failures[0]).toContain   ("engine dependency cycle") ;
+	expect(failures[0]).toContain   ("contracts/a.ts"         ) ;
+	expect(failures[0]).toContain   ("contracts/b.ts"         ) ;
 });
 
 test("language independence includes erased type imports", () => {
@@ -293,16 +293,16 @@ test.each([
 	'import * as fs from "node:fs/promises"; fs.writeFile("target", "value");',
 	'await Bun.write("target", "value");',
 ])("language adapters cannot directly write files: %s", source => {
-	const root = workspace();
-	const path = join(root, "product/engine/languages/json/adapter.ts");
+	const root = workspace()                                                 ;
+	const path = join     (root, "product/engine/languages/json/adapter.ts") ;
 	mkdirSync(resolve(path, ".."), { recursive: true });
 	writeFileSync(path, source);
 	expect(layoutViolations(root).join("\n")).toContain("language implementation writes to the filesystem");
 });
 
 test("the pipeline rejects legacy and invented stages", () => {
-	const root = workspace();
-	const folder = join(root, "product/engine/pipeline");
+	const root   = workspace()                                ;
+	const folder = join     (root, "product/engine/pipeline") ;
 	mkdirSync(folder, { recursive: true });
 	for (const file of ["04_group.ts", "05_measure.ts", "09_apply.ts", "09_extra.ts"]) writeFileSync(join(folder, file), "export {};");
 	const failures = engineStructureViolations(root);
@@ -322,8 +322,8 @@ test("every public language requires an adapter without requiring pass-through s
 });
 
 test("Python language implementations cannot write source files", () => {
-	const root = workspace();
-	const path = join(root, "product/engine/languages/python/02_parse/analyze.py");
+	const root = workspace()                                                            ;
+	const path = join     (root, "product/engine/languages/python/02_parse/analyze.py") ;
 	mkdirSync(resolve(path, ".."), { recursive: true });
 	writeFileSync(path, 'with open("target.py", "w") as target: target.write("changed")\n');
 	expect(layoutViolations(root)).toEqual(["product/engine/languages/python/02_parse/analyze.py: language implementation writes to the filesystem"]);

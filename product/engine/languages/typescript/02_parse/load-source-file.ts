@@ -1,18 +1,18 @@
-import      { AsyncLocalStorage    } from "node:async_hooks"                              ;
+import      { AsyncLocalStorage                    } from "node:async_hooks"                                ;
 import      {
               existsSync         ,
               readFileSync       ,
               realpathSync       ,
               statSync
                                    } from "node:fs"                                       ;
-import      { basename, dirname, relative, resolve } from "node:path"                                     ;
+import      { basename, dirname, relative, resolve } from "node:path"                                       ;
 
-import      { API                  } from "typescript/unstable/async"                     ;
-import      { inspectionFileSystem } from "@/engine/inspection/context/inspection-cache.ts" ;
-import type { SourceFile           } from "typescript/unstable/ast"                       ;
+import      { API                                  } from "typescript/unstable/async"                       ;
+import      { inspectionFileSystem                 } from "@/engine/inspection/context/inspection-cache.ts" ;
+import type { SourceFile                           } from "typescript/unstable/ast"                         ;
 
-import type { FileSystem           } from "typescript/unstable/fs"              ;
-import      { typescriptExecutable } from "@/engine/inspection/context/context.ts" ;
+import type { FileSystem                           } from "typescript/unstable/fs"                          ;
+import      { typescriptExecutable                 } from "@/engine/inspection/context/context.ts"          ;
 
 /**
  * On macOS the native parser can stall reading its bundled libraries during snapshot creation.
@@ -90,8 +90,8 @@ function reusableSnapshot(root: string, absolute: string): InspectionSnapshot | 
 }
 
 export function repositoryFile(root: string, value: string): { absolute: string; relative: string } {
-	const absolute = resolve(root, value)                           ;
-	const path     = relative(root, absolute).replaceAll("\\", "/") ;
+	const absolute = resolve(root, value);
+	const path     = relative(root, absolute).replaceAll("\\", "/");
 	if (!path || path === ".." || path.startsWith("../")) throw new Error(`target must be a file inside the repository: ${value}`);
 	if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`target is not a regular file: ${value}`);
 	const physical = relative(realpathSync(root), realpathSync(absolute)).replaceAll("\\", "/");
@@ -129,8 +129,8 @@ export async function syntacticDiagnostics(root: string, absolute: string, text:
 	let source      : SourceFile | undefined        ;
 	let diagnostics : readonly string[] | undefined ;
 
-	const scope           = inspectionScope()                                    ;
-	const initialIdentity = scope ? snapshotIdentity(root, absolute) : undefined ;
+	const scope           = inspectionScope();
+	const initialIdentity = scope ? snapshotIdentity(root, absolute) : undefined;
 	try {
 		const state   = await api.updateSnapshot({ openFiles: [absolute] }) ;
 		const project = await state.getDefaultProjectForFile(absolute)      ;

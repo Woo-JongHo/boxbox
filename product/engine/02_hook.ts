@@ -11,7 +11,7 @@ import { ruleData } from "@/engine/rules/data-paths.ts";
  * Input is the host JSON on stdin. With BOXBOX_HOOKS=off it does nothing. A failing hook never blocks the edit (exit code 0).
  * Latency is recorded in `.boxbox/cache/hook-timing.jsonl` (S3.6 acceptance criterion).
  */
-import      { spawnSync                   } from "node:child_process"                 ;
+import      { spawnSync                   } from "node:child_process"                    ;
 import      {
               appendFileSync            ,
               existsSync                ,
@@ -22,8 +22,8 @@ import      {
               statSync                  ,
               writeFileSync             ,
                                           } from "node:fs"                            ;
-import      { extname, join, relative     } from "node:path"                          ;
-import      { fileURLToPath               } from "node:url"                           ;
+import      { extname, join, relative     } from "node:path"                             ;
+import      { fileURLToPath               } from "node:url"                              ;
 import      {
               coreLines                 ,
               hookTarget                ,
@@ -31,9 +31,9 @@ import      {
               postMessage               ,
               sessionGuide
                                           } from "@/engine/results/authoring-hook.ts" ;
-import type { HookInput                   } from "@/engine/results/authoring-hook.ts" ;
-import type { Report                      } from "@/engine/results/inspection-report.ts"     ;
-import      { appendUsage, estimateTokens } from "@/engine/results/usage.ts"          ;
+import type { HookInput                   } from "@/engine/results/authoring-hook.ts"    ;
+import type { Report                      } from "@/engine/results/inspection-report.ts" ;
+import      { appendUsage, estimateTokens } from "@/engine/results/usage.ts"             ;
 
 const CHARTER = ruleData     ("references/charter.md"                   ) ;
 const REPORT  = fileURLToPath(new URL("./01_report.ts", import.meta.url)) ;

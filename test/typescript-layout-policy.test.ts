@@ -5,9 +5,9 @@ import      { join, resolve                    } from "node:path"               
 
 import layoutData from "../product/rules/base/typescript-layout.json" with { type: "json" };
 
-import      { AXIS_NOTES, KIND_AXES            } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"    ;
-import      { ROW_KINDS                        } from "@/engine/languages/typescript/03_detect/check-order.ts"      ;
-import type { DetectedRow                      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"    ;
+import      { AXIS_NOTES, KIND_AXES            } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
+import      { ROW_KINDS                        } from "@/engine/languages/typescript/03_detect/check-order.ts" ;
+import type { DetectedRow                      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
 import      {
               IMPLEMENTED_LAYOUT_KINDS       ,
               minimumRowsOf                  ,
@@ -51,10 +51,10 @@ describe("TypeScript layout policy data", () => {
 	});
 
 	test("keeps the declaration row-floor behavior and fallback", () => {
-		const policy       = TYPESCRIPT_LAYOUT_POLICY.rowKinds.declaration                         ;
-		const nestedPolicy = TYPESCRIPT_LAYOUT_POLICY.rowKinds["declaration-call-expressions"]     ;
-		const declaration  = ROW_KINDS.find(kind => kind.name === "declaration")!                  ;
-		const nested       = ROW_KINDS.find(kind => kind.name === "declaration-call-expressions")! ;
+		const policy       = TYPESCRIPT_LAYOUT_POLICY.rowKinds.declaration;
+		const nestedPolicy = TYPESCRIPT_LAYOUT_POLICY.rowKinds["declaration-call-expressions"];
+		const declaration  = ROW_KINDS.find(kind => kind.name === "declaration")!;
+		const nested       = ROW_KINDS.find(kind => kind.name === "declaration-call-expressions")!;
 		const rows = (axes: readonly (readonly string[])[]): readonly DetectedRow[] => axes.map(boundaries => ({
 			node       : null,
 			boundaries : boundaries.map(axis => ({ axis, from: 0, at: 0 })),
@@ -99,7 +99,7 @@ describe("TypeScript layout policy data", () => {
 		cpSync(join(ROOT, "product/engine/languages/typescript"), join(root, "engine/languages/typescript"), { recursive: true });
 		cpSync(join(ROOT, "product/rules"), join(root, "rules"), { recursive: true });
 		cpSync(join(ROOT, "development/skills/boxbox/tsconfig.json"), join(root, "tsconfig.json"));
-		const entry = join         (root, "engine/languages/typescript/04_plan/layout-policy.ts"                                                                                                                        ) ;
+		const entry = join         (root, "engine/languages/typescript/04_plan/layout-policy.ts"                                                                                                                                   ) ;
 		const run   = Bun.spawnSync(["bun", "-e", `import { TYPESCRIPT_LAYOUT_POLICY as policy } from ${JSON.stringify(entry)}; console.log(policy.schemaVersion, policy.language)`], { cwd: root, stderr: "pipe", stdout: "pipe" }) ;
 		expect(run.exitCode               ).toBe(0               ) ;
 		expect(run.stdout.toString().trim()).toBe("1 typescript") ;

@@ -1,5 +1,5 @@
-import      { describe, expect, test                   } from "bun:test"                                      ;
-import      { readFileSync                             } from "node:fs"                                       ;
+import      { describe, expect, test                   } from "bun:test"                          ;
+import      { readFileSync                             } from "node:fs"                           ;
 
 import      { analyzeCss, cssDiagnostics, preservesCss } from "@/engine/languages/css/04_plan.ts" ;
 
@@ -71,8 +71,8 @@ describe("CSS declaration adapter", () => {
 	});
 
 	test("refuses non-gap mutations while accepting verified pre-colon whitespace", () => {
-		const source  = ".x {\n  a: one;\n  bb: two;\n  ccc: three;\n}\n" ;
-		const aligned = analyzeCss(source).output                         ;
+		const source  = ".x {\n  a: one;\n  bb: two;\n  ccc: three;\n}\n";
+		const aligned = analyzeCss(source).output;
 
 		expect(preservesCss(source                        , aligned                          )).toBe(true ) ;
 		expect(preservesCss(source                        , aligned.replace("one", "changed"))).toBe(false) ;
@@ -83,8 +83,8 @@ describe("CSS declaration adapter", () => {
 	});
 
 	test("refuses preprocessor declarations, values, selectors, and ambiguous at-rule blocks", () => {
-		const source   = "\uFEFF.pre {\r\n  $gap: 1;\r\n  color: $value;\r\n  margin: 0;\r\n  padding: 0;\r\n}\r\n@future {\r\n  one: 1;\r\n  longer: 2;\r\n  three: 3;\r\n}\r\n" ;
-		const analyzed = analyzeCss(source)                                                                                                                                       ;
+		const source   = "\uFEFF.pre {\r\n  $gap: 1;\r\n  color: $value;\r\n  margin: 0;\r\n  padding: 0;\r\n}\r\n@future {\r\n  one: 1;\r\n  longer: 2;\r\n  three: 3;\r\n}\r\n";
+		const analyzed = analyzeCss(source);
 
 		expect(analyzed.result.unsupported?.map(item => item.reason).join("\n")).toContain   ("ordinary static CSS"                                              ) ;
 		expect(analyzed.result.unsupported?.map(item => item.reason).join("\n")).toContain   ("preprocessor values"                                              ) ;
@@ -111,8 +111,8 @@ describe("CSS declaration adapter", () => {
 	});
 
 	test("reports unsupported at-rule statements once without blocking adjacent safe groups", () => {
-		const source   = ".x {\n  a: 1;\n  bb: 2;\n  ccc: 3;\n  @include mixin;\n  d: 4;\n  ee: 5;\n  fff: 6;\n}\n@unknown-widget x {\n  one: 1;\n  two: 2;\n  three: 3;\n}\n" ;
-		const analyzed = analyzeCss(source)                                                                                                                                    ;
+		const source   = ".x {\n  a: 1;\n  bb: 2;\n  ccc: 3;\n  @include mixin;\n  d: 4;\n  ee: 5;\n  fff: 6;\n}\n@unknown-widget x {\n  one: 1;\n  two: 2;\n  three: 3;\n}\n";
+		const analyzed = analyzeCss(source);
 
 		expect(analyzed.result.groups).toHaveLength(2) ;
 		expect(analyzed.result.unsupported).toEqual([

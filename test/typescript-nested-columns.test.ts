@@ -188,8 +188,8 @@ test("ignores short, simple and already split conditional chains", async () => {
 });
 
 test("reports dense JSX once per line, including nested fragments, without edits", async () => {
-	const label = "value".repeat(30)                                 ;
-	const dense = `<div><span>${label}</span><Icon/><Button/></div>` ;
+	const label = "value".repeat(30);
+	const dense = `<div><span>${label}</span><Icon/><Button/></div>`;
 
 	const groups = await suggestions([
 		`const panel = <aside>${dense}${dense}</aside>;`,

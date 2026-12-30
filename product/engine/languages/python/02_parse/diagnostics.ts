@@ -49,8 +49,8 @@ const TOOLCHAINS: Readonly<Record<string, Toolchain>> = {
 	python : { tool: "python3", keep: /error:/u, command: ["python3", "-I", "-c", PYTHON_PARSE] },
 };
 
-const DEFAULT_TIMEOUT_MS = 60_000    ;
-export const MAX_OUTPUT_BYTES   = 1_048_576 ;
+const DEFAULT_TIMEOUT_MS      = 60_000    ;
+export const MAX_OUTPUT_BYTES = 1_048_576 ;
 
 function hasTool(tool: string, timeoutMs = 5_000): boolean {
 	// Not cached. A stale true after PATH or the executable changed must never pass the write gate.

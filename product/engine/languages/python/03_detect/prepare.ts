@@ -1,10 +1,10 @@
-import      { analyzePython                         } from "@/engine/languages/python/02_parse/analyzer.ts"          ;
+import      { analyzePython                 } from "@/engine/languages/python/02_parse/analyzer.ts"             ;
 import type { PythonRow, PythonRowKind, PythonToken } from "@/engine/languages/python/02_parse/types.ts"             ;
-import      { describePythonGroup                   } from "@/engine/languages/python/03_detect/vocabulary.ts"          ;
-import      { assignment                            } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
+import      { describePythonGroup           } from "@/engine/languages/python/03_detect/vocabulary.ts"          ;
+import      { assignment                    } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
 import      { assignmentCoverage, layoutProjections } from "@/engine/languages/python/03_detect/outer-layout.ts"        ;
-import      { collectInitializationProfiles         } from "@/engine/languages/python/03_detect/assignments.ts"         ;
-import      { profilePython                         } from "@/engine/languages/python/03_detect/classify.ts"            ;
+import      { collectInitializationProfiles } from "@/engine/languages/python/03_detect/assignments.ts"         ;
+import      { profilePython                 } from "@/engine/languages/python/03_detect/classify.ts"            ;
 import      {
               UNSUPPORTED_FROM_IMPORT             ,
               UNSUPPORTED_IMPORT                  ,

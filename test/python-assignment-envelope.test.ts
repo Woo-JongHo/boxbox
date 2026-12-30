@@ -1,28 +1,28 @@
-import      { describe, expect, test     } from "bun:test"                                                            ;
+import      { describe, expect, test     } from "bun:test"                                                   ;
 import      {
               mkdtempSync              ,
               readFileSync             ,
               rmSync                   ,
               writeFileSync
                                          } from "node:fs"                                                             ;
-import      { tmpdir                     } from "node:os"                                                             ;
-import      { join                       } from "node:path"                                                           ;
+import      { tmpdir                     } from "node:os"                                                    ;
+import      { join                       } from "node:path"                                                  ;
 import      { assignmentEnvelopes        } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
-import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"                                    ;
-import      { assertAlignmentOnly        } from "@/engine/pipeline/06_verify.ts"                                  ;
+import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"              ;
+import      { assertAlignmentOnly        } from "@/engine/pipeline/06_verify.ts"                             ;
 import      {
               APPROVAL_VERSIONS        ,
               documentResolver         ,
               evaluateApproval         ,
               loadApprovalRegistry     ,
                                          } from "@/engine/rules/registry/registry.ts"                                          ;
-import type { ApprovalRegistry           } from "@/engine/rules/registry/registry.ts"                                          ;
-import type { Example                    } from "@/engine/rules/conventions/examples.ts"                                          ;
-import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"                                          ;
-import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"                             ;
-import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"                                           ;
-import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"                          ;
-import      { PYTHON_ALIGNER             } from "@/engine/languages/python/04_plan/profile.ts"             ;
+import type { ApprovalRegistry           } from "@/engine/rules/registry/registry.ts"                        ;
+import type { Example                    } from "@/engine/rules/conventions/examples.ts"                     ;
+import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"                     ;
+import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"                  ;
+import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"                                   ;
+import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"               ;
+import      { PYTHON_ALIGNER             } from "@/engine/languages/python/04_plan/profile.ts"               ;
 
 const PRESET = join(import.meta.dir, "../product/rules/presets/recommended");
 
@@ -47,8 +47,8 @@ const EXPECTED = [
 const align = (source: string) => alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 
 test("mixed call and string declarations share only their outer assignment columns", () => {
-	const source = 'import logging\nlogger = logging.getLogger(__name__)\n__layer__ = "task"\n__task__ = "p1.t1"\nSettings = load_settings(1, "t1")\n' ;
-	const result = align(source)                                                                                                                       ;
+	const source = 'import logging\nlogger = logging.getLogger(__name__)\n__layer__ = "task"\n__task__ = "p1.t1"\nSettings = load_settings(1, "t1")\n';
+	const result = align(source);
 	expect(result.tables                                             ).toBe         (1                                                                                                                                       ) ;
 	expect(result.pairs                                              ).toEqual      ([]                                                                                                                                      ) ;
 	expect(result.details[0]                                         ).toMatchObject({ startLine: 2, endLine: 5, rows: 4, axes: ["name", "equal", "assignment-value"] }                                                      ) ;
@@ -59,8 +59,8 @@ test("mixed call and string declarations share only their outer assignment colum
 });
 
 test("string operands preserve escaped bytes, CRLF, comments and call evaluation order", () => {
-	const source = 'first = capture("a,b") # first\r\nlonger = "quote\\\" and # comma," # second\r\nthird = capture(1, \'x\\\\y\') # third\r\n' ;
-	const result = align(source)                                                                                                                ;
+	const source = 'first = capture("a,b") # first\r\nlonger = "quote\\\" and # comma," # second\r\nthird = capture(1, \'x\\\\y\') # third\r\n';
+	const result = align(source);
 	expect(result.tables                                             ).toBe        (1                          ) ;
 	expect(changedLines(source, result.output, PYTHON_ALIGNER.syntax)).toEqual     ([]                         ) ;
 	expect(result.output.split("\r\n")                               ).toHaveLength(source.split("\r\n").length) ;
@@ -128,9 +128,9 @@ print('same')`;
 });
 
 test("opaque RHS bytes, CRLF, indentation and the fixed point are preserved", () => {
-	const source = SOURCE.replaceAll("\n", "\r\n").replaceAll("    ", "\t").replace("max(0, subtotal - discount)", "max( 0, subtotal  - discount )")          ;
-	const result = align(source)                                                                                                                              ;
-	const rhs    = (value: string) => value.split("\r\n").filter(line => /^\t\w+\s*=/u.test(line)).map(line => line.slice(line.indexOf("=") + 1).trimStart()) ;
+	const source = SOURCE.replaceAll("\n", "\r\n").replaceAll("    ", "\t").replace("max(0, subtotal - discount)", "max( 0, subtotal  - discount )");
+	const result = align(source);
+	const rhs    = (value: string) => value.split("\r\n").filter(line => /^\t\w+\s*=/u.test(line)).map(line => line.slice(line.indexOf("=") + 1).trimStart());
 
 	expect(result.details[0]!.axes                                           ).toEqual(["name", "equal", "assignment-value"]                      ) ;
 	expect(rhs(result.output)                                                ).toEqual(rhs(source)                                                ) ;
@@ -143,10 +143,10 @@ test("opaque RHS bytes, CRLF, indentation and the fixed point are preserved", ()
 });
 
 test("detailed tables retain ownership while a neighboring calculation receives its own envelope", () => {
-	const detail       = "a = same(x, y)\nlonger = same(xx, y)\nc = same(x, yy)\n"                                                ;
-	const calculations = "subtotal = price * quantity\ndiscounted = max(0, subtotal - discount)\ntotal = discounted + shipping\n" ;
-	const legacy       = alignSource(detail, { ...PYTHON_ALIGNER, project: undefined }, { minRows: 3, apply: true })              ;
-	const result       = align(detail + calculations)                                                                             ;
+	const detail       = "a = same(x, y)\nlonger = same(xx, y)\nc = same(x, yy)\n";
+	const calculations = "subtotal = price * quantity\ndiscounted = max(0, subtotal - discount)\ntotal = discounted + shipping\n";
+	const legacy       = alignSource(detail, { ...PYTHON_ALIGNER, project: undefined }, { minRows: 3, apply: true });
+	const result       = align(detail + calculations);
 
 	expect(result.tables                                                                     ).toBe     (2                                                                     ) ;
 	expect(result.output.split("\n").slice(0, 3).join("\n") + "\n"                           ).toBe     (legacy.output                                                         ) ;
@@ -167,8 +167,8 @@ test("a detailed pair inside three heterogeneous rows is replaced by one outer o
 });
 
 test("primary preservation refusal never retries the same rows through a broader projection", () => {
-	const source = "a = -1\nlonger = -2\nthird = -3\n"                                                                                                    ;
-	const result = alignSource(source, { ...PYTHON_ALIGNER, canonicalGaps: { ...PYTHON_ALIGNER.canonicalGaps, value: "" } }, { minRows: 3, apply: true }) ;
+	const source = "a = -1\nlonger = -2\nthird = -3\n";
+	const result = alignSource(source, { ...PYTHON_ALIGNER, canonicalGaps: { ...PYTHON_ALIGNER.canonicalGaps, value: "" } }, { minRows: 3, apply: true });
 
 	expect(result.refused         ).toHaveLength(1                         ) ;
 	expect(result.refused[0]!.axes).toEqual     (["name", "equal", "value"]) ;
@@ -227,8 +227,8 @@ test("unsupported targets, values and damaged delimiters never project an outer 
 });
 
 test("quoted continuations are skipped and a complete ordinary docstring does not absorb following calculations", () => {
-	const docstring = '"""description\nfirst = price * quantity\nsecond = max(0, first - discount)\nthird = second + shipping\n"""\n' ;
-	const result    = align(docstring + SOURCE)                                                                                       ;
+	const docstring = '"""description\nfirst = price * quantity\nsecond = max(0, first - discount)\nthird = second + shipping\n"""\n';
+	const result    = align(docstring + SOURCE);
 
 	expect(result.details                                          ).toHaveLength(1                   ) ;
 	expect(result.output                                           ).toBe        (docstring + EXPECTED) ;
@@ -262,8 +262,8 @@ test("public Check and Guide expose the new group without approved write coverag
 	const root = mkdtempSync(join(tmpdir(), "boxbox-python-envelope-cli-")    ) ;
 	const cli  = join       (import.meta.dir, "../product/packages/cli/cli.ts") ;
 	const invoke = (args: readonly string[], expectedExit = 1) => {
-		const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`                                                          ;
-		const run    = Bun.spawnSync([process.execPath, "-e", source], { cwd: root, env: { ...process.env, XDG_CONFIG_HOME: join(root, "user"), BOXBOX_TEST_ARGS: JSON.stringify(args) }, stdout: "pipe", stderr: "pipe" }) ;
+		const source = `import { runCli } from ${JSON.stringify(cli)}; process.exitCode = await runCli(JSON.parse(process.env.BOXBOX_TEST_ARGS!), process.cwd());`;
+		const run    = Bun.spawnSync([process.execPath, "-e", source], { cwd: root, env: { ...process.env, XDG_CONFIG_HOME: join(root, "user"), BOXBOX_TEST_ARGS: JSON.stringify(args) }, stdout: "pipe", stderr: "pipe" });
 
 		expect(run.exitCode, run.stderr.toString()).toBe(expectedExit);
 		return JSON.parse(run.stdout.toString());
@@ -293,10 +293,10 @@ test("public Check and Guide expose the new group without approved write coverag
 }, 60_000);
 
 test("a complete synthetic test proof permits preview and apply of the new envelope without changing product approvals", async () => {
-	const root     = mkdtempSync(join(tmpdir(), "boxbox-python-envelope-proof-"))                                              ;
-	const file     = join(root, "sample.py")                                                                                   ;
-	const id       = "synthetic-test-calculation-envelope"                                                                     ;
-	const document = "# Rules\n\n## Calculation envelope\nTest-only synthetic approval of the bounded calculation envelope.\n" ;
+	const root     = mkdtempSync(join(tmpdir(), "boxbox-python-envelope-proof-"));
+	const file     = join(root, "sample.py");
+	const id       = "synthetic-test-calculation-envelope";
+	const document = "# Rules\n\n## Calculation envelope\nTest-only synthetic approval of the bounded calculation envelope.\n";
 	const records: Example[] = ([
 		["positive", SOURCE, EXPECTED, "after-better"],
 		["pair", "a = price * quantity\nb = max(0, a)\n", "a = price * quantity\nb = max(0, a)\n", "bad"],
@@ -317,8 +317,8 @@ test("a complete synthetic test proof permits preview and apply of the new envel
 		writeFileSync(file, SOURCE);
 		writeFileSync(join(root, "rules.md"), document);
 
-		const options = { root, file: "sample.py", language: "python" as const, registry, resolveDocument: documentResolver(root), alignmentOnly: true } ;
-		const preview = await runFormatPipeline({ ...options, dryRun: true })                                                                            ;
+		const options = { root, file: "sample.py", language: "python" as const, registry, resolveDocument: documentResolver(root), alignmentOnly: true };
+		const preview = await runFormatPipeline({ ...options, dryRun: true });
 
 		expect(preview.written                               ).toBe   (false ) ;
 		expect(preview.alignmentEdits?.map(edit => edit.line)).toEqual([2, 4]) ;
@@ -337,8 +337,8 @@ test("a complete synthetic test proof permits preview and apply of the new envel
 }, 60_000);
 
 test("inline comments keep their exact content and do not expose punctuation as calculation syntax", () => {
-	const source = "first = price * quantity  # ) = marker\nlonger = max(0, first - discount) # ( marker\nthird = longer + shipping # ] marker\n" ;
-	const result = align(source)                                                                                                                  ;
+	const source = "first = price * quantity  # ) = marker\nlonger = max(0, first - discount) # ( marker\nthird = longer + shipping # ] marker\n";
+	const result = align(source);
 
 	expect(result.tables                                                                       ).toBe   (1                                                                            ) ;
 	expect(result.output.split("\n").filter(Boolean).map(line => line.slice(line.indexOf("#")))).toEqual(source.split("\n").filter(Boolean).map(line => line.slice(line.indexOf("#")))) ;

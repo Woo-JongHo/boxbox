@@ -1,20 +1,20 @@
-import type { SourceFile                  } from "typescript/unstable/ast"                                      ;
-import      { readUtf8                    } from "@/engine/pipeline/01_load.ts"                                 ;
+import type { SourceFile                       } from "typescript/unstable/ast"                                        ;
+import      { readUtf8                         } from "@/engine/pipeline/01_load.ts"                                   ;
 import      {
               PipelineSafetyError         ,
               typeScriptWriteFailure
                                           } from "@/engine/results/recovery.ts"                                 ;
-import      { updateFileAtomically, writeStage } from "@/engine/pipeline/07_apply.ts"                                ;
-import      { ROW_KINDS                   } from "@/engine/languages/typescript/03_detect/check-order.ts"            ;
-import      { syntaxKindName              } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"         ;
+import      { updateFileAtomically, writeStage } from "@/engine/pipeline/07_apply.ts"                                  ;
+import      { ROW_KINDS                        } from "@/engine/languages/typescript/03_detect/check-order.ts"         ;
+import      { syntaxKindName                   } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"         ;
 import      {
               applyEdits                ,
               collectFileGroups         ,
               editsOverlap              ,
               fileResult
                                           } from "@/engine/languages/typescript/04_plan/align.ts"               ;
-import type { TableGroup                  } from "@/engine/languages/typescript/04_plan/align.ts"               ;
-import      { displayColumn               } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"          ;
+import type { TableGroup                       } from "@/engine/languages/typescript/04_plan/align.ts"                 ;
+import      { displayColumn                    } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"          ;
 import      {
               loadSourceFile            ,
               repositoryFile            ,
@@ -24,9 +24,9 @@ import      {
               preservesTokens           ,
               preservesTokensWithBreaks
                                           } from "@/engine/languages/typescript/06_verify/token-preservation.ts"  ;
-import      { compareTypeScriptLayout     } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
-import      { envelope                    } from "@/engine/contracts/file-result.ts"                            ;
-import type { ResultParse                 } from "@/engine/contracts/file-result.ts"                            ;
+import      { compareTypeScriptLayout          } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
+import      { envelope                         } from "@/engine/contracts/file-result.ts"                              ;
+import type { ResultParse                      } from "@/engine/contracts/file-result.ts"                              ;
 
 interface Arguments {
 	readonly file        : string             ;

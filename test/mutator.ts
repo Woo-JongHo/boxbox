@@ -33,17 +33,17 @@ export interface MutatorSyntax {
 
 /** Returns one variant of `source` for `seed`. */
 export function mutate(source: string, language: MutatorSyntax, seed: number): string {
-	const next          = random(seed)                        ;
-	const mask          = maskSource(source, language.syntax) ;
-	const lines         = source.split("\n")                  ;
-	const masks         = mask.text.split("\n")               ;
-	const out: string[] = []                                  ;
+	const next          = random(seed);
+	const mask          = maskSource(source, language.syntax);
+	const lines         = source.split("\n");
+	const masks         = mask.text.split("\n");
+	const out: string[] = [];
 	lines.forEach((line, index) => {
-		const masked    = masks[index] ?? ""                                                                                                                            ;
-		const comment   = mask.commentStarts[index] ?? -1                                                                                                               ;
-		const protectAt = (column: number): boolean => (masked[column] === " " && line[column] !== " " && line[column] !== "\t") || (comment >= 0 && column >= comment) ;
-		const indent    = /^[ \t]*/u.exec(line)![0].length                                                                                                              ;
-		let text        = line.slice(0, indent)                                                                                                                         ;
+		const masked    = masks[index] ?? "";
+		const comment   = mask.commentStarts[index] ?? -1;
+		const protectAt = (column: number): boolean => (masked[column] === " " && line[column] !== " " && line[column] !== "\t") || (comment >= 0 && column >= comment);
+		const indent    = /^[ \t]*/u.exec(line)![0].length;
+		let text        = line.slice(0, indent);
 		for (let column = indent; column < line.length; column += 1) {
 			const character = line[column]!;
 			if (protectAt(column)) {

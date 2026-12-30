@@ -1,6 +1,6 @@
 import      { realpathSync                                  } from "node:fs"                                     ;
 import      { relative, resolve, sep                        } from "node:path"                                   ;
-import      { runFormatPipeline                             } from "@/engine/pipeline/run.ts"           ;
+import      { runFormatPipeline                             } from "@/engine/pipeline/run.ts"                    ;
 import      { prepareAlignmentProposal                      } from "@/engine/changes/writing/selective-align.ts" ;
 import      { approvalRequest                               } from "@/engine/workflow/conversation/approval.ts"  ;
 import type { ApprovalChoice, ApprovalRequest               } from "@/engine/workflow/conversation/approval.ts"  ;

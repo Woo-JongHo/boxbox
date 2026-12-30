@@ -18,8 +18,8 @@ const TEST_ALIGNER: LineProfiler = {
 	columnAxes    : ["name", "value"]                          ,
 	canonicalGaps : { colon: " ", value: " ", semicolon: " " } ,
 	profile(code: string, masked: string): RowProfile | null {
-		const match   = /^([ \t]*)([A-Za-z_][A-Za-z0-9_]*)(\s*):(\s*)(.+?)(\s*);$/du.exec(masked) ;
-		const indices = match?.indices                                                            ;
+		const match   = /^([ \t]*)([A-Za-z_][A-Za-z0-9_]*)(\s*):(\s*)(.+?)(\s*);$/du.exec(masked);
+		const indices = match?.indices;
 		if (!match || !indices) return null;
 		const at = (group: number): string => {
 			const range = indices[group];
@@ -79,8 +79,8 @@ describe("maskSource", () => {
 	});
 
 	test("an empty protected span at offset zero skips the quote and advances to the comment", () => {
-		const source = '"// tail'                                         ;
-		const mask   = maskSource(source, SYNTAX, [{ start: 0, end: 0 }]) ;
+		const source = '"// tail';
+		const mask   = maskSource(source, SYNTAX, [{ start: 0, end: 0 }]);
 
 		expect(mask).toEqual({
 			text          : source  ,
@@ -90,9 +90,9 @@ describe("maskSource", () => {
 	});
 
 	test("block and line comment openers take precedence over protected spans", () => {
-		const source = "/*\n*/a// tail"                             ;
-		const ranges = [{ start: 0, end: 2 }, { start: 6, end: 8 }] ;
-		const mask   = maskSource(source, SYNTAX, ranges)           ;
+		const source = "/*\n*/a// tail";
+		const ranges = [{ start: 0, end: 2 }, { start: 6, end: 8 }];
+		const mask   = maskSource(source, SYNTAX, ranges);
 
 		expect(mask).toEqual({
 			text          : "  \n  a// tail" ,
@@ -155,17 +155,17 @@ describe("alignSource", () => {
 	});
 
 	test("separators inside strings are not mistaken for tables", () => {
-		const source      = `name : "a:b=c;" ;\nother : 2 ;\nthird : 3 ;`                  ;
-		const result      = alignSource(source, TEST_ALIGNER, { minRows: 3, apply: true }) ;
-		const outputLines = result.output.split("\n")                                      ;
+		const source      = `name : "a:b=c;" ;\nother : 2 ;\nthird : 3 ;`;
+		const result      = alignSource(source, TEST_ALIGNER, { minRows: 3, apply: true });
+		const outputLines = result.output.split("\n");
 		expect(outputLines[0]).toBe(`name  : "a:b=c;" ;`);
 		expect(outputLines[1]).toBe(`other : 2        ;`);
 	});
 
 	test("trailing comments align into one column within a table", () => {
-		const source      = `alpha : 1 ; // first\nbeta : 22 ; // second\ngamma : 333 ;`   ;
-		const result      = alignSource(source, TEST_ALIGNER, { minRows: 3, apply: true }) ;
-		const outputLines = result.output.split("\n")                                      ;
+		const source      = `alpha : 1 ; // first\nbeta : 22 ; // second\ngamma : 333 ;`;
+		const result      = alignSource(source, TEST_ALIGNER, { minRows: 3, apply: true });
+		const outputLines = result.output.split("\n");
 		expect(outputLines[0]).toBe("alpha : 1   ; // first" ) ;
 		expect(outputLines[1]).toBe("beta  : 22  ; // second") ;
 		expect(outputLines[2]).toBe("gamma : 333 ;"          ) ;
@@ -231,8 +231,8 @@ describe("optional terminal ownership", () => {
 				};
 			},
 		};
-		const source = `first:1,\nlonger:2,\nmid:3${last}`                        ;
-		const result = alignSource(source, profiler, { minRows: 3, apply: true }) ;
+		const source = `first:1,\nlonger:2,\nmid:3${last}`;
+		const result = alignSource(source, profiler, { minRows: 3, apply: true });
 		expect(result.tables                                                           ).toBe(tables                       ) ;
 		expect(result.output.replace(/[ \t]/gu, "")                                    ).toBe(source.replace(/[ \t]/gu, "")) ;
 		expect(result.output.split("\n").every(line => !/[ \t]+$/u.test(line))         ).toBe(true                         ) ;
@@ -281,11 +281,11 @@ describe("tab-bearing lossless cells", () => {
 	] as const;
 
 	test.each([...cases])("aligns $name at actual minimum display columns", ({ source, columns }) => {
-		const prefix   = source.startsWith('\t') ? "data = {\n" : source.startsWith(' ') ? (source.includes(',') ? "def f(\n" : "class C:\n") : "" ;
-		const suffix   = prefix.startsWith("data") ? "\n}" : prefix.startsWith("def") ? "\n):\n pass" : ""                                         ;
-		const document = prefix + source + suffix                                                                                                  ;
-		const once     = alignSource(document, PYTHON_ALIGNER, { minRows: 3, apply: true })                                                        ;
-		const lines    = once.output.split("\n").slice(prefix ? 1 : 0, (prefix ? 1 : 0) + source.split("\n").length)                               ;
+		const prefix   = source.startsWith('\t') ? "data = {\n" : source.startsWith(' ') ? (source.includes(',') ? "def f(\n" : "class C:\n") : "";
+		const suffix   = prefix.startsWith("data") ? "\n}" : prefix.startsWith("def") ? "\n):\n pass" : "";
+		const document = prefix + source + suffix;
+		const once     = alignSource(document, PYTHON_ALIGNER, { minRows: 3, apply: true });
+		const lines    = once.output.split("\n").slice(prefix ? 1 : 0, (prefix ? 1 : 0) + source.split("\n").length);
 
 		expect(once.tables).toBe(1);
 		expect(once.refused).toEqual([]);
@@ -296,10 +296,10 @@ describe("tab-bearing lossless cells", () => {
 		}
 		for (const [index, line] of source.split("\n").entries()) {
 			expect(lines[index]!.match(/^[ \t]*/u)?.[0]).toBe(line.match(/^[ \t]*/u)?.[0]);
-			const masked  = maskSource(line, PYTHON_SYNTAX)                                 ;
-			const comment = masked.commentStarts[0]!                                        ;
-			const code    = (comment >= 0 ? line.slice(0, comment) : line).trimEnd()        ;
-			const profile = PYTHON_ALIGNER.profile(code, masked.text.slice(0, code.length)) ;
+			const masked  = maskSource(line, PYTHON_SYNTAX);
+			const comment = masked.commentStarts[0]!;
+			const code    = (comment >= 0 ? line.slice(0, comment) : line).trimEnd();
+			const profile = PYTHON_ALIGNER.profile(code, masked.text.slice(0, code.length));
 			for (const slot of profile!.slots) expect(lines[index]).toContain(slot.text);
 			if (comment >= 0) expect(lines[index]).toContain(line.slice(comment));
 			expect(lines[index]).not.toMatch(/[ \t]+$/u);
@@ -333,9 +333,9 @@ describe("Python formatted-string boundaries", () => {
 	];
 
 	test.each(variants)("protects completed formatted strings and resumes normal tables: %j", (prefix) => {
-		const source = prefix + table                                                   ;
-		const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true }) ;
-		const mask   = maskSource(source, PYTHON_SYNTAX)                                ;
+		const source = prefix + table;
+		const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
+		const mask   = maskSource(source, PYTHON_SYNTAX);
 
 		expect(result.output.slice(0, prefix.length)                                             ).toBe   (prefix                                ) ;
 		expect(result.tables                                                                     ).toBe   (1                                     ) ;

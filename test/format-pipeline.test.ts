@@ -13,7 +13,7 @@ import      { APPROVAL_VERSIONS, documentResolver              } from "@/engine/
 import type { ApprovalRegistry                                 } from "@/engine/rules/registry/registry.ts"    ;
 import      { contentHashOf, sectionHash                       } from "@/engine/rules/conventions/examples.ts" ;
 import type { Example                                          } from "@/engine/rules/conventions/examples.ts" ;
-import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"      ;
+import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"               ;
 import      { PipelineError                                    } from "@/engine/results/recovery.ts"           ;
 
 const workspaces: string[] = [];
@@ -38,10 +38,10 @@ function example(id: string, language: string, rule: string, verdict: Example["v
 }
 
 function registry(root: string, language: "typescript" | "python", key: string, status: "approved" | "rejected" = "approved"): ApprovalRegistry {
-	const rule     = `${language}-rule`                                          ;
-	const positive = example(`${rule}-positive`, language, rule, "after-better") ;
-	const counter  = example(`${rule}-counter`, language, rule, "bad")           ;
-	const document = readFileSync(join(root, "docs/rules.md"), "utf8")           ;
+	const rule     = `${language}-rule`;
+	const positive = example(`${rule}-positive`, language, rule, "after-better");
+	const counter  = example(`${rule}-counter`, language, rule, "bad");
+	const document = readFileSync(join(root, "docs/rules.md"), "utf8");
 	return {
 		conventions : [{ schemaVersion: 1, id: rule, key, pattern: "DEFINE", status, scope: "src/**", examples: [positive.id, counter.id], versions: APPROVAL_VERSIONS, approvedBy: "synthetic-test-approver", date: "2026-10-04", layer: "project" }]                                              ,
 		examples    : new Map([[positive.id, positive], [counter.id, counter]])                                                                                                                                                                                                                     ,
@@ -67,9 +67,9 @@ const TS_KEY = "v1|typescript|SourceFile|declaration-equals|equals>call-open-par
 const PY_KEY = "v1|python|-|table|name>equal>value"                                                            ;
 
 test("approved TypeScript formatting preserves compressed-interface recovery without writing", async () => {
-	const root   = workspace()                                                                                                          ;
-	const target = join(root, "src/compressed.ts")                                                                                      ;
-	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\ninterface Compact { a: string; b: number; c: boolean }\n" ;
+	const root   = workspace();
+	const target = join(root, "src/compressed.ts");
+	const source = "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\ninterface Compact { a: string; b: number; c: boolean }\n";
 	writeFileSync(target, source);
 	try {
 		await runFormatPipeline({ root, file: "src/compressed.ts", language: "typescript", registry: registry(root, "typescript", TS_KEY), resolveDocument: documentResolver(root) });
@@ -91,9 +91,9 @@ test("canonicalChanged compares the complete output even when both formatting st
 		formatter: formatter(root, `import { readFileSync, writeFileSync } from "node:fs"; const p=process.argv[2]; writeFileSync(p,readFileSync(p,"utf8").replace(/[ \\t]*=[ \\t]*/gu, " = "));`),
 		registry: registry(root, "python", PY_KEY), resolveDocument: documentResolver(root),
 	};
-	const first     = await runFormatPipeline(options)                      ;
-	const canonical = readFileSync(target)                                  ;
-	const preview   = await runFormatPipeline({ ...options, dryRun: true }) ;
+	const first     = await runFormatPipeline(options);
+	const canonical = readFileSync(target);
+	const preview   = await runFormatPipeline({ ...options, dryRun: true });
 
 	expect(first.canonicalChanged                ).toBe(true ) ;
 	expect(preview.formatterChanged              ).toBe(true ) ;
@@ -104,12 +104,12 @@ test("canonicalChanged compares the complete output even when both formatting st
 }, 60_000);
 
 for (const formatted of [false, true]) test(`Python warning literals survive preview, apply and fixed-point recheck with formatted strings ${formatted}`, async () => {
-	const root   = workspace()                                                                     ;
-	const target = join(root, "src/warning.py")                                                    ;
-	const source = 'PAT = "\\d+"\na=1\nlonger=2\nthird=3\n' + (formatted ? 'text = f"{1}"\n' : '') ;
+	const root   = workspace();
+	const target = join(root, "src/warning.py");
+	const source = 'PAT = "\\d+"\na=1\nlonger=2\nthird=3\n' + (formatted ? 'text = f"{1}"\n' : '');
 	writeFileSync(target, source);
-	const options = { root, file: "src/warning.py", language: "python" as const, registry: registry(root, "python", PY_KEY), resolveDocument: documentResolver(root) } ;
-	const preview = await runFormatPipeline({ ...options, dryRun: true })                                                                                              ;
+	const options = { root, file: "src/warning.py", language: "python" as const, registry: registry(root, "python", PY_KEY), resolveDocument: documentResolver(root) };
+	const preview = await runFormatPipeline({ ...options, dryRun: true });
 	expect(preview.written                           ).toBe(false ) ;
 	expect(readFileSync(target, "utf8")              ).toBe(source) ;
 	expect((await runFormatPipeline(options)).written).toBe(true  ) ;
@@ -156,8 +156,8 @@ for (const scenario of [
 	const root   = workspace()                           ;
 	const target = join     (root, "src", scenario.file) ;
 	writeFileSync(target, scenario.source);
-	const options = { root, file: `src/${scenario.file}`, language: scenario.language, registry: registry(root, scenario.language, scenario.key), resolveDocument: documentResolver(root) } ;
-	const preview = await runFormatPipeline({ ...options, dryRun: true })                                                                                                                   ;
+	const options = { root, file: `src/${scenario.file}`, language: scenario.language, registry: registry(root, scenario.language, scenario.key), resolveDocument: documentResolver(root) };
+	const preview = await runFormatPipeline({ ...options, dryRun: true });
 	expect(preview).toMatchObject({ formatMode: "standalone", formatterExecuted: false, formatter: null, formatterChanged: false, boxboxChanged: true, written: false, safety: { executableStable: null } });
 	expect(readFileSync(target, "utf8")).toBe(scenario.source);
 	const first  = await runFormatPipeline(options) ;
@@ -220,11 +220,11 @@ describe("format pipeline fails closed", () => {
 	});
 
 	test("dry-run returns the full verification result and bounded output without writing the original", async () => {
-		const root = workspace()                                                                                                                                                                                ;
-		const body = `import { readFileSync, writeFileSync } from "node:fs"; const p=process.argv[2]; process.stdout.write("x".repeat(70000)); writeFileSync(p,readFileSync(p,"utf8").replaceAll("=", " = "));` ;
+		const root = workspace();
+		const body = `import { readFileSync, writeFileSync } from "node:fs"; const p=process.argv[2]; process.stdout.write("x".repeat(70000)); writeFileSync(p,readFileSync(p,"utf8").replaceAll("=", " = "));`;
 		const { target, options } = pythonCase(root, body);
-		const before = readFileSync(target)                                  ;
-		const result = await runFormatPipeline({ ...options, dryRun: true }) ;
+		const before = readFileSync(target);
+		const result = await runFormatPipeline({ ...options, dryRun: true });
 		expect(result.written                             ).toBe(false    ) ;
 		expect(result.formatterChanged                    ).toBe(true     ) ;
 		expect(result.formatter!.truncated                ).toBe(true     ) ;
@@ -246,9 +246,9 @@ describe("format pipeline fails closed", () => {
 	});
 
 	test("a formatter cannot redirect the stage writer to another file through a hard link", async () => {
-		const root   = workspace();
-		const other  = join(root, "src/other.py");
-		const source = "a=1\nlonger=22\nmid=333\n";
+		const root   = workspace()                 ;
+		const other  = join(root, "src/other.py")  ;
+		const source = "a=1\nlonger=22\nmid=333\n" ;
 		writeFileSync(other, source);
 		const { target, options } = pythonCase(root, `
 			import { linkSync, unlinkSync } from "node:fs";
@@ -256,14 +256,14 @@ describe("format pipeline fails closed", () => {
 			linkSync(${JSON.stringify(other)}, process.argv[2]);
 		`);
 		await expect(runFormatPipeline(options)).rejects.toThrow("multiply-linked");
-		expect(readFileSync(other, "utf8")).toBe(source);
-		expect(readFileSync(target, "utf8")).toBe(source);
-		expect(leftovers(root)).toEqual([]);
+		expect(readFileSync(other, "utf8") ).toBe   (source) ;
+		expect(readFileSync(target, "utf8")).toBe   (source) ;
+		expect(leftovers(root)             ).toEqual([]    ) ;
 	});
 
 	test("on timeout, the child process group is ended and the original is not written", async () => {
-		const root = workspace()                                                                                                                                         ;
-		const body = `import { spawn } from "node:child_process"; spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"}); setInterval(()=>{},1000);` ;
+		const root = workspace();
+		const body = `import { spawn } from "node:child_process"; spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{stdio:"ignore"}); setInterval(()=>{},1000);`;
 		const { target, options } = pythonCase(root, body, "approved", 100);
 		const before = readFileSync(target);
 		await expect(runFormatPipeline(options)).rejects.toThrow("timed out");
@@ -311,20 +311,20 @@ describe("format pipeline fails closed", () => {
 		await expect(runFormatPipeline({ ...external.options, beforeCommit: () => writeFileSync(external.target, "external=True\n") })).rejects.toThrow("target changed before commit");
 		expect(readFileSync(external.target, "utf8")).toBe("external=True\n");
 
-		const provenance = pythonCase(root, `process.exit(0);`) ;
-		let revision     = "one"                                ;
+		const provenance = pythonCase(root, `process.exit(0);`);
+		let revision     = "one";
 		await expect(runFormatPipeline({ ...provenance.options, provenance: () => revision, beforeCommit: () => { revision = "two"; } })).rejects.toThrow("provenance changed");
 		expect(leftovers(root)).toEqual([]);
 	});
 });
 
 test("Python refuses invalid initial UTF-8 before preview or formatter execution", async () => {
-	const root    = workspace()                                                                                                                                                                          ;
-	const target  = join(root, "src/invalid.py")                                                                                                                                                         ;
-	const marker  = join(root, "formatter-ran")                                                                                                                                                          ;
-	const inputs  = [Buffer.from([0xff, 0x0a]), Buffer.from("\uFEFFa=1\n"), Buffer.from("a=1\rb=2")]                                                                                                     ;
-	const body    = `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "ran"); writeFileSync(process.argv[2], "a=1\\nlonger=2\\nthird=3\\n");`                           ;
-	const options = { root, file: "src/invalid.py", language: "python" as const, formatter: formatter(root, body), registry: registry(root, "python", PY_KEY), resolveDocument: documentResolver(root) } ;
+	const root    = workspace();
+	const target  = join(root, "src/invalid.py");
+	const marker  = join(root, "formatter-ran");
+	const inputs  = [Buffer.from([0xff, 0x0a]), Buffer.from("\uFEFFa=1\n"), Buffer.from("a=1\rb=2")];
+	const body    = `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "ran"); writeFileSync(process.argv[2], "a=1\\nlonger=2\\nthird=3\\n");`;
+	const options = { root, file: "src/invalid.py", language: "python" as const, formatter: formatter(root, body), registry: registry(root, "python", PY_KEY), resolveDocument: documentResolver(root) };
 	for (const bytes of inputs) {
 		writeFileSync(target, bytes);
 		for (const dryRun of [true, false]) {

@@ -4,14 +4,14 @@
  * authoring command, not the public horizontal-only aligner. Every write keeps the original tokens, comments,
  * parentheses and AST structure, and unsupported contexts are reported without touching the file.
  */
-import type { Node, SourceFile        } from "typescript/unstable/ast"                                      ;
+import type { Node, SourceFile        } from "typescript/unstable/ast"                                               ;
 
-import      { displayWidth            } from "@/engine/inspection/measurement/display-width.ts"             ;
-import      { updateFileAtomically    } from "@/engine/pipeline/07_apply.ts"                                ;
-import      { ifDisjunctionOperands   } from "@/engine/languages/typescript/03_detect/expressions/logical-chains.ts"  ;
-import      { syntaxKindName          } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"         ;
-import      { compareTypeScriptLayout } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
-import      { loadSourceFile          } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;
+import      { displayWidth            } from "@/engine/inspection/measurement/display-width.ts"                      ;
+import      { updateFileAtomically    } from "@/engine/pipeline/07_apply.ts"                                         ;
+import      { ifDisjunctionOperands   } from "@/engine/languages/typescript/03_detect/expressions/logical-chains.ts" ;
+import      { syntaxKindName          } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"                ;
+import      { compareTypeScriptLayout } from "@/engine/languages/typescript/06_verify/layout-preservation.ts"        ;
+import      { loadSourceFile          } from "@/engine/languages/typescript/02_parse/load-source-file.ts"            ;
 
 interface LogicalParts {
 	readonly operands  : readonly Node[] ;

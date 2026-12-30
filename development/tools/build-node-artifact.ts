@@ -20,15 +20,15 @@ await Bun.write(resolve(output, "package.json"), JSON.stringify(manifest, null, 
 
 const analyzer = await Bun.file(resolve(root, "product/engine/languages/python/02_parse/analyze.py")).text();
 const build = await Bun.build({
-	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) },
-	entrypoints : [resolve(root, "product/packages/node/internal-runner.ts")] ,
-	outdir      : resolve(output, "dist")                                     ,
-	target      : "node"                                                      ,
-	format      : "esm"                                                       ,
-	external    : ["typescript", "typescript/*"]                              ,
-	minify      : false                                                       ,
-	naming      : "internal-runner.js"                                        ,
-	sourcemap   : "none"                                                      ,
+	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) } ,
+	entrypoints : [resolve(root, "product/packages/node/internal-runner.ts")]   ,
+	outdir      : resolve(output, "dist")                                       ,
+	target      : "node"                                                        ,
+	format      : "esm"                                                         ,
+	external    : ["typescript", "typescript/*"]                                ,
+	minify      : false                                                         ,
+	naming      : "internal-runner.js"                                          ,
+	sourcemap   : "none"                                                        ,
 });
 if (!build.success) throw new Error(build.logs.map(log => log.message).join("\n"));
 

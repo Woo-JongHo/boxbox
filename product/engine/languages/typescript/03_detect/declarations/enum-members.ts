@@ -1,5 +1,5 @@
-import      { isEnumDeclaration, isEnumMember        } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                       } from "typescript/unstable/ast"                              ;
+import      { isEnumDeclaration, isEnumMember        } from "typescript/unstable/ast"                                ;
+import type { Node, SourceFile                       } from "typescript/unstable/ast"                                ;
 import      { ownLineOf, tokenAfter, trailingComment } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import      { COMMA_REST                             } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;
 import type { RowBoundary, RowKind                   } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"  ;

@@ -1,17 +1,17 @@
-import { afterEach, expect, test } from "bun:test";
+import      { afterEach, expect, test } from "bun:test"                                    ;
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import      { tmpdir                  } from "node:os"                                     ;
+import      { join, resolve           } from "node:path"                                   ;
 import { nativeApprovalChoice, nativeApprovalRequest } from "@/engine/changes/writing/preview.ts";
-import { ruleApprovalHandlers } from "@/engine/rules/approval/rule-approval.ts";
-import { approvalContext } from "@/engine/rules/approval/approval-context.ts";
-import { authoringGuide } from "@/engine/rules/registry/authoring-guide.ts";
-import { evaluateApproval } from "@/engine/rules/registry/registry.ts";
+import      { ruleApprovalHandlers    } from "@/engine/rules/approval/rule-approval.ts"    ;
+import      { approvalContext         } from "@/engine/rules/approval/approval-context.ts" ;
+import      { authoringGuide          } from "@/engine/rules/registry/authoring-guide.ts"  ;
+import      { evaluateApproval        } from "@/engine/rules/registry/registry.ts"         ;
 
-const KEY             = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"           ;
-const FILE            = "pilot.ts"                                                                       ;
-const SOURCE          = "interface Pilot {\n\ta: string;\n\tlongValue: number;\n\tmiddle: boolean;\n}\n" ;
-const roots: string[] = []                                                                               ;
+const KEY             = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon";
+const FILE            = "pilot.ts";
+const SOURCE          = "interface Pilot {\n\ta: string;\n\tlongValue: number;\n\tmiddle: boolean;\n}\n";
+const roots: string[] = [];
 
 function fixture(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-rule-approval-"));
@@ -63,18 +63,18 @@ test("confirmed authoring registers a scoped rule without formatting and later a
 	expect(evaluateApproval(registry, { key: KEY.replace("colon>semicolon", "colon"), file: FILE }, resolveDocument).writable).toBe         (false                                             ) ;
 	expect(authoringGuide(registry, FILE, "typescript", resolveDocument).rules.find(rule => rule.key === KEY)                ).toMatchObject({ id: scoped.conventionId, scope: FILE, key: KEY }) ;
 
-	const approval = await traceStage("alignment preview", nativeApprovalRequest(root, FILE, KEY))                              ;
-	const result   = JSON.parse(await traceStage("alignment and fixed point", nativeApprovalChoice(root, approval, "approve"))) ;
+	const approval = await traceStage("alignment preview", nativeApprovalRequest(root, FILE, KEY));
+	const result   = JSON.parse(await traceStage("alignment and fixed point", nativeApprovalChoice(root, approval, "approve")));
 	expect(result                                 )    .toMatchObject({ written: true, fixedPoint: true }) ;
 	expect(readFileSync(join(root, FILE), "utf8") ).not.toBe         (SOURCE                             ) ;
 	expect(readFileSync(join(root, other), "utf8"))    .toBe         (SOURCE                             ) ;
 }, 60_000);
 
 test("stale source and cancelled or copied forms cannot register a rule", async () => {
-	const root       = fixture()                                                  ;
-	const handlers   = ruleApprovalHandlers()                                     ;
-	const controller = new AbortController()                                      ;
-	const form       = await handlers.prepare(root, FILE, KEY, controller.signal) ;
+	const root       = fixture();
+	const handlers   = ruleApprovalHandlers();
+	const controller = new AbortController();
+	const form       = await handlers.prepare(root, FILE, KEY, controller.signal);
 	await expect(handlers.commit(root, { ...form }, controller.signal)).rejects.toThrow("not outstanding");
 	writeFileSync(join(root, FILE), `${SOURCE}\n`);
 	await expect(handlers.commit(root, form, controller.signal)).rejects.toThrow("changed");
@@ -111,11 +111,11 @@ test.each([[undefined, ""], ["\n", "\n\n"]] as const)("legacy registry path or b
 }, 60_000);
 
 test("a lost workspace after staging prevents publication and clears the stage", async () => {
-	const root     = fixture()                                       ;
-	const handlers = ruleApprovalHandlers()                          ;
-	const signal   = new AbortController().signal                    ;
-	const form     = await handlers.prepare(root, FILE, KEY, signal) ;
-	const folder   = join(root, ".boxbox", "approval-bundles")       ;
+	const root     = fixture();
+	const handlers = ruleApprovalHandlers();
+	const signal   = new AbortController().signal;
+	const form     = await handlers.prepare(root, FILE, KEY, signal);
+	const folder   = join(root, ".boxbox", "approval-bundles");
 	const result = await handlers.commit(root, form, signal, async () => {
 		expect(readdirSync(folder).some(name => name.startsWith(".stage-"))).toBe(true);
 		await Promise.resolve();

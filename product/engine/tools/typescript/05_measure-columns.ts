@@ -1,13 +1,13 @@
 #!/usr/bin/env bun
-import      { readFileSync, statSync        } from "node:fs"                                                   ;
-import      { resolve                       } from "node:path"                                                 ;
+import      { readFileSync, statSync  } from "node:fs"                                        ;
+import      { resolve                 } from "node:path"                                      ;
 import      {
               measurement                 ,
               measurementArguments        ,
               reportMeasurement           ,
               UnsupportedMeasurementError
                                             } from "@/engine/tools/measurement.ts"                           ;
-import      { measureTypeScriptGroups       } from "@/engine/languages/typescript/04_plan/align.ts"            ;
+import      { measureTypeScriptGroups } from "@/engine/languages/typescript/04_plan/align.ts" ;
 import      {
               loadSourceFile              ,
               repositoryFile              ,

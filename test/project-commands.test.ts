@@ -20,14 +20,14 @@ import type {
               ProjectInspection                     ,
               ProjectTarget
                                                       } from "@/engine/workflow/project-files.ts"           ;
-import type { FormatPipelineResult                    } from "@/engine/pipeline/run.ts"            ;
-import type { FormatterConfig                         } from "@/engine/contracts/language.ts"                ;
+import type { FormatPipelineResult                    } from "@/engine/pipeline/run.ts"                     ;
+import type { FormatterConfig                         } from "@/engine/contracts/language.ts"               ;
 import type { ResultEnvelope                          } from "@/engine/contracts/file-result.ts"            ;
 import      { PYTHON_ALIGNER                          } from "@/engine/languages/python/04_plan/profile.ts" ;
 
-const roots: string[] = []                                                               ;
-const PRESET          = resolve(import.meta.dir, "../product/rules/presets/recommended") ;
-const SOURCE          = "a=1\nlonger=22\nmid=333\n"                                      ;
+const roots: string[] = [];
+const PRESET          = resolve(import.meta.dir, "../product/rules/presets/recommended");
+const SOURCE          = "a=1\nlonger=22\nmid=333\n";
 
 function workspace(): string {
 	const root = mkdtempSync(join(import.meta.dir, "boxbox-project-command-"));
@@ -66,13 +66,13 @@ afterEach(() => {
 
 describe("project target selection", () => {
 	test("the shared align CLI accepts lists, repeated file options and literal first operands", () => {
-		const root   = workspace()                                                                                        ;
-		const script = resolve(import.meta.dir, "../product/engine/tools/python/02_align-tables.ts") ;
-		const paths  = ["--write", "src/second.py", "src/third.py"]                                                       ;
+		const root   = workspace();
+		const script = resolve(import.meta.dir, "../product/engine/tools/python/02_align-tables.ts");
+		const paths  = ["--write", "src/second.py", "src/third.py"];
 		for (const path of paths) file(root, path);
 
-		const run    = Bun.spawnSync([process.execPath, script, "--file", paths[0]!, paths[1]!, "--json", "--file", paths[2]!], { cwd: root }) ;
-		const report = JSON.parse(run.stdout.toString()) as ResultEnvelope                                                                     ;
+		const run    = Bun.spawnSync([process.execPath, script, "--file", paths[0]!, paths[1]!, "--json", "--file", paths[2]!], { cwd: root });
+		const report = JSON.parse(run.stdout.toString()) as ResultEnvelope;
 		expect(run.exitCode                               ).toBe   (1     ) ;
 		expect(report.results.map(result => result.file)  ).toEqual(paths ) ;
 		expect(readFileSync(join(root, paths[0]!), "utf8")).toBe   (SOURCE) ;
@@ -122,9 +122,9 @@ describe("project target selection", () => {
 		file(root, "src/a/b.py");
 		const node = Bun.which("node");
 		if (!node) throw new Error("The public Node runtime is required for the POSIX filename regression");
-		const product = resolve(import.meta.dir, "../product")                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 ;
-		const loader  = file(root, "alias-loader.mjs", `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(product)}+'/'+name.slice(2)).href:name,context);}`)                                                                                                                                                                                                                                                                                                                                                                              ;
-		const source  = `import { selectProjectTargets } from ${JSON.stringify(join(product, "engine/workflow/project-files.ts"))}; const root=process.env.BOXBOX_TEST_ROOT; let unsupported=false,duplicate=false; try { selectProjectTargets(root,['src']); } catch(error) { unsupported=error.message.includes('literal backslashes are unsupported'); } try { selectProjectTargets(root,['src/a/b.py','./src/a/b.py']); } catch(error) { duplicate=error.message.includes('duplicate project target'); } console.log(JSON.stringify({targets:selectProjectTargets(root,['src/a/b.py']).map(target=>target.file),unsupported,duplicate}));` ;
+		const product = resolve(import.meta.dir, "../product");
+		const loader  = file(root, "alias-loader.mjs", `import { pathToFileURL } from 'node:url'; export function resolve(name,context,next){return next(name.startsWith('@/')?pathToFileURL(${JSON.stringify(product)}+'/'+name.slice(2)).href:name,context);}`);
+		const source  = `import { selectProjectTargets } from ${JSON.stringify(join(product, "engine/workflow/project-files.ts"))}; const root=process.env.BOXBOX_TEST_ROOT; let unsupported=false,duplicate=false; try { selectProjectTargets(root,['src']); } catch(error) { unsupported=error.message.includes('literal backslashes are unsupported'); } try { selectProjectTargets(root,['src/a/b.py','./src/a/b.py']); } catch(error) { duplicate=error.message.includes('duplicate project target'); } console.log(JSON.stringify({targets:selectProjectTargets(root,['src/a/b.py']).map(target=>target.file),unsupported,duplicate}));`;
 		// Bun realpathSync currently treats a POSIX backslash as a separator; run this filesystem contract on the shipped Node runtime.
 		const result = Bun.spawnSync([node, "--experimental-strip-types", "--no-warnings", "--experimental-loader", loader, "--input-type=module", "-e", source], { env: { ...process.env, BOXBOX_TEST_ROOT: root }, stdout: "pipe", stderr: "pipe" });
 
@@ -182,9 +182,9 @@ describe("project command orchestration", () => {
 		const root = workspace();
 		file(root, "src/a.py");
 		file(root, "src/b.ts", "const a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n");
-		const python     = formatter(root, 'if(!p.endsWith(".py")) process.exit(7);')                                          ;
-		const typescript = formatter(root, 'if(!p.endsWith(".ts")) process.exit(8);')                                          ;
-		const result     = await runProjectCommand({ ...options(root, ["src"], "check"), formatters: { python, typescript } }) ;
+		const python     = formatter(root, 'if(!p.endsWith(".py")) process.exit(7);');
+		const typescript = formatter(root, 'if(!p.endsWith(".ts")) process.exit(8);');
+		const result     = await runProjectCommand({ ...options(root, ["src"], "check"), formatters: { python, typescript } });
 
 		expect(result.exitCode).toBe(1);
 		expect(result.results.map(entry => entry.exitCode)).toEqual([1, 1]);
@@ -205,13 +205,13 @@ describe("project command orchestration", () => {
 	});
 
 	test("checks canonical formatter output without writing, then formats every file to a fixed point", async () => {
-		const root  = workspace()                       ;
-		const paths = ["src/a.py", "src/space name.py"] ;
+		const root  = workspace();
+		const paths = ["src/a.py", "src/space name.py"];
 		for (const path of paths) chmodSync(file(root, path), 0o640);
-		const configured = formatter(root)                                                                                                                              ;
-		const before     = paths.map(path => ({ bytes: readFileSync(join(root, path)), mode: lstatSync(join(root, path)).mode, ino: lstatSync(join(root, path)).ino })) ;
-		const checked    = await runProjectCommand(options(root, paths, "check", configured))                                                                           ;
-		const preview    = await runProjectCommand({ ...options(root, paths, "format", configured), dryRun: true })                                                     ;
+		const configured = formatter(root);
+		const before     = paths.map(path => ({ bytes: readFileSync(join(root, path)), mode: lstatSync(join(root, path)).mode, ino: lstatSync(join(root, path)).ino }));
+		const checked    = await runProjectCommand(options(root, paths, "check", configured));
+		const preview    = await runProjectCommand({ ...options(root, paths, "format", configured), dryRun: true });
 
 		expect(checked.exitCode).toBe(1);
 		expect(preview.exitCode).toBe(0);
@@ -238,8 +238,8 @@ describe("project command orchestration", () => {
 	}, 60_000);
 
 	test("records completed writes and continues when a later formatter fails", async () => {
-		const root  = workspace()                                   ;
-		const paths = ["src/first.py", "src/bad.py", "src/last.py"] ;
+		const root  = workspace();
+		const paths = ["src/first.py", "src/bad.py", "src/last.py"];
 		for (const path of paths) file(root, path);
 		const result = await runProjectCommand(options(root, paths, "format", formatter(root, 'if(p.endsWith("bad.py")) process.exit(7);')));
 
@@ -253,10 +253,10 @@ describe("project command orchestration", () => {
 	}, 60_000);
 
 	test("keeps the whole-file approval gate for canonical checks and format writes", async () => {
-		const root       = workspace()                                                                     ;
-		const source     = 'a=1\nlonger=22\nmid=333\n\nvalues={\n "a":1,\n "longer":22,\n "mid":333,\n}\n' ;
-		const target     = file(root, "src/unapproved.py", source)                                         ;
-		const configured = formatter(root)                                                                 ;
+		const root       = workspace();
+		const source     = 'a=1\nlonger=22\nmid=333\n\nvalues={\n "a":1,\n "longer":22,\n "mid":333,\n}\n';
+		const target     = file(root, "src/unapproved.py", source);
+		const configured = formatter(root);
 		for (const command of ["check", "format"] as const) {
 			const result = await runProjectCommand(options(root, ["src/unapproved.py"], command, configured));
 			expect(result.exitCode             ).toBe     (2                ) ;
@@ -278,8 +278,8 @@ describe("project command orchestration", () => {
 		const root = workspace();
 		file(root, "src/a.py");
 		file(root, "src/b.py");
-		const base = options(root, ["src/a.py", "src/b.py"], "check") ;
-		let calls  = 0                                                ;
+		const base = options(root, ["src/a.py", "src/b.py"], "check");
+		let calls  = 0;
 		const result = await runProjectCommand({ ...base, inspect: target => {
 			calls += 1;
 			unlinkSync(join(root, "src/b.py"));

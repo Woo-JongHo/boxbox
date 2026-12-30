@@ -1,7 +1,7 @@
-import type { Convention                   } from "@/engine/rules/conventions/conventions.ts"                   ;
-import type { Decision, Example            } from "@/engine/rules/conventions/examples.ts"                      ;
-import      { lookupKeyOf                  } from "@/engine/inspection/grouping/signature.ts"                   ;
-import      { displayWidth, displayWidthAt } from "@/engine/inspection/measurement/display-width.ts"            ;
+import type { Convention                   } from "@/engine/rules/conventions/conventions.ts"                     ;
+import type { Decision, Example            } from "@/engine/rules/conventions/examples.ts"                        ;
+import      { lookupKeyOf                  } from "@/engine/inspection/grouping/signature.ts"                     ;
+import      { displayWidth, displayWidthAt } from "@/engine/inspection/measurement/display-width.ts"              ;
 import      { preservesTokens              } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
 export type ApprovalBundle = {

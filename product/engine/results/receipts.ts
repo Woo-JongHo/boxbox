@@ -1,14 +1,14 @@
-import      { randomUUID      } from "node:crypto"                     ;
-import      { join            } from "node:path"                       ;
+import      { randomUUID           } from "node:crypto"                       ;
+import      { join                 } from "node:path"                         ;
 import      {
               lstatSync     ,
               readFileSync  ,
               writeFileSync
                               } from "node:fs"                         ;
-import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
-import { isAssignmentCoverage } from "@/engine/contracts/file-result.ts";
-import      { isMode          } from "@/engine/operations/mode.ts"     ;
-import type { Mode            } from "@/engine/operations/mode.ts"     ;
+import type { FileResult           } from "@/engine/contracts/file-result.ts" ;
+import      { isAssignmentCoverage } from "@/engine/contracts/file-result.ts" ;
+import      { isMode               } from "@/engine/operations/mode.ts"       ;
+import type { Mode                 } from "@/engine/operations/mode.ts"       ;
 
 export const LIFECYCLE_RECEIPT_SCHEMA_VERSION = 2               ;
 export const LIFECYCLE_RECEIPT_MAX_BYTES      = 8 * 1024 * 1024 ;
@@ -132,8 +132,8 @@ function checkedFiles(value: unknown, where: string, strict: boolean): readonly 
 }
 
 function sharedReceipt(value: Record<string, unknown>, where: string, strict: boolean) {
-	const events : readonly LifecycleEvent[] = ["PostToolUse", "Stop"]                                                               ;
-	const states : readonly LifecycleState[] = ["FAIL", "UNSUPPORTED", "SUGGEST", "PASS", "NO_GROUPS", "DELETED_ONLY", "NO_CHANGES"] ;
+	const events : readonly LifecycleEvent[] = ["PostToolUse", "Stop"];
+	const states : readonly LifecycleState[] = ["FAIL", "UNSUPPORTED", "SUGGEST", "PASS", "NO_GROUPS", "DELETED_ONLY", "NO_CHANGES"];
 	if (!events.includes(value.event as LifecycleEvent)) throw new Error(`${where}.event: unsupported event`);
 	if (!states.includes(value.state as LifecycleState)) throw new Error(`${where}.state: unsupported state`);
 	const files       = strings     (value.files      , `${where}.files`          ) ;
@@ -176,12 +176,12 @@ export function validateLifecycleReceipt(value: unknown, where = "lifecycle rece
 		filesWithGroups  : count(coverage.filesWithGroups , `${where}.coverage.filesWithGroups` ) ,
 		groups           : count(coverage.groups          , `${where}.coverage.groups`          ) ,
 	};
-	const groups          = shared.checked.reduce((total, item) => total + item.result.summary.groups, 0)                      ;
-	const filesWithGroups = shared.checked.filter(item => item.result.summary.groups > 0).length                               ;
-	const checkedFiles    = shared.checked.map(item => item.file)                                                              ;
-	const partition       = [...checkedFiles, ...shared.unsupported, ...deleted]                                               ;
-	const failed          = shared.checked.some(item => item.result.summary.misaligned > 0 || item.result.summary.refused > 0) ;
-	const suggested       = shared.checked.reduce((total, item) => total + item.result.summary.suggested, 0)                   ;
+	const groups          = shared.checked.reduce((total, item) => total + item.result.summary.groups, 0);
+	const filesWithGroups = shared.checked.filter(item => item.result.summary.groups > 0).length;
+	const checkedFiles    = shared.checked.map(item => item.file);
+	const partition       = [...checkedFiles, ...shared.unsupported, ...deleted];
+	const failed          = shared.checked.some(item => item.result.summary.misaligned > 0 || item.result.summary.refused > 0);
+	const suggested       = shared.checked.reduce((total, item) => total + item.result.summary.suggested, 0);
 	const expectedState: LifecycleState =
 		  failed                    ? "FAIL"
 		: shared.unsupported.length ? "UNSUPPORTED"
@@ -252,16 +252,20 @@ export function encodeLifecycleReceipt(value: LifecycleReceiptV1 | LifecycleRece
 	return text;
 }
 
+interface InspectionMetrics {
+	readonly reused            : number ;
+	readonly cacheMisses       : number ;
+	readonly inspected         : number ;
+	readonly inspectionStarted : number ;
+}
+
 export function recordInspection(
-	directory: string, record: LifecycleReceiptV2,
-	{ reused, cacheMisses, inspected, inspectionStarted }: {
-		readonly reused            : number ;
-		readonly cacheMisses       : number ;
-		readonly inspected         : number ;
-		readonly inspectionStarted : number ;
-	},
-	engineVersion?: string
+	directory      : string             ,
+	record         : LifecycleReceiptV2 ,
+	metrics        : InspectionMetrics  ,
+	engineVersion? : string
 ): string {
+	const { reused, cacheMisses, inspected, inspectionStarted } = metrics;
 	const receipt = join(directory, `${Date.now()}-${randomUUID()}.json`);
 
 	writeFileSync(receipt, encodeLifecycleReceipt(record), { flag: "wx", mode: 0o600 });

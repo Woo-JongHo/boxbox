@@ -29,16 +29,16 @@ for (const [state, kind, category] of [
 });
 
 test("approval recovery retains the exact key and requires a human for automatic writes only", () => {
-	const group: ResultGroup = { kind: "table", startLine: 2, endLine: 4, rows: 3, axes: ["equals"], state: "PASS", edits: 0 }                                                     ;
-	const issue              = approvalRecovery("sample.ts", group, "exact-key", { status: "unknown", writable: false, reasons: ["no matching convention"], guide: [], text: "" }) ;
+	const group: ResultGroup = { kind: "table", startLine: 2, endLine: 4, rows: 3, axes: ["equals"], state: "PASS", edits: 0 };
+	const issue              = approvalRecovery("sample.ts", group, "exact-key", { status: "unknown", writable: false, reasons: ["no matching convention"], guide: [], text: "" });
 	expect(issue).toMatchObject({ category: "approval", owner: "human", key: "exact-key", startLine: 2, endLine: 4 });
 	expect(issue.next).toContain("Continue independently authorized Write/Refactor");
 });
 
 test("recovery bounds repeated findings and counts omitted entries across merged reports", () => {
-	const issue  = operationRecovery("sample.ts", "tool", "x".repeat(2000)).issues[0]! ;
-	const first  = boundedRecovery(Array.from({ length: 25 }, () => issue))            ;
-	const report = mergeRecovery([first, first])                                       ;
+	const issue  = operationRecovery("sample.ts", "tool", "x".repeat(2000)).issues[0]!;
+	const first  = boundedRecovery(Array.from({ length: 25 }, () => issue));
+	const report = mergeRecovery([first, first]);
 	expect(first.issues[0]!.reason.length).toBe(500) ;
 	expect(report.issues.length          ).toBe(20 ) ;
 	expect(report.omitted                ).toBe(30 ) ;

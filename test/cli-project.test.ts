@@ -17,10 +17,10 @@ import      {
 import      { tmpdir          } from "node:os"   ;
 import      { join, resolve   } from "node:path" ;
 
-const CLI              = resolve(import.meta.dir, "../product/packages/cli/cli.ts")              ;
-const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval/approval-context.ts") ;
-const roots: string[]  = []                                                                      ;
-const SOURCE           = "a=1\nlonger=22\nmid=333\n"                                             ;
+const CLI              = resolve(import.meta.dir, "../product/packages/cli/cli.ts");
+const APPROVAL_CONTEXT = resolve(import.meta.dir, "../product/engine/rules/approval/approval-context.ts");
+const roots: string[]  = [];
+const SOURCE           = "a=1\nlonger=22\nmid=333\n";
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-cli-project-"));
@@ -107,9 +107,9 @@ describe("public project commands", () => {
 		writeFileSync(join(root, "src/b.py"), SOURCE);
 		const invalidTemp = join(root, "not-a-directory");
 		writeFileSync(invalidTemp, "no temporary files");
-		const environment = { TMPDIR: invalidTemp, TMP: invalidTemp, TEMP: invalidTemp }                     ;
-		const result      = invoke(root, ["check", "--source", "--directory", "src", "--json"], environment) ;
-		const value       = JSON.parse(result.stdout)                                                        ;
+		const environment = { TMPDIR: invalidTemp, TMP: invalidTemp, TEMP: invalidTemp };
+		const result      = invoke(root, ["check", "--source", "--directory", "src", "--json"], environment);
+		const value       = JSON.parse(result.stdout);
 
 		expect(result.status).toBe(1);
 		expect(value.results).toHaveLength(2);
@@ -198,8 +198,8 @@ describe("public project commands", () => {
 		const marker = configure(root) ;
 		mkdirSync(join(root, "src/a"));
 		for (const file of ["src/a\\b.py", "src/a/b.py"]) writeFileSync(join(root, file), SOURCE);
-		const before = ["src/a\\b.py", "src/a/b.py"].map(file => ({ file, bytes: readFileSync(join(root, file)), mode: lstatSync(join(root, file)).mode }))                                                                        ;
-		const preset = readFileSync(resolve(import.meta.dir, "../product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line)).find(rule => rule.id === "py-simple-assignments") ;
+		const before = ["src/a\\b.py", "src/a/b.py"].map(file => ({ file, bytes: readFileSync(join(root, file)), mode: lstatSync(join(root, file)).mode }));
+		const preset = readFileSync(resolve(import.meta.dir, "../product/rules/presets/recommended/conventions.jsonl"), "utf8").trim().split("\n").map(line => JSON.parse(line)).find(rule => rule.id === "py-simple-assignments");
 		writeFileSync(join(root, ".boxbox/conventions.jsonl"), JSON.stringify({ ...preset, id: "literal-path-rejection", status: "rejected", scope: "src/a\\b.py", examples: [], approvedBy: "test", date: "2026-11-09" }) + "\n");
 		const node = Bun.which("node");
 		if (!node) throw new Error("The public Node runtime is required for the POSIX filename regression");

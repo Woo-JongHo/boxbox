@@ -22,10 +22,10 @@ import      {
                                                    } from "@/engine/workflow/session/baseline.ts"             ;
 import type { Inspection                           } from "@/engine/inspection/context/session-inspection.ts" ;
 import      { currentFileHash, inspectSessionFiles } from "@/engine/inspection/context/session-inspection.ts" ;
-import      { recordInspection                     } from "@/engine/results/receipts.ts"                    ;
-import      { summarizeInspection                  } from "@/engine/results/summary.ts"                     ;
-import type { HookResponse                         } from "@/engine/results/feedback.ts"                    ;
-import      { alignmentSummary, sessionFeedback } from "@/engine/results/feedback.ts"           ;
+import      { recordInspection                     } from "@/engine/results/receipts.ts"                      ;
+import      { summarizeInspection                  } from "@/engine/results/summary.ts"                       ;
+import type { HookResponse                         } from "@/engine/results/feedback.ts"                      ;
+import      { alignmentSummary, sessionFeedback    } from "@/engine/results/feedback.ts"                      ;
 import { newEditLines, type EditRows } from "@/engine/workflow/session/edit-scope.ts";
 
 import      { representative                       } from "@/engine/results/comparison.ts"                    ;

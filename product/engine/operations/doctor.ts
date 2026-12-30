@@ -2,7 +2,7 @@ import      { spawnSync                          } from "node:child_process"    
 import      { detectFormatters, formatterWarning } from "@/engine/operations/formatter-detection.ts"  ;
 import      { resolveFormatterExecutable         } from "@/engine/changes/writing/formatter.ts"       ;
 import      { resolveConfig                      } from "@/engine/operations/config.ts"               ;
-import type { PublicLanguage                     } from "@/engine/contracts/language.ts"               ;
+import type { PublicLanguage                     } from "@/engine/contracts/language.ts"              ;
 import      { messageOf                          } from "@/engine/workflow/file-request.ts"           ;
 import      { approvalContext                    } from "@/engine/rules/approval/approval-context.ts" ;
 

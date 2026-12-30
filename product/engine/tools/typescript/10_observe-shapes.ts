@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-import      { createHash                   } from "node:crypto"                                               ;
+import      { createHash                   } from "node:crypto"                                                ;
 import      {
               closeSync                  ,
               existsSync                 ,
@@ -13,9 +13,9 @@ import      {
               unlinkSync                 ,
               writeFileSync              ,
                                            } from "node:fs"                                                   ;
-import      { join, relative, resolve      } from "node:path"                                                 ;
+import      { join, relative, resolve      } from "node:path"                                                  ;
 
-import      { API                          } from "typescript/unstable/async"                                 ;
+import      { API                          } from "typescript/unstable/async"                                  ;
 import      {
               SyntaxKind                 ,
               isArrowFunction            ,
@@ -27,9 +27,9 @@ import type {
               SourceFile                 ,
               Statement
                                            } from "typescript/unstable/ast"                                   ;
-import      { version as typescriptVersion } from "typescript"                                                ;
+import      { version as typescriptVersion } from "typescript"                                                 ;
 
-import type { Pattern                      } from "@/engine/inspection/grouping/grammar-ids.ts"               ;
+import type { Pattern                      } from "@/engine/inspection/grouping/grammar-ids.ts"                ;
 import      { repositoryFile               } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 export const SHAPE_SCHEMA_VERSION    = "1";

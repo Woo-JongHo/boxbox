@@ -166,13 +166,13 @@ async function acquire(path: string, signal: AbortSignal): Promise<number> {
 }
 
 export async function publishApprovalBundle(
-	projectRoot : string                        ,
-	key         : string                        ,
-	file        : string                        ,
-	signal      : AbortSignal                   ,
-	prepare     : () => Promise<ApprovalBundle> ,
-	recheck?    : () => void                    ,
-	verifyWorkspace?: () => Promise<void>,
+	projectRoot      : string                        ,
+	key              : string                        ,
+	file             : string                        ,
+	signal           : AbortSignal                   ,
+	prepare          : () => Promise<ApprovalBundle> ,
+	recheck?         : () => void                    ,
+	verifyWorkspace? : () => Promise<void>           ,
 ): Promise<{ name: string; warnings: readonly string[] }> {
 	const name = approvalBundleName(key, file);
 	abort(signal);

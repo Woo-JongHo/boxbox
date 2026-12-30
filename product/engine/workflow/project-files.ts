@@ -1,15 +1,15 @@
-import type { PublicLanguage } from "@/engine/contracts/language.ts";
-import { languageForExtension } from "@/engine/contracts/language-metadata.ts";
-import      { lstatSync, opendirSync, realpathSync  } from "node:fs"                             ;
-import      { extname, join, relative, resolve, sep } from "node:path"                           ;
+import type { PublicLanguage                        } from "@/engine/contracts/language.ts"          ;
+import      { languageForExtension                  } from "@/engine/contracts/language-metadata.ts" ;
+import      { lstatSync, opendirSync, realpathSync  } from "node:fs"                                 ;
+import      { extname, join, relative, resolve, sep } from "node:path"                               ;
 
-import      { escapesRoot                           } from "@/engine/rules/registry/registry.ts" ;
-import      { runFormatPipeline                     } from "@/engine/pipeline/run.ts"   ;
-import type { FormatPipelineOptions                 } from "@/engine/pipeline/options.ts"   ;
-import type { EffectiveConfig                       } from "@/engine/operations/config.ts"       ;
+import      { escapesRoot                           } from "@/engine/rules/registry/registry.ts"     ;
+import      { runFormatPipeline                     } from "@/engine/pipeline/run.ts"                ;
+import type { FormatPipelineOptions                 } from "@/engine/pipeline/options.ts"            ;
+import type { EffectiveConfig                       } from "@/engine/operations/config.ts"           ;
 
-import      { errorRecovery                         } from "@/engine/results/recovery.ts"        ;
-import type { RecoveryReport                        } from "@/engine/results/recovery.ts"        ;
+import      { errorRecovery                         } from "@/engine/results/recovery.ts"            ;
+import type { RecoveryReport                        } from "@/engine/results/recovery.ts"            ;
 
 export type ProjectExitCode = 0 | 1 | 2;
 

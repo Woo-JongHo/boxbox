@@ -5,9 +5,9 @@ import      {
               rmSync                          ,
               writeFileSync
                                                 } from "node:fs"                                                      ;
-import      { join                              } from "node:path"                                                    ;
+import      { join                    } from "node:path"                                                      ;
 
-import      { compareTypeScriptLayout           } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
+import      { compareTypeScriptLayout } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
 
 const workspaces: string[] = [];
 
@@ -25,9 +25,9 @@ afterEach(() => {
 
 describe("TypeScript layout preservation", () => {
 	test("accepts line-break-only edits that preserve tokens, comments and AST structure", async () => {
-		const path   = target()                                                                  ;
-		const before = "const value = first && /* keep */ second && third && fourth;\n"          ;
-		const after  = "const value = first\n\t&& /* keep */ second\n\t&& third\n\t&& fourth;\n" ;
+		const path   = target();
+		const before = "const value = first && /* keep */ second && third && fourth;\n";
+		const after  = "const value = first\n\t&& /* keep */ second\n\t&& third\n\t&& fourth;\n";
 
 		expect(await compareTypeScriptLayout(path.root, path.file, before, after)).toEqual({
 			status : "preserved"                                                ,
@@ -43,9 +43,9 @@ describe("TypeScript layout preservation", () => {
 	});
 
 	test("rejects an ASI-sensitive line break even when the token sequence is unchanged", async () => {
-		const path   = target()                                 ;
-		const before = "function value() { return result; }\n"  ;
-		const after  = "function value() { return\nresult; }\n" ;
+		const path   = target();
+		const before = "function value() { return result; }\n";
+		const after  = "function value() { return\nresult; }\n";
 
 		expect((await compareTypeScriptLayout(path.root, path.file, before, after)).status).toBe("structure-changed");
 	}, 30_000);
@@ -55,8 +55,8 @@ describe("TypeScript layout preservation", () => {
 test("parser-backed layout checks accept slash contexts without changing literals", async () => {
 	const path = target();
 
-	const before = 'const ratio = Number(3) / 1e6; const valid = !/a  b/.test("a  b");\n' ;
-	const after  = before.replace("ratio =", "ratio  =")                                  ;
+	const before = 'const ratio = Number(3) / 1e6; const valid = !/a  b/.test("a  b");\n';
+	const after  = before.replace("ratio =", "ratio  =");
 
 	expect((await compareTypeScriptLayout(path.root, path.file, before, after)).status).toBe("preserved");
 	expect((await compareTypeScriptLayout(path.root, path.file, before, after.replace("/a  b/", "/a b/"))).status).toBe("tokens-changed");

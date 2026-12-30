@@ -160,12 +160,12 @@ test("a standalone Node bundle computes default identity without an external YAM
 	const require    = createRequire(import.meta.url                                                        ) ;
 	const typescript = fileURLToPath(new URL(".", pathToFileURL(require.resolve("typescript/package.json")))) ;
 	symlinkSync(typescript, join(root, "node_modules/typescript"), "junction");
-	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/context/context.ts", import.meta.url))                                          ;
-	const module     = join(root, "dist/identity.mjs")                                                                                                   ;
-	const built      = await Bun.build({ entrypoints: [entrypoint], outdir: join(root, "dist"), naming: "identity.mjs", target: "node", format: "esm" }) ;
+	const entrypoint = fileURLToPath(new URL("../product/engine/inspection/context/context.ts", import.meta.url));
+	const module     = join(root, "dist/identity.mjs");
+	const built      = await Bun.build({ entrypoints: [entrypoint], outdir: join(root, "dist"), naming: "identity.mjs", target: "node", format: "esm" });
 	expect(built.success).toBe(true);
-	const script = `import {createRequire} from "node:module"; import {inspectionRuntimeIdentity} from ${JSON.stringify(pathToFileURL(module).href)}; const require=createRequire(${JSON.stringify(pathToFileURL(module).href)}); let yamlInstalled=true; try {require.resolve("yaml/package.json")} catch {yamlInstalled=false} process.stdout.write(JSON.stringify({yamlInstalled,identity:inspectionRuntimeIdentity()}));` ;
-	const run    = spawnSync("node", ["--input-type=module", "--eval", script], { cwd: root, encoding: "utf8", env: { ...process.env, NODE_PATH: "" }, timeout: 20_000 })                                                                                                                                                                                                                                                     ;
+	const script = `import {createRequire} from "node:module"; import {inspectionRuntimeIdentity} from ${JSON.stringify(pathToFileURL(module).href)}; const require=createRequire(${JSON.stringify(pathToFileURL(module).href)}); let yamlInstalled=true; try {require.resolve("yaml/package.json")} catch {yamlInstalled=false} process.stdout.write(JSON.stringify({yamlInstalled,identity:inspectionRuntimeIdentity()}));`;
+	const run    = spawnSync("node", ["--input-type=module", "--eval", script], { cwd: root, encoding: "utf8", env: { ...process.env, NODE_PATH: "" }, timeout: 20_000 });
 	expect(run.status, run.stderr).toBe(0);
 	const observed = JSON.parse(run.stdout);
 	expect(observed.yamlInstalled).toBe(false);

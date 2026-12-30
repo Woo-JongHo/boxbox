@@ -10,9 +10,9 @@ import      {
               readFileSync          ,
               rmSync
                                       } from "node:fs"                                                                ;
-import      { writeFileSync           } from "node:fs"                                                                ;
-import      { tmpdir                  } from "node:os"                                                                ;
-import      { join                    } from "node:path"                                                              ;
+import      { writeFileSync           } from "node:fs"                                                       ;
+import      { tmpdir                  } from "node:os"                                                       ;
+import      { join                    } from "node:path"                                                     ;
 
 import      {
               APPROVAL_VERSIONS     ,
@@ -20,25 +20,25 @@ import      {
               evaluateApproval      ,
               loadApprovalRegistry  ,
                                       } from "@/engine/rules/registry/registry.ts"                                             ;
-import      { contentHashOf           } from "@/engine/rules/conventions/examples.ts"                                             ;
-import      { runFormatPipeline       } from "@/engine/pipeline/run.ts"                                              ;
+import      { contentHashOf           } from "@/engine/rules/conventions/examples.ts"                        ;
+import      { runFormatPipeline       } from "@/engine/pipeline/run.ts"                                      ;
 import      {
               compareParse          ,
               syntaxDiagnostics
                                       } from "@/engine/languages/python/02_parse/diagnostics.ts"                                        ;
-import      { changedLines            } from "@/engine/changes/preservation/preservation.ts"                                       ;
-import type { ResultEnvelope          } from "@/engine/contracts/file-result.ts"                                        ;
-import      { lookupKeyOf             } from "@/engine/inspection/grouping/signature.ts"                                ;
-import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"                             ;
-import      { PYTHON_ALIGNER          } from "@/engine/languages/python/04_plan/profile.ts"                ;
+import      { changedLines            } from "@/engine/changes/preservation/preservation.ts"                 ;
+import type { ResultEnvelope          } from "@/engine/contracts/file-result.ts"                             ;
+import      { lookupKeyOf             } from "@/engine/inspection/grouping/signature.ts"                     ;
+import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"                  ;
+import      { PYTHON_ALIGNER          } from "@/engine/languages/python/04_plan/profile.ts"                  ;
 import      { PythonSourceSyntaxError } from "@/engine/languages/python/06_verify/string-ranges.ts"          ;
 import      { preservesTokens         } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import      { preparePublicPreset     } from "../development/tools/public-preset.ts"                                  ;
+import      { preparePublicPreset     } from "../development/tools/public-preset.ts"                         ;
 
-const PRESET          = join(import.meta.dir, "../product/rules/presets/recommended")                                   ;
-const TS_KEY          = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon" ;
-const PY_KEY          = "v1|python|-|table|name>equal>value"                                                            ;
-const roots: string[] = []                                                                                              ;
+const PRESET          = join(import.meta.dir, "../product/rules/presets/recommended");
+const TS_KEY          = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-close-paren>semicolon";
+const PY_KEY          = "v1|python|-|table|name>equal>value";
+const roots: string[] = [];
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-recommended-"));
@@ -51,7 +51,7 @@ function registry(root = PRESET): ReturnType<typeof loadApprovalRegistry> {
 }
 
 function inspectTypeScript(root: string, file: string, write = false): ResultEnvelope {
-	const script = join         (import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts"                                     ) ;
+	const script = join         (import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts"                                                          ) ;
 	const run    = Bun.spawnSync([process.execPath, script, "--file", file, "--json", ...(write ? ["--write"] : [])], { cwd: root, stdout: "pipe", stderr: "pipe" }) ;
 	if (run.exitCode !== 0 && run.exitCode !== 1) throw new Error(`TypeScript inspection failed: ${run.stderr.toString()}`);
 	return JSON.parse(run.stdout.toString()) as ResultEnvelope;
@@ -142,11 +142,11 @@ describe("the approved recommended preset", () => {
 				test(exampleId + " respects approval and preserves the fixed point", async () => {
 					const root = workspace();
 
-					const example  = data.examples.get(exampleId)!                                                                         ;
-					const file     = "sample.ts"                                                                                           ;
-					const target   = join(root, file)                                                                                      ;
-					const expected = example.verdict === "bad" ? example.before : example.after                                            ;
-					const options  = { root, file, language: "typescript" as const, registry: data, resolveDocument, alignmentOnly: true } ;
+					const example  = data.examples.get(exampleId)!;
+					const file     = "sample.ts";
+					const target   = join(root, file);
+					const expected = example.verdict === "bad" ? example.before : example.after;
+					const options  = { root, file, language: "typescript" as const, registry: data, resolveDocument, alignmentOnly: true };
 					writeFileSync(target, example.before);
 					if (example.verdict === "bad") {
 						const failure = await runFormatPipeline(options).catch((error: unknown) => error);
@@ -208,9 +208,9 @@ describe("the approved recommended preset", () => {
 
 			expect(group).toMatchObject({ state: "FIXABLE", rows: scenario.file === "two.ts" ? 2 : 3, context: "SourceFile" });
 			expect(lookupKeyOf("typescript", group.context, group.kind, group.axes)).toBe(TS_KEY);
-			const options = { root, file: scenario.file, language: "typescript" as const, registry: data, resolveDocument: documentResolver(PRESET) } ;
-			const first   = await runFormatPipeline(options)                                                                                          ;
-			const after   = readFileSync(target, "utf8")                                                                                              ;
+			const options = { root, file: scenario.file, language: "typescript" as const, registry: data, resolveDocument: documentResolver(PRESET) };
+			const first   = await runFormatPipeline(options);
+			const after   = readFileSync(target, "utf8");
 
 			expect(first).toMatchObject({ written: true, fixedPoint: true, approvals: ["ts-sourcefile-call-declarations"] });
 			if (scenario.after !== undefined) expect(after).toBe(scenario.after);
@@ -258,9 +258,9 @@ describe("the approved recommended preset", () => {
 		const positive = data.examples.get("py-simple-assignments-positive")! ;
 		const target   = join             (root, "sample.py"               )  ;
 		writeFileSync(target, positive.before);
-		const options = { root, file: "sample.py", language: "python" as const, registry: data, resolveDocument: documentResolver(PRESET) } ;
-		const first   = await runFormatPipeline(options)                                                                                    ;
-		const after   = readFileSync(target, "utf8")                                                                                        ;
+		const options = { root, file: "sample.py", language: "python" as const, registry: data, resolveDocument: documentResolver(PRESET) };
+		const first   = await runFormatPipeline(options);
+		const after   = readFileSync(target, "utf8");
 
 		expect(first                                                      ).toMatchObject({ written: true, fixedPoint: true, approvals: ["py-simple-assignments"] }) ;
 		expect(after                                                      ).toBe         (positive.after                                                           ) ;
@@ -287,9 +287,9 @@ describe("the approved recommended preset", () => {
 	});
 
 	test("attribute assignment tables do not inherit the simple-name approval", () => {
-		const aligned = alignSource("self.alpha = 1\nself.much_longer = 22\nself.mid = 333\n", PYTHON_ALIGNER, { minRows: 3, apply: false }) ;
-		const group   = aligned.details[0]!                                                                                                  ;
-		const key     = lookupKeyOf("python", undefined, "table", group.axes)                                                                ;
+		const aligned = alignSource("self.alpha = 1\nself.much_longer = 22\nself.mid = 333\n", PYTHON_ALIGNER, { minRows: 3, apply: false });
+		const group   = aligned.details[0]!;
+		const key     = lookupKeyOf("python", undefined, "table", group.axes);
 
 		expect(group.axes).toEqual(["attribute", "equal", "value"]);
 		expect(evaluateApproval(registry(), { key, file: "sample.py" }, documentResolver(PRESET))).toMatchObject({ status: "unknown", writable: false });
@@ -297,8 +297,8 @@ describe("the approved recommended preset", () => {
 
 	test("chained assignments do not inherit the single-name approval", () => {
 
-		const root   = workspace()                                   ;
-		const source = "a = b = 1\nlonger = c = 22\nmid = d = 333\n" ;
+		const root   = workspace();
+		const source = "a = b = 1\nlonger = c = 22\nmid = d = 333\n";
 
 		writeFileSync(join(root, "chained.py"), source);
 

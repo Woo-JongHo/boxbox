@@ -17,8 +17,8 @@ import      {
               test          ,
                               } from "bun:test"  ;
 
-const ROOT            = resolve(import.meta.dir, "..") ;
-const homes: string[] = []                             ;
+const ROOT            = resolve(import.meta.dir, "..");
+const homes: string[] = [];
 
 function temporaryHome(): string {
 	const home = mkdtempSync(join(tmpdir(), "boxbox-install-"));

@@ -10,10 +10,10 @@ import type {
               SourceFile
                                     } from "typescript/unstable/ast"                                                ;
 
-import      { displayWidth          } from "@/engine/inspection/measurement/display-width.ts"                            ;
-import      { preservesTokens       } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import type { ResultGroup           } from "@/engine/contracts/file-result.ts"                                        ;
-import type { TableGroup            } from "@/engine/languages/typescript/03_detect/rows.ts"              ;
+import      { displayWidth    } from "@/engine/inspection/measurement/display-width.ts"              ;
+import      { preservesTokens } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
+import type { ResultGroup     } from "@/engine/contracts/file-result.ts"                             ;
+import type { TableGroup      } from "@/engine/languages/typescript/03_detect/rows.ts"               ;
 
 interface ParsedImport {
 	readonly head          : string             ;
@@ -42,13 +42,13 @@ export function commentIndex(value: string): number {
 
 /** Splits a named clause at syntax boundaries. Comments or irregular clauses that do not complete a statement yield undefined. */
 function parseImportRow(row: string): ParsedImport | undefined {
-	const at     = commentIndex(row)                                                                                                                                                           ;
-	const core   = at < 0 ? row : row.slice(0, at).trimEnd()                                                                                                                                   ;
-	const suffix = at < 0 ? "" : row.slice(at)                                                                                                                                                 ;
-	const match  = /^(import(?:[ \t]+type)?)[ \t]+([^{}'"]*?)\{([^{}]*)\}[ \t\r\n]*from[ \t]+(["'][^"'\n]+["'])([ \t]+(?:with|assert)[ \t\r\n]*\{[^{}]*\})?[ \t\r\n]*(;?)[ \t]*$/su.exec(core) ;
+	const at     = commentIndex(row);
+	const core   = at < 0 ? row : row.slice(0, at).trimEnd();
+	const suffix = at < 0 ? "" : row.slice(at);
+	const match  = /^(import(?:[ \t]+type)?)[ \t]+([^{}'"]*?)\{([^{}]*)\}[ \t\r\n]*from[ \t]+(["'][^"'\n]+["'])([ \t]+(?:with|assert)[ \t\r\n]*\{[^{}]*\})?[ \t\r\n]*(;?)[ \t]*$/su.exec(core);
 	if (!match) return undefined;
-	const before = (match[2] ?? "").replace(/[ \t]+$/u, "").length > 0 ? `${(match[2] ?? "").replace(/[ \t]+$/u, "")} ` : "" ;
-	const named  = match[3] ?? ""                                                                                            ;
+	const before = (match[2] ?? "").replace(/[ \t]+$/u, "").length > 0 ? `${(match[2] ?? "").replace(/[ \t]+$/u, "")} ` : "";
+	const named  = match[3] ?? "";
 	return {
 		head        : `${match[1]} ` ,
 		before                       ,
@@ -89,8 +89,8 @@ export function tableImport(row: string, file: string): TableImport | string {
 	}
 	if (parsed.entries.some(value => /[\/\n]/u.test(value))) throw new Error(`imports with comments are not fixed automatically: ${file}`);
 	if (parsed.attributes) {
-		const names   = `${parsed.entries.join(", ")}${parsed.trailingComma ? "," : ""}`                                           ;
-		const oneLine = `${parsed.head}${parsed.before}{ ${names} } from ${parsed.module}${parsed.attributes}${parsed.terminator}` ;
+		const names   = `${parsed.entries.join(", ")}${parsed.trailingComma ? "," : ""}`;
+		const oneLine = `${parsed.head}${parsed.before}{ ${names} } from ${parsed.module}${parsed.attributes}${parsed.terminator}`;
 		if (oneLine !== row) throw new Error(`imports with attributes are not fixed automatically: ${file}`);
 		return row;
 	}
@@ -130,8 +130,8 @@ export function renderSection(rows: readonly TableImport[], newline: string): re
 	}
 	const vertical = new Set<number>();
 	rows.forEach((row, index) => { if (row.entries.length > 1 && displayWidth(compactLine(row)) > MAX_WIDTH) vertical.add(index); });
-	const widths = rows.map((row, index) => vertical.has(index) ? -1 : displayWidth(renderedEntries(row)))                                            ;
-	const order  = widths.map((width, index) => ({ width, index })).filter(entry => entry.width >= 0).sort((left, right) => right.width - left.width) ;
+	const widths = rows.map((row, index) => vertical.has(index) ? -1 : displayWidth(renderedEntries(row)));
+	const order  = widths.map((width, index) => ({ width, index })).filter(entry => entry.width >= 0).sort((left, right) => right.width - left.width);
 	const [first, second] = order;
 	if (
 		   first
@@ -155,11 +155,11 @@ function renderTable(rows: readonly TableImport[], vertical: ReadonlySet<number>
 	const namesWidth  = Math.max(...rows.map((row, index) => vertical.has(index)
 		? Math.max(...row.entries.map(entry => displayWidth(entry))) + 2
 		: displayWidth(renderedEntries(row))));
-	const moduleWidth = Math.max(...rows.map(row => displayWidth(row.module))) ;
-	const namesColumn = headWidth + 3                                          ;
+	const moduleWidth = Math.max(...rows.map(row => displayWidth(row.module)));
+	const namesColumn = headWidth + 3;
 	return rows.map((row, index) => {
-		const tail   = row.terminator ? `${pad(row.module, moduleWidth)} ;` : row.module ;
-		const suffix = row.suffix ? ` ${row.suffix}` : ""                                ;
+		const tail   = row.terminator ? `${pad(row.module, moduleWidth)} ;` : row.module;
+		const suffix = row.suffix ? ` ${row.suffix}` : "";
 		if (!vertical.has(index)) return `${pad(row.head, headWidth)} { ${pad(renderedEntries(row), namesWidth)} } from ${tail}${suffix}`;
 		const names = row.entries.map((entry, entryIndex) => {
 			const comma = entryIndex < row.entries.length - 1 || row.trailingComma;
@@ -189,14 +189,14 @@ interface ImportStatement {
 /** Read an AST-confirmed import and its optional trailing line comment. */
 function importStatement(source: SourceFile, node: Node): ImportStatement | undefined {
 	if (!isImportDeclaration(node) || !node.importClause || !isStringLiteral(node.moduleSpecifier)) return;
-	const start     = node.getStart(source)                            ;
-	const startLine = source.getLineAndCharacterOfPosition(start).line ;
+	const start     = node.getStart(source);
+	const startLine = source.getLineAndCharacterOfPosition(start).line;
 	if (start !== source.getPositionOfLineAndCharacter(startLine, 0))                               return;
 
-	const nodeEnd = node.getEnd()                                       ;
-	const newline = source.text.indexOf("\n", nodeEnd)                  ;
-	const end     = newline < 0 ? source.text.length : newline          ;
-	const suffix  = source.text.slice(nodeEnd, end).replace(/\r$/u, "") ;
+	const nodeEnd = node.getEnd();
+	const newline = source.text.indexOf("\n", nodeEnd);
+	const end     = newline < 0 ? source.text.length : newline;
+	const suffix  = source.text.slice(nodeEnd, end).replace(/\r$/u, "");
 	if (!/^[ \t]*(?:\/\/[^\r\n]*)?$/u.test(suffix))                                                 return;
 
 	return {
@@ -288,9 +288,9 @@ function importTable(rows: readonly InspectedImport[], newline: string, suggesti
 	})));
 	if (comparableRows.length < 2) return;
 
-	const comparableRendered = renderSection(comparableRows.map(row => row.layout), newline)                                       ;
-	const comparable         = comparableRows.map(({ statement }, index) => ({ statement, rendered: comparableRendered[index]! })) ;
-	const first              = comparable[0]!                                                                                      ;
+	const comparableRendered = renderSection(comparableRows.map(row => row.layout), newline);
+	const comparable         = comparableRows.map(({ statement }, index) => ({ statement, rendered: comparableRendered[index]! }));
+	const first              = comparable[0]!;
 
 	// Render only changed physical rows. Exclude the CR of a CRLF pair from the replacement span.
 	const changed = comparable.filter(({ statement, rendered }) => statement.text !== rendered);

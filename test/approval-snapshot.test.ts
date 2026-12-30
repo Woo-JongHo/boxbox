@@ -16,11 +16,11 @@ import      { join                       } from "node:path"                     
 import      { preparedPipelineContext    } from "@/engine/rules/approval/approval-context.ts" ;
 import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"         ;
 import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"      ;
-import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"           ;
+import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"                    ;
 
-const roots: string[] = []                                                             ;
-const SOURCE          = "a=1\nlonger=22\nmid=333\n"                                    ;
-const PROOF           = "# Rules\n\n## Table alignment\nRule approved only in tests\n" ;
+const roots: string[] = [];
+const SOURCE          = "a=1\nlonger=22\nmid=333\n";
+const PROOF           = "# Rules\n\n## Table alignment\nRule approved only in tests\n";
 
 afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -34,16 +34,16 @@ function fixture(mutate: boolean) {
 	writeFileSync(join(root, "src/a.py"), SOURCE);
 	chmodSync(join(root, "src/a.py"), 0o640);
 
-	const id    = "snapshot-test-rule"                                      ;
-	const human = { approvedBy: "synthetic-test-only", date: "2026-11-16" } ;
+	const id    = "snapshot-test-rule";
+	const human = { approvedBy: "synthetic-test-only", date: "2026-11-16" };
 	const examples = ["after-better", "bad"].map((verdict, index) => ({
 		schemaVersion: 1, id: `${id}-${index}`, status: "approved", versions: APPROVAL_VERSIONS,
 		language: "python", regime: "table", patterns: ["DEFINE"], rules: [id], before: "a=1", after: "a = 1",
 		contentHash: contentHashOf("a=1", "a = 1"), verdict, asserts: { after: {} }, source: { kind: "synthetic", license: "test" }, ...human,
 	}));
-	const links      = examples.map(example => example.id)                                                                                                                                                   ;
-	const convention = { schemaVersion: 1, id, key: "v1|python|-|table|name>equal>value", pattern: "DEFINE", status: "approved", scope: "src/a.py", examples: links, versions: APPROVAL_VERSIONS, ...human } ;
-	const decision   = { schemaVersion: 1, id, kind: "rule", layer: "convention", ref: "docs/rules.md#Table alignment", docHash: sectionHash(PROOF, "Table alignment"), examples: links, ...human }          ;
+	const links      = examples.map(example => example.id);
+	const convention = { schemaVersion: 1, id, key: "v1|python|-|table|name>equal>value", pattern: "DEFINE", status: "approved", scope: "src/a.py", examples: links, versions: APPROVAL_VERSIONS, ...human };
+	const decision   = { schemaVersion: 1, id, kind: "rule", layer: "convention", ref: "docs/rules.md#Table alignment", docHash: sectionHash(PROOF, "Table alignment"), examples: links, ...human };
 
 	for (const [name, records] of [["conventions", [convention]], ["decisions", [decision]], ["examples", examples]] as const) {
 		writeFileSync(join(root, `.boxbox/${name}.jsonl`), records.map(record => JSON.stringify(record)).join("\n") + "\n");
@@ -87,10 +87,10 @@ test("a proof changed before pipeline entry is rejected before the formatter run
 
 test("the atomic commit boundary revalidates proof changed after both formatter cycles", async () => {
 	const { root, formatter } = fixture(false);
-	const target  = join(root, "src/a.py")        ;
-	const before  = lstatSync(target)             ;
-	const context = preparedPipelineContext(root) ;
-	let commits   = 0                             ;
+	const target  = join(root, "src/a.py");
+	const before  = lstatSync(target);
+	const context = preparedPipelineContext(root);
+	let commits   = 0;
 
 	await expect(runFormatPipeline({ ...context, root, file: "src/a.py", language: "python", formatter, beforeCommit: () => {
 		commits += 1;
@@ -107,20 +107,20 @@ test("the atomic commit boundary revalidates proof changed after both formatter 
 
 test("fresh provenance covers a winning user proof when a project convention has the same id", async () => {
 	const { root, formatter } = fixture(false);
-	const configHome   = join(root, "user-config")                      ;
-	const userRoot     = join(configHome, "boxbox")                     ;
-	const userProof    = join(userRoot, "docs/rules.md")                ;
-	const registryFile = join(root, ".boxbox/conventions.jsonl")        ;
-	const convention   = JSON.parse(readFileSync(registryFile, "utf8")) ;
-	const previous     = process.env.XDG_CONFIG_HOME                    ;
+	const configHome   = join(root, "user-config");
+	const userRoot     = join(configHome, "boxbox");
+	const userProof    = join(userRoot, "docs/rules.md");
+	const registryFile = join(root, ".boxbox/conventions.jsonl");
+	const convention   = JSON.parse(readFileSync(registryFile, "utf8"));
+	const previous     = process.env.XDG_CONFIG_HOME;
 
 	mkdirSync(join(userRoot, "docs"), { recursive: true });
 	writeFileSync(join(userRoot, "config.json"), JSON.stringify({ schemaVersion: 2 }));
 	writeFileSync(userProof, PROOF);
 	writeFileSync(registryFile, JSON.stringify({ ...convention, scope: "src/other.py" }) + "\n");
 	writeFileSync(join(userRoot, "conventions.jsonl"), JSON.stringify(convention) + "\n");
-	const script = formatter.args[0]!                            ;
-	const marker = JSON.stringify(join(root, "formatter-calls")) ;
+	const script = formatter.args[0]!;
+	const marker = JSON.stringify(join(root, "formatter-calls"));
 	writeFileSync(script, readFileSync(script, "utf8")
 		.replace("if (false) {", `if (readFileSync(${marker}, "utf8").trim().split("\\n").length === 2) {`)
 		.replace(JSON.stringify(join(root, "docs/rules.md")), JSON.stringify(userProof)));

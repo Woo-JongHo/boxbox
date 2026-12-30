@@ -10,7 +10,7 @@ import      { tmpdir            } from "node:os"                                
 import      { join              } from "node:path"                                    ;
 import      { alignSource       } from "@/engine/inspection/planning/table-engine.ts" ;
 import      { PYTHON_ALIGNER    } from "@/engine/languages/python/04_plan/profile.ts" ;
-import      { inspectPythonFile } from "@/engine/languages/python/adapter.ts"       ;
+import      { inspectPythonFile } from "@/engine/languages/python/adapter.ts"         ;
 import      { checkReport       } from "@/engine/workflow/check.ts"                   ;
 
 function structures(source: string) {
@@ -85,15 +85,15 @@ test("packed list rows count their direct elements without flattening nested vec
 });
 
 test("packed source checks stay read-only, source-only and explicit about unsupported assignments", async () => {
-	const root     = mkdtempSync(join(tmpdir(), "boxbox-packed-regions-"))                                                                               ;
-	const sentinel = join(root, "executed.txt")                                                                                                          ;
-	const source   = `from pathlib import Path\nPath(${JSON.stringify(sentinel)}).write_text('executed')\nrecord=dict(\n alpha=1,beta=2,\n gamma=3\n)\n` ;
+	const root     = mkdtempSync(join(tmpdir(), "boxbox-packed-regions-"));
+	const sentinel = join(root, "executed.txt");
+	const source   = `from pathlib import Path\nPath(${JSON.stringify(sentinel)}).write_text('executed')\nrecord=dict(\n alpha=1,beta=2,\n gamma=3\n)\n`;
 
 	try {
 		writeFileSync(join(root, "sample.py"), source);
 
-		const result  = inspectPythonFile(root, "sample.py")                                                                                                            ;
-		const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: false, brief: false, sourceOnly: true, expectAxes: [] as string[] } ;
+		const result  = inspectPythonFile(root, "sample.py");
+		const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: false, brief: false, sourceOnly: true, expectAxes: [] as string[] };
 		const ordinary = await checkReport(
 			request,
 			root

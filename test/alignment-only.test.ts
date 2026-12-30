@@ -1,4 +1,4 @@
-import      { afterEach, expect, test } from "bun:test"                                                                ;
+import      { afterEach, expect, test } from "bun:test"                                                       ;
 import      {
               existsSync            ,
               mkdirSync             ,
@@ -8,26 +8,26 @@ import      {
               rmSync                ,
               writeFileSync
                                       } from "node:fs"                                                                 ;
-import      { join                    } from "node:path"                                                               ;
-import      { tmpdir                  } from "node:os"                                                                 ;
+import      { join                    } from "node:path"                                                      ;
+import      { tmpdir                  } from "node:os"                                                        ;
 
-import      { assertAlignmentOnly     } from "@/engine/pipeline/06_verify.ts"                                      ;
+import      { assertAlignmentOnly     } from "@/engine/pipeline/06_verify.ts"                                 ;
 import      {
               APPROVAL_VERSIONS     ,
               documentResolver      ,
               loadApprovalRegistry
                                       } from "@/engine/rules/registry/registry.ts"                                              ;
-import type { ApprovalRegistry        } from "@/engine/rules/registry/registry.ts"                                              ;
+import type { ApprovalRegistry        } from "@/engine/rules/registry/registry.ts"                            ;
 import      {
               contentHashOf         ,
               sectionHash
                                       } from "@/engine/rules/conventions/examples.ts"                                              ;
-import type { Example                 } from "@/engine/rules/conventions/examples.ts"                                              ;
-import      { runFormatPipeline       } from "@/engine/pipeline/run.ts"                                               ;
+import type { Example                 } from "@/engine/rules/conventions/examples.ts"                         ;
+import      { runFormatPipeline       } from "@/engine/pipeline/run.ts"                                       ;
 import      { compareTypeScriptLayout } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
 
-const roots: string[] = []                                                            ;
-const preset          = join(import.meta.dir, "../product/rules/presets/recommended") ;
+const roots: string[] = [];
+const preset          = join(import.meta.dir, "../product/rules/presets/recommended");
 
 afterEach(() => {
 	for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -167,8 +167,8 @@ test("Format locates compressed TypeScript interfaces and Align can write disjoi
 test("Align rejects a supplied formatter before it can produce side effects", async () => {
 	const source = "a=1\nlonger=22\nmid=333\n";
 	const { target, options } = fixture("python", source);
-	const marker    = join(options.root, "formatter-ran")                                                                                                         ;
-	const formatter = { command: process.execPath, args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'ran')", marker, "{file}"], timeoutMs: 2_000 } ;
+	const marker    = join(options.root, "formatter-ran");
+	const formatter = { command: process.execPath, args: ["-e", "require('node:fs').writeFileSync(process.argv[1], 'ran')", marker, "{file}"], timeoutMs: 2_000 };
 
 	await expect(runFormatPipeline({ ...options, formatter })).rejects.toThrow("cannot execute an external formatter");
 	expect(existsSync(marker)          ).toBe   (false         ) ;
@@ -223,8 +223,8 @@ test("approved optional TSX callbacks align without changing an unrelated JSX re
 		"",
 	].join("\n");
 	const { target, options } = fixture("typescript", source, "optional-callback.tsx");
-	const key      = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon"                                                                 ;
-	const approved = { ...options, registry: approvedTypeScriptRegistry(options.root, key, options.file), resolveDocument: documentResolver(options.root) } ;
+	const key      = "v1|typescript|InterfaceDeclaration|interface-members|colon>semicolon";
+	const approved = { ...options, registry: approvedTypeScriptRegistry(options.root, key, options.file), resolveDocument: documentResolver(options.root) };
 	await expect(runFormatPipeline(options)).rejects.toThrow("approval denied");
 
 	const preview   = await runFormatPipeline({ ...approved, dryRun: true })                         ;
@@ -252,8 +252,8 @@ test("approved optional TSX callbacks align without changing an unrelated JSX re
 test("real vertical candidates are refused by Align and remain unapproved after legacy format expansion", () => {
 	const source = "const a = pair(alpha, tiny, gamma);\nconst bb = pair(alpha, small, gamma);\nconst cc = pair(alpha, short, gamma);\nconst dd = pair(alpha, veryLongSecondArgumentHereForVerticalLayout, gamma);\n";
 	const { target, options } = fixture("typescript", source);
-	const key      = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-comma{i}>call-arg{i}>call-comma{i}>call-arg{i}>call-close-paren>semicolon" ;
-	const registry = approvedTypeScriptRegistry(options.root, key, "**/*.ts")                                                                                            ;
+	const key      = "v1|typescript|SourceFile|declaration-equals|equals>call-open-paren>call-comma{i}>call-arg{i}>call-comma{i}>call-arg{i}>call-close-paren>semicolon";
+	const registry = approvedTypeScriptRegistry(options.root, key, "**/*.ts");
 	// Isolate TypeScript server state, as separate CLI invocations do.
 	const script = `
 		import { runFormatPipeline } from ${JSON.stringify(join(import.meta.dir, "../product/engine/pipeline/run.ts"))};
@@ -293,8 +293,8 @@ test("real vertical candidates are refused by Align and remain unapproved after 
 }, 60_000);
 
 test("public Python preview and apply preserve PEP 701 literals and align completed-string successors", () => {
-	const literal = 'text = f"""{ """\na = 1\nlonger = 2\nthird = 3\n""" }"""\n' ;
-	const source  = literal + "alpha=1\nlonger=2\nthird=3\n"                     ;
+	const literal = 'text = f"""{ """\na = 1\nlonger = 2\nthird = 3\n""" }"""\n';
+	const source  = literal + "alpha=1\nlonger=2\nthird=3\n";
 	const { target, options } = fixture("python", source);
 	const entry = join(import.meta.dir, "../product/packages/cli/entry.ts");
 	const invoke = (args: readonly string[]) => Bun.spawnSync([process.execPath, entry, "align", "--file", options.file, ...args, "--json"], {

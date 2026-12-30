@@ -1,15 +1,15 @@
-import { PUBLIC_LANGUAGES } from "../../product/engine/contracts/language.ts";
+import      { PUBLIC_LANGUAGES } from "../../product/engine/contracts/language.ts" ;
 import      { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"                         ;
 import      { dirname, extname, isAbsolute, relative, resolve,               } from "node:path"                       ;
-import      { SyntaxKind                                                     } from "typescript/unstable/ast"         ;
-import      { createScanner                                                  } from "typescript/unstable/ast/scanner" ;
+import      { SyntaxKind       } from "typescript/unstable/ast"                    ;
+import      { createScanner    } from "typescript/unstable/ast/scanner"            ;
 
-const ROOT            = resolve(import.meta.dir, "../..");
-const RUNTIME_ROLES   = new Set(["contracts", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
-const CODE_CATEGORIES = new Set(["imports", "declarations", "functions", "calls", "control-flow", "expressions", "members", "collections"]);
-const LANGUAGE_STAGES = new Set(["02_parse", "03_detect", "04_plan", "06_verify"]);
+const ROOT               = resolve(import.meta.dir, "../..");
+const RUNTIME_ROLES      = new Set(["contracts", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
+const CODE_CATEGORIES    = new Set(["imports", "declarations", "functions", "calls", "control-flow", "expressions", "members", "collections"]);
+const LANGUAGE_STAGES    = new Set(["02_parse", "03_detect", "04_plan", "06_verify"]);
 const ADAPTER_CATEGORIES = new Map(PUBLIC_LANGUAGES.map(language => [language, new Set(language === "typescript" || language === "python" ? LANGUAGE_STAGES : [])]));
-const PIPELINE_MODULES = ["01_load.ts", "02_parse.ts", "03_detect.ts", "04_plan.ts", "05_approve.ts", "06_verify.ts", "07_apply.ts", "08_report.ts", "languages.ts", "run.ts", "options.ts"];
+const PIPELINE_MODULES   = ["01_load.ts", "02_parse.ts", "03_detect.ts", "04_plan.ts", "05_approve.ts", "06_verify.ts", "07_apply.ts", "08_report.ts", "languages.ts", "run.ts", "options.ts"];
 const NUMBERED_FOLDERS: ReadonlyMap<string, readonly [number, number]> = new Map([
 	["typescript", [0, 10]],
 	["python", [0, 2]],
@@ -36,7 +36,7 @@ export function containedRelative(value: string, absolute = isAbsolute(value)): 
 export function layoutViolations(root = ROOT): readonly string[] {
 	const product            = resolve(root, "product");
 	const failures: string[] = [];
-	const edges = new Map<string, Set<string>>();
+	const edges              = new Map<string, Set<string>>();
 	const scanner            = new Bun.Transpiler({ loader: "ts" });
 	function aliasDestination(specifier: string): string | undefined {
 		const destination = resolve (product, specifier.slice(2)) ;
@@ -110,12 +110,12 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				return;
 			}
 			if (area !== "engine") return;
-			if (target.startsWith("engine/")) {
+			if (target.startsWith("engine/")                                                                                     ) {
 				const imports = edges.get(importer) ?? new Set<string>();
 				imports.add(target);
 				edges.set(importer, imports);
 			}
-			if (role === "contracts" && !target.startsWith("engine/contracts/")) {
+			if (role === "contracts" && !target.startsWith("engine/contracts/")                                                  ) {
 				failures.push(`${label}: contract depends on runtime implementation: ${specifier}`);
 				return;
 			}
@@ -128,19 +128,19 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				failures.push(`${label}: inspection depends on a writer or tool: ${specifier}`);
 				return;
 			}
-			if (target.startsWith("packages/cli/") || target === "engine/workflow/connection.ts") {
+			if (target.startsWith("packages/cli/") || target === "engine/workflow/connection.ts"                                                                                                   ) {
 				failures.push(`${label}: runtime module depends on an entry adapter: ${specifier}`);
 				return;
 			}
-			if (!alias && RULE_DATA_IMPORTS.get(importer) !== target                                                                                                                                  ) {
+			if (!alias && RULE_DATA_IMPORTS.get(importer) !== target                                                                                                                               ) {
 				failures.push(`${label}: runtime module must use @/ alias: ${specifier}`);
 			}
 		}
 		for (const imported of imports) check(imported);
 	}
 	// Include type-only imports. A shared contract must never depend back on its consumers.
-	const visited = new Set<string>();
-	const stack: string[] = [];
+	const visited         = new Set<string>() ;
+	const stack: string[] = []                ;
 	function visit(file: string): void {
 		const start = stack.indexOf(file);
 		if (start >= 0) {
@@ -176,10 +176,10 @@ export function legacyToolViolations(root: string): readonly string[] {
 
 /** Adapter modules have descriptive names. Only tool entry points retain command IDs. */
 export function languageNamingViolations(root = ROOT): readonly string[] {
-	const languages = resolve(root, "product/engine/languages");
-	const tools     = resolve(root, "product/engine/tools");
+	const languages          = resolve(root, "product/engine/languages");
+	const tools              = resolve(root, "product/engine/tools");
 	const failures: string[] = [];
-	const ids = new Map<string, Set<number>>();
+	const ids                = new Map<string, Set<number>>();
 	for (const entry of existsSync(languages) ? readdirSync(languages, { recursive: true, withFileTypes: true }) : []) {
 		const path   = resolve(entry.parentPath, entry.name);
 		const label  = relative(root, path).replaceAll("\\", "/");
@@ -202,9 +202,9 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 		} else failures.push(`${label}: expected adapter.ts at the adapter root or a named language implementation`);
 	}
 	for (const entry of existsSync(tools) ? readdirSync(tools, { recursive: true, withFileTypes: true }) : []) {
-		const path   = resolve(entry.parentPath, entry.name);
-		const label  = relative(root, path).replaceAll("\\", "/");
-		const folder = relative(tools, entry.parentPath).replaceAll("\\", "/");
+		const path   = resolve(entry.parentPath, entry.name)                   ;
+		const label  = relative(root, path).replaceAll("\\", "/")              ;
+		const folder = relative(tools, entry.parentPath).replaceAll("\\", "/") ;
 		if (entry.isDirectory()) {
 			if (folder || !NUMBERED_FOLDERS.has(entry.name)) failures.push(`${label}: unexpected tool directory`);
 			continue;
@@ -250,7 +250,7 @@ export function engineStructureViolations(root = ROOT): readonly string[] {
 	}
 	for (const [role, folders] of Object.entries({
 		inspection : ["context", "grouping", "measurement", "planning"] ,
-		changes    : ["preservation", "writing"]              ,
+		changes    : ["preservation", "writing"]                        ,
 		rules      : ["registry", "approval", "conventions"]            ,
 	})) {
 		const directory = resolve(engine, role);

@@ -4,12 +4,12 @@ import      { tmpdir                                           } from "node:os" 
 import      { join                                             } from "node:path"                                    ;
 import      { alignSource                                      } from "@/engine/inspection/planning/table-engine.ts" ;
 import      { PYTHON_ALIGNER                                   } from "@/engine/languages/python/04_plan/profile.ts" ;
-import      { inspectPythonFile                                } from "@/engine/languages/python/adapter.ts"       ;
+import      { inspectPythonFile                                } from "@/engine/languages/python/adapter.ts"         ;
 import      { assertAlignmentOnly                              } from "@/engine/pipeline/06_verify.ts"               ;
 import      { checkReport                                      } from "@/engine/workflow/check.ts"                   ;
-import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"            ;
+import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"                     ;
 import      { documentResolver, loadApprovalRegistry           } from "@/engine/rules/registry/registry.ts"          ;
-import      { buildReport                                      } from "@/engine/results/inspection-report.ts"               ;
+import      { buildReport                                      } from "@/engine/results/inspection-report.ts"        ;
 
 const align = (source: string) => alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 
@@ -37,8 +37,8 @@ test("mixed RHS forms compare outer assignments without changing their expressio
 });
 
 test("two mixed assignments stay advisory and suite, blank and comment boundaries remain separate", () => {
-	const pair   = "d=data(i)\nhazy_rgb=fog(d['rgb'],i,1.)\n" ;
-	const result = align(pair)                                ;
+	const pair   = "d=data(i)\nhazy_rgb=fog(d['rgb'],i,1.)\n";
+	const result = align(pair);
 
 	expect(result.output            ).toBe        (pair                                                    ) ;
 	expect(result.pairs             ).toHaveLength(1                                                       ) ;
@@ -54,8 +54,8 @@ test("two mixed assignments stay advisory and suite, blank and comment boundarie
 });
 
 test("unsupported assignment candidates are accounted for instead of silently passing", () => {
-	const source = "result = call(\n    key=1,\n)\nitems[0] = value\na, b = pair\na += 1\nsingle=items[index]\n" ;
-	const result = align(source)                                                                                 ;
+	const source = "result = call(\n    key=1,\n)\nitems[0] = value\na, b = pair\na += 1\nsingle=items[index]\n";
+	const result = align(source);
 
 	expect(result.output                                                                                     ).toBe   (source                                                  ) ;
 	expect(result.assignmentCoverage                                                                         ).toEqual({ statements: 5, grouped: 0, single: 1, unsupported: 4 }) ;
@@ -63,8 +63,8 @@ test("unsupported assignment candidates are accounted for instead of silently pa
 });
 
 test("compact statements and keyword calls produce actionable read-only suggestions", () => {
-	const source = "d=data(i); hazy_rgb=fog(d,i,1.)\nclear=infer(d,d['rgb'],seed);hazy=infer(d,hazy_rgb,seed)\nsave(path, teacher=d['action'], clear=clear, fog=hazy)\n" ;
-	const root   = mkdtempSync(join(tmpdir(), "boxbox-python-layout-"))                                                                                                  ;
+	const source = "d=data(i); hazy_rgb=fog(d,i,1.)\nclear=infer(d,d['rgb'],seed);hazy=infer(d,hazy_rgb,seed)\nsave(path, teacher=d['action'], clear=clear, fog=hazy)\n";
+	const root   = mkdtempSync(join(tmpdir(), "boxbox-python-layout-"));
 
 	try {
 		writeFileSync(join(root, "sample.py"), source);
@@ -85,8 +85,8 @@ test("compact statements and keyword calls produce actionable read-only suggesti
 });
 
 test("strings, comparisons and keyword syntax do not masquerade as statements", () => {
-	const source = "text='a=1; b=2'\nassert actual == expected\ncall(first=1, second=2)\n" ;
-	const result = align(source)                                                           ;
+	const source = "text='a=1; b=2'\nassert actual == expected\ncall(first=1, second=2)\n";
+	const result = align(source);
 
 	expect(result.output            ).toBe   (source                                                  ) ;
 	expect(result.assignmentCoverage).toEqual({ statements: 1, grouped: 0, single: 1, unsupported: 0 }) ;
@@ -94,8 +94,8 @@ test("strings, comparisons and keyword syntax do not masquerade as statements", 
 });
 
 test("new outer groups keep trailing-comment boundaries through final planner selection", () => {
-	const source = "a=items[0]\nlonger=items[1] # note\nthird=items[2]\n" ;
-	const result = align(source)                                          ;
+	const source = "a=items[0]\nlonger=items[1] # note\nthird=items[2]\n";
+	const result = align(source);
 
 	expect(result.output                                           ).toBe   (source  ) ;
 	expect(result.details                                          ).toEqual([]      ) ;
@@ -103,8 +103,8 @@ test("new outer groups keep trailing-comment boundaries through final planner se
 });
 
 test("Unicode identifiers and surrounding delimiters do not abort healthy source inspection", () => {
-	const source = "caf\u00e9 = 1\n\n(a) = make()\nb = (make())\n\nfirst=items[0]\nlonger=items[1]\nthird=items[2]\n" ;
-	const result = align(source)                                                                                      ;
+	const source = "caf\u00e9 = 1\n\n(a) = make()\nb = (make())\n\nfirst=items[0]\nlonger=items[1]\nthird=items[2]\n";
+	const result = align(source);
 
 	expect(result.details                                                             ).toHaveLength(1                                                       ) ;
 	expect(result.assignmentCoverage                                                  ).toEqual     ({ statements: 6, grouped: 3, single: 1, unsupported: 2 }) ;

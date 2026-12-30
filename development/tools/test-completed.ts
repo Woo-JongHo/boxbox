@@ -5,27 +5,27 @@
  * safety results per file. Usage:
  *   bun development/tools/test-completed.ts [--samples 3]
  */
-import      { spawnSync       } from "node:child_process"                                          ;
+import      { spawnSync       } from "node:child_process"                                            ;
 import      {
               mkdirSync     ,
               readFileSync  ,
               rmSync        ,
               writeFileSync ,
                               } from "node:fs"                                                     ;
-import      { join            } from "node:path"                                                   ;
-import      { compareParse    } from "@/engine/languages/python/02_parse/diagnostics.ts"                ;
-import      { changedLines    } from "@/engine/changes/preservation/preservation.ts"               ;
-import      { alignSource     } from "@/engine/inspection/planning/table-engine.ts"                ;
-import type { LineProfiler    } from "@/engine/inspection/planning/table-engine.ts"                ;
-import      { PYTHON_ALIGNER  } from "@/engine/languages/python/04_plan/profile.ts"                ;
+import      { join            } from "node:path"                                                     ;
+import      { compareParse    } from "@/engine/languages/python/02_parse/diagnostics.ts"             ;
+import      { changedLines    } from "@/engine/changes/preservation/preservation.ts"                 ;
+import      { alignSource     } from "@/engine/inspection/planning/table-engine.ts"                  ;
+import type { LineProfiler    } from "@/engine/inspection/planning/table-engine.ts"                  ;
+import      { PYTHON_ALIGNER  } from "@/engine/languages/python/04_plan/profile.ts"                  ;
 import      { preservesTokens } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
-import      { mutate          } from "../../test/mutator.ts"                                       ;
+import      { mutate          } from "../../test/mutator.ts"                                         ;
 
-const ROOT     = join(import.meta.dir, "..", "..")                     ;
-const OUT      = join(ROOT, "TEST_COMPLETED")                          ;
-const FIXTURES = join(ROOT, "test/fixtures")                           ;
-const argv     = process.argv.slice(2)                                 ;
-const SAMPLES  = Number(argv[argv.indexOf("--samples") + 1] ?? 3) || 3 ;
+const ROOT     = join(import.meta.dir, "..", "..");
+const OUT      = join(ROOT, "TEST_COMPLETED");
+const FIXTURES = join(ROOT, "test/fixtures");
+const argv     = process.argv.slice(2);
+const SAMPLES  = Number(argv[argv.indexOf("--samples") + 1] ?? 3) || 3;
 
 interface Entry {
 	readonly language : string           ;
@@ -63,9 +63,9 @@ function typescriptEntry(title: string, file: string): Entry {
 	const before = readFileSync(join(ROOT, file), "utf8"    ) ;
 	mkdirSync(work, { recursive: true });
 	writeFileSync(target, before);
-	const run    = spawnSync("bun", [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", target.slice(ROOT.length + 1), "--write"], { cwd: ROOT, encoding: "utf8" }) ;
-	const after  = readFileSync(target, "utf8")                                                                                                                                                                   ;
-	const report = run.stdout ?? ""                                                                                                                                                                               ;
+	const run    = spawnSync("bun", [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", target.slice(ROOT.length + 1), "--write"], { cwd: ROOT, encoding: "utf8" });
+	const after  = readFileSync(target, "utf8");
+	const report = run.stdout ?? "";
 	const checks = [
 		`tables ${/groups=(\d+)/u.exec(report)?.[1] ?? "?"}`,
 		`refused ${/refused=(\d+)/u.exec(report)?.[1] ?? "?"}`,
@@ -101,9 +101,9 @@ for (const entry of entries) {
 	writeFileSync(original, entry.before);
 }
 
-const commit  = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim() ;
-const failing = entries.filter(entry => !entry.ok)                                                                ;
-const width   = Math.max(...entries.map(entry => `${entry.language}/${entry.title}`.length))                      ;
+const commit  = spawnSync("git", ["rev-parse", "--short", "HEAD"], { cwd: ROOT, encoding: "utf8" }).stdout.trim();
+const failing = entries.filter(entry => !entry.ok);
+const width   = Math.max(...entries.map(entry => `${entry.language}/${entry.title}`.length));
 const summary = [
 	`TEST_COMPLETED — commit ${commit}, ${new Date().toISOString()}`,
 	`${entries.length} files, ${failing.length} failing. Each aligned file sits next to its original under before/.`,

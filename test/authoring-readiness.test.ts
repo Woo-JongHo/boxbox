@@ -10,12 +10,12 @@ import      { join                } from "node:path"                            
 import      { checkReport         } from "@/engine/workflow/check.ts"              ;
 import      { authoringReadiness  } from "@/engine/results/authoring-readiness.ts" ;
 import      { sessionFeedback     } from "@/engine/results/feedback.ts"            ;
-import      { inspectPythonFile   } from "@/engine/languages/python/adapter.ts"  ;
+import      { inspectPythonFile   } from "@/engine/languages/python/adapter.ts"    ;
 import      { summarizeInspection } from "@/engine/results/summary.ts"             ;
 
 test("explicit authoring Check catches unresolved structure while ordinary Check stays advisory", async () => {
-	const root    = mkdtempSync(join(tmpdir(), "boxbox-authoring-gate-"))                                                                                          ;
-	const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: true, brief: false, sourceOnly: true, expectAxes: [] as string[] } ;
+	const root    = mkdtempSync(join(tmpdir(), "boxbox-authoring-gate-"));
+	const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: true, brief: false, sourceOnly: true, expectAxes: [] as string[] };
 	try {
 		const compact = "stats={'stage':'done','training':0,'submission':False}\n";
 		writeFileSync(join(root, "sample.py"), compact);
@@ -52,8 +52,8 @@ test("explicit authoring Check catches unresolved structure while ordinary Check
 });
 
 test("no groups, unsupported statements, parser errors and missing requested axes cannot certify completion", async () => {
-	const root    = mkdtempSync(join(tmpdir(), "boxbox-authoring-coverage-"))                                                                                      ;
-	const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: true, brief: false, sourceOnly: true, expectAxes: [] as string[] } ;
+	const root    = mkdtempSync(join(tmpdir(), "boxbox-authoring-coverage-"));
+	const request = { file: "sample.py", language: "python" as const, dryRun: false, authoring: true, brief: false, sourceOnly: true, expectAxes: [] as string[] };
 	try {
 		for (const [source, status, exit] of [["pass\n", "unverified", 1], ["a,b=pair\n", "review-required", 1], ["if:\n", "blocked", 2]] as const) {
 			writeFileSync(join(root, "sample.py"), source);
@@ -80,9 +80,9 @@ test("no groups, unsupported statements, parser errors and missing requested axe
 });
 
 test("CLI authoring mode is explicit, Python-only, source-only and works with bounded batches", () => {
-	const root   = mkdtempSync(join(tmpdir(), "boxbox-authoring-cli-"))                                                                                                                             ;
-	const cli    = join(import.meta.dir, "../product/packages/cli/entry.ts")                                                                                                                        ;
-	const invoke = (args: string[]) => Bun.spawnSync([process.execPath, cli, ...args], { cwd: root, env: { ...process.env, XDG_CONFIG_HOME: join(root, "user") }, stdout: "pipe", stderr: "pipe" }) ;
+	const root   = mkdtempSync(join(tmpdir(), "boxbox-authoring-cli-"));
+	const cli    = join(import.meta.dir, "../product/packages/cli/entry.ts");
+	const invoke = (args: string[]) => Bun.spawnSync([process.execPath, cli, ...args], { cwd: root, env: { ...process.env, XDG_CONFIG_HOME: join(root, "user") }, stdout: "pipe", stderr: "pipe" });
 	try {
 		writeFileSync(join(root, "sample.py"), "if ready: run()\n");
 		writeFileSync(join(root, "other.py"), "stats={'a':1,'b':2,'c':3}\n");
@@ -117,9 +117,9 @@ test("authoring Stop reports changed structural gaps once, while Quiet and Align
 	const root = mkdtempSync(join(tmpdir(), "boxbox-authoring-stop-"));
 	try {
 		writeFileSync(join(root, "sample.py"), "if ready: run()\n");
-		const result  = inspectPythonFile(root, "sample.py")                                                                                                                                                                           ;
-		const record  = summarizeInspection("Stop", "auto", undefined, ["sample.py"], [{ file: "sample.py", result }], [], [], [])                                                                                                     ;
-		const context = { directory: root, mode: "stop" as const, before: {}, after: { "sample.py": "hash" }, record, syntaxByFile: new Map(), currentWorkflow: () => "author" as const, changedRanges: () => [{ start: 1, end: 1 }] } ;
+		const result  = inspectPythonFile(root, "sample.py");
+		const record  = summarizeInspection("Stop", "auto", undefined, ["sample.py"], [{ file: "sample.py", result }], [], [], []);
+		const context = { directory: root, mode: "stop" as const, before: {}, after: { "sample.py": "hash" }, record, syntaxByFile: new Map(), currentWorkflow: () => "author" as const, changedRanges: () => [{ start: 1, end: 1 }] };
 
 		expect(sessionFeedback({ ...context, currentWorkflow: () => "quiet" }).systemMessage).toBeUndefined();
 		expect(sessionFeedback({ ...context, currentWorkflow: () => "align" }).systemMessage).toBeUndefined();

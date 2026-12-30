@@ -1,17 +1,17 @@
-import      { inspectFile            } from "@/engine/pipeline/03_detect.ts"                            ;
-import      { evaluateDetected       } from "@/engine/rules/registry/registry.ts"                                     ;
+import      { inspectFile             } from "@/engine/pipeline/03_detect.ts"                                  ;
+import      { evaluateDetected        } from "@/engine/rules/registry/registry.ts"                             ;
 import      {
               authoringGuide       ,
               columnSetGuide       ,
               cssColumnSetGuide    ,
               pythonColumnSetGuide
                                      } from "@/engine/rules/registry/authoring-guide.ts"                              ;
-import      { resolveConfig          } from "@/engine/operations/config.ts"                                  ;
-import      { AXIS_NOTES, KIND_AXES  } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import      { resolveConfig           } from "@/engine/operations/config.ts"                                   ;
+import      { AXIS_NOTES, KIND_AXES   } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"           ;
 import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
-import type { FileWorkflowRequest    } from "@/engine/workflow/file-request.ts"                              ;
-import      { CommandError           } from "@/engine/workflow/file-request.ts"                              ;
-import      { approvalContext        } from "@/engine/rules/approval/approval-context.ts"                             ;
+import type { FileWorkflowRequest     } from "@/engine/workflow/file-request.ts"                               ;
+import      { CommandError            } from "@/engine/workflow/file-request.ts"                               ;
+import      { approvalContext         } from "@/engine/rules/approval/approval-context.ts"                     ;
 
 export async function guideFile(parsed: FileWorkflowRequest, root: string) {
 	const config = resolveConfig(root).effective;
@@ -64,9 +64,9 @@ export async function guideFile(parsed: FileWorkflowRequest, root: string) {
 			})),
 		context.resolveDocument
 	);
-	const approved    = evaluated.filter(item => item.result.status === "approved" && item.result.writable)                       ;
-	const guides      = [...new Map(approved.flatMap(item => item.result.guide).map(example => [example.id, example])).values()]  ;
-	const conventions = [...new Set(approved.flatMap(item => item.result.conventionId ? [item.result.conventionId] : []))].sort() ;
+	const approved    = evaluated.filter(item => item.result.status === "approved" && item.result.writable);
+	const guides      = [...new Map(approved.flatMap(item => item.result.guide).map(example => [example.id, example])).values()];
+	const conventions = [...new Set(approved.flatMap(item => item.result.conventionId ? [item.result.conventionId] : []))].sort();
 	const output = {
 		schemaVersion : 1                 ,
 		tool          : "boxbox"          ,

@@ -75,8 +75,8 @@ describe("pattern signature", () => {
 			"EPSI  = first(5, 88, 99)",
 			"ZETA  = first(6, 12, 23)",
 		].join("\n");
-		const aligned = alignSource(callees, PYTHON_ALIGNER, { minRows: 3, apply: true }).output                                             ;
-		const rhs     = (source: string): readonly string[] => source.split("\n").map(line => line.slice(line.indexOf("=") + 1).trimStart()) ;
+		const aligned = alignSource(callees, PYTHON_ALIGNER, { minRows: 3, apply: true }).output;
+		const rhs     = (source: string): readonly string[] => source.split("\n").map(line => line.slice(line.indexOf("=") + 1).trimStart());
 
 		expect(align(callees)).toEqual(["python||table|name>equal>assignment-value|d0"]) ;
 		expect(align(aligned)).toEqual(align(callees)                                  ) ;

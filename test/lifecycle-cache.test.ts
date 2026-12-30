@@ -3,8 +3,8 @@ import      {
               expect                        ,
               test
                                               } from "bun:test"                                                             ;
-import      { createHash                      } from "node:crypto"                                                          ;
-import      { spawnSync                       } from "node:child_process"                                                   ;
+import      { createHash         } from "node:crypto"                                    ;
+import      { spawnSync          } from "node:child_process"                             ;
 import      {
               existsSync                    ,
               mkdirSync                     ,
@@ -16,9 +16,9 @@ import      {
               symlinkSync                   ,
               writeFileSync
                                               } from "node:fs"                                                              ;
-import      { tmpdir                          } from "node:os"                                                              ;
-import      { join                            } from "node:path"                                                            ;
-import      { pathToFileURL                   } from "node:url"                                                             ;
+import      { tmpdir             } from "node:os"                                        ;
+import      { join               } from "node:path"                                      ;
+import      { pathToFileURL      } from "node:url"                                       ;
 
 import      {
               inspectionCacheKey            ,
@@ -28,16 +28,16 @@ import      {
               readInspectionCache           ,
               writeInspectionCache
                                               } from "@/engine/inspection/context/inspection-cache.ts"                        ;
-import type { FileResult                      } from "@/engine/contracts/file-result.ts"                                      ;
-import      { runTypeScriptAlign              } from "@/engine/changes/writing/typescript-aligner.ts"            ;
+import type { FileResult         } from "@/engine/contracts/file-result.ts"              ;
+import      { runTypeScriptAlign } from "@/engine/changes/writing/typescript-aligner.ts" ;
 import      {
               loadSourceFile                ,
               syntacticDiagnostics
                                               } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
-const roots: string[] = []                                                                                                  ;
-const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/context/inspection-cache.ts")).href ;
-const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href                       ;
+const roots: string[] = [];
+const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/context/inspection-cache.ts")).href;
+const hookModule      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href;
 
 function workspace(): string {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-lifecycle-cache-"));
@@ -101,8 +101,8 @@ test("observed read, missing file/directory, entry list and realpath changes inv
 });
 
 test("corrupt, oversized and symlink cache entries are misses without following links", async () => {
-	const root     = workspace()                                   ;
-	const observed = await observeInspection(async () => result()) ;
+	const root     = workspace();
+	const observed = await observeInspection(async () => result());
 	writeInspectionCache(root, "sample.ts", "key", observed);
 	const cache = join(root, readdirSync(root).find(name => name.endsWith(".cache"))!);
 	writeFileSync(cache, "not JSON");
@@ -119,8 +119,8 @@ test("corrupt, oversized and symlink cache entries are misses without following 
 });
 
 test("a checksum-valid but inconsistent cached summary is still a miss", async () => {
-	const root     = workspace()                                   ;
-	const observed = await observeInspection(async () => result()) ;
+	const root     = workspace();
+	const observed = await observeInspection(async () => result());
 	writeInspectionCache(root, "sample.ts", "key", observed);
 	const path    = join      (root, readdirSync(root).find(name => name.endsWith(".cache"))!) ;
 	const encoded = JSON.parse(readFileSync(path, "utf8")                                    ) ;
@@ -406,9 +406,9 @@ test("a directory observation above its bound delegates unchanged parser behavio
 });
 
 test("filesystem observation preserves native TypeScript BOM and CRLF interpretation", async () => {
-	const root   = workspace()                                                 ;
-	const file   = "sample.ts"                                                 ;
-	const source = "\uFEFFconst a=1;\r\nconst longer=2;\r\nconst third=3;\r\n" ;
+	const root   = workspace();
+	const file   = "sample.ts";
+	const source = "\uFEFFconst a=1;\r\nconst longer=2;\r\nconst third=3;\r\n";
 	writeFileSync(join(root, file), source);
 	const syntax = await syntacticDiagnostics(root, join(root, file), source);
 	const inspect = async (): Promise<FileResult> => {
@@ -428,10 +428,10 @@ test("filesystem observation preserves native TypeScript BOM and CRLF interpreta
 
 
 test("transient parser execution errors are not stored or replayed from an older checksummed cache", async () => {
-	const root                  = workspace()                                                                                                                          ;
-	const failed                = result()                                                                                                                             ;
-	const transient: FileResult = { ...failed, groups: [{ ...failed.groups[0]!, kind: "syntax-validation-error" }], parse: { status: "skipped", tool: "typescript" } } ;
-	const observed              = await observeInspection(async () => transient)                                                                                       ;
+	const root                  = workspace();
+	const failed                = result();
+	const transient: FileResult = { ...failed, groups: [{ ...failed.groups[0]!, kind: "syntax-validation-error" }], parse: { status: "skipped", tool: "typescript" } };
+	const observed              = await observeInspection(async () => transient);
 	writeInspectionCache(root, "sample.ts", "key", observed);
 	expect(readdirSync(root).filter(name => name.endsWith(".cache"))).toEqual([]);
 	const payload = JSON.stringify({ schemaVersion: 1, key: "key", result: transient, dependencies: [] }             ) ;
@@ -468,9 +468,9 @@ test("an unchanged post reinspects after transient tool failure and caches the r
 }, 60_000);
 
 test("the real approved hook keeps structural PipelineError recovery when another project file aligns", () => {
-	const root    = configuredAlignProject()                                                                 ;
-	const first   = join(root, "first.ts")                                                                   ;
-	const initial = readFileSync(first, "utf8") + "interface Compact { a: string; b: number; c: boolean }\n" ;
+	const root    = configuredAlignProject();
+	const first   = join(root, "first.ts");
+	const initial = readFileSync(first, "utf8") + "interface Compact { a: string; b: number; c: boolean }\n";
 	writeFileSync(first, initial);
 	const output = configuredAlignHook(root, "post");
 	expect(JSON.stringify(output)                       ).not    .toContain("hook error"                                                  ) ;
@@ -501,9 +501,9 @@ test("public posts invalidate the selected nested project and keep a hit cache e
 	writeFileSync(join(nested, "demo.json"), '{"a":1,"bb":2,"ccc":3}');
 	invoke("post");
 	expect(latestStats(root)).toMatchObject({ cacheHits: 0, inspections: 1 });
-	const directory = join(root, ".boxbox/hooks", createHash("sha256").update("cache").digest("hex")) ;
-	const cache     = join(directory, readdirSync(directory).find(file => file.endsWith(".cache"))!)  ;
-	const original  = statSync(cache, { bigint: true }).ino                                           ;
+	const directory = join(root, ".boxbox/hooks", createHash("sha256").update("cache").digest("hex"));
+	const cache     = join(directory, readdirSync(directory).find(file => file.endsWith(".cache"))!);
+	const original  = statSync(cache, { bigint: true }).ino;
 	invoke("post");
 	expect(latestStats(root)).toMatchObject({ cacheHits: 1, inspections: 0 });
 	expect(statSync(cache, { bigint: true }).ino).toBe(original);

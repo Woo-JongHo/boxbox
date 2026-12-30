@@ -1,13 +1,13 @@
-import { afterEach, expect, test } from "bun:test";
+import      { afterEach, expect, test } from "bun:test"                                          ;
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { PUBLIC_LANGUAGES } from "@/engine/contracts/language.ts";
+import      { tmpdir                  } from "node:os"                                           ;
+import      { join                    } from "node:path"                                         ;
+import      { PUBLIC_LANGUAGES        } from "@/engine/contracts/language.ts"                    ;
 import { LANGUAGE_METADATA, buildLanguageExtensions, isPublicLanguage } from "@/engine/contracts/language-metadata.ts";
-import { adapters } from "@/engine/pipeline/languages.ts";
-import { sessionExtensions } from "@/engine/inspection/context/session-extensions.ts";
-import { selectProjectTargets } from "@/engine/workflow/project-files.ts";
-import { authoringGuideScope } from "@/engine/workflow/session/scope.ts";
+import      { adapters                } from "@/engine/pipeline/languages.ts"                    ;
+import      { sessionExtensions       } from "@/engine/inspection/context/session-extensions.ts" ;
+import      { selectProjectTargets    } from "@/engine/workflow/project-files.ts"                ;
+import      { authoringGuideScope     } from "@/engine/workflow/session/scope.ts"                ;
 
 const roots: string[] = [];
 function workspace(): string {
@@ -28,7 +28,7 @@ test("the metadata builder rejects duplicate extensions across and within langua
 });
 
 test("project discovery resolves every metadata extension including uppercase names", () => {
-	const root = workspace();
+	const root     = workspace();
 	const expected = [...buildLanguageExtensions(LANGUAGE_METADATA)].map(([extension, language], index) => ({ file: `${index}${extension.toUpperCase()}`, language }));
 	for (const target of expected) writeFileSync(join(root, target.file), "");
 	writeFileSync(join(root, "ignored.js"), "");

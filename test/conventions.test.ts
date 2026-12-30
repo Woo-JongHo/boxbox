@@ -16,7 +16,7 @@ import      {
               validateConvention
                                      } from "@/engine/rules/conventions/conventions.ts" ;
 import type { LoadedConvention       } from "@/engine/rules/conventions/conventions.ts" ;
-import      { buildReport            } from "@/engine/results/inspection-report.ts"            ;
+import      { buildReport            } from "@/engine/results/inspection-report.ts"     ;
 import      { lookupKeyOf            } from "@/engine/inspection/grouping/signature.ts" ;
 
 const ROOT = join       (import.meta.dir, ".."                                                     ) ;
@@ -97,14 +97,14 @@ describe("report and CLI", () => {
 	});
 
 	test("the CLI reads .boxbox/conventions.jsonl in the working folder for lookup", () => {
-		const project = mkdtempSync(join(tmpdir(), "boxbox-conv-"))                                                                                                                                                            ;
-		const approve = { schemaVersion: 1, id: "py-define", key: "v1|python|-|table|name>equal>value", pattern: "DEFINE", status: "approved", scope: "**", versions: { grammar: 1 }, approvedBy: "user", date: "2026-09-30" } ;
+		const project = mkdtempSync(join(tmpdir(), "boxbox-conv-"));
+		const approve = { schemaVersion: 1, id: "py-define", key: "v1|python|-|table|name>equal>value", pattern: "DEFINE", status: "approved", scope: "**", versions: { grammar: 1 }, approvedBy: "user", date: "2026-09-30" };
 		mkdirSync(join(project, ".boxbox"));
 		writeFileSync(join(project, ".boxbox", "conventions.jsonl"), `${JSON.stringify(approve)}\n`);
 		writeFileSync(join(project, "a.py"), readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8"));
 
-		const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "a.py", "--json"], { cwd: project, encoding: "utf8" }) ;
-		const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>                                                                                 ;
+		const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "a.py", "--json"], { cwd: project, encoding: "utf8" });
+		const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>;
 
 		expect(report.conventions?.counts.approved).toBeGreaterThan(0);
 		expect(report.conventions?.lookups.filter(entry => entry.status === "approved").every(entry => entry.id === "py-define")).toBe(true);

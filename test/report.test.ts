@@ -37,8 +37,8 @@ function fileResult(groups: readonly ResultGroup[], parse: FileResult["parse"]["
 	};
 }
 
-const text = (...lines: readonly string[]): string => lines.join("\n")                                           ;
-const ids  = (report: ReturnType<typeof buildReport>): readonly string[] => report.alarms.map(alarm => alarm.id) ;
+const text = (...lines: readonly string[]): string => lines.join("\n");
+const ids  = (report: ReturnType<typeof buildReport>): readonly string[] => report.alarms.map(alarm => alarm.id);
 
 describe("check report — safety checks", () => {
 	test("the same input yields the same report", () => {
@@ -84,8 +84,8 @@ describe("check report — safety checks", () => {
 	});
 
 	test("new TypeScript kind mappings do not create preset convention approvals", () => {
-		const root  = mkdtempSync(join(tmpdir(), "boxbox-report-unapproved-kinds-"))                                                                               ;
-		const kinds = ["object-properties", "logical-chains", "if-headers-braced", "if-headers-return", "vertical-call-arguments", "declaration-call-expressions"] ;
+		const root  = mkdtempSync(join(tmpdir(), "boxbox-report-unapproved-kinds-"));
+		const kinds = ["object-properties", "logical-chains", "if-headers-braced", "if-headers-return", "vertical-call-arguments", "declaration-call-expressions"];
 
 		try {
 			const db = loadConventions(root);
@@ -113,15 +113,15 @@ describe("check report — alarms", () => {
 	});
 
 	test("A12 ignores Python comments and multiline string content", () => {
-		const source = text('value = 1 # note ;', 'value = """', 'body ;', '"""', '', 'value = 2  ;')                                        ;
-		const alarms = buildReport({ result: fileResult([], "not-run", "python"), text: source }).alarms.filter(alarm => alarm.id === "A12") ;
+		const source = text('value = 1 # note ;', 'value = """', 'body ;', '"""', '', 'value = 2  ;');
+		const alarms = buildReport({ result: fileResult([], "not-run", "python"), text: source }).alarms.filter(alarm => alarm.id === "A12");
 
 		expect(alarms.map(alarm => alarm.startLine)).toEqual([6]);
 	});
 
 	test("A12 omits uncertain Python candidates when string tokenization fails", () => {
-		const source = text('value = f"{', 'value = 2  ;')                                                                                   ;
-		const alarms = buildReport({ result: fileResult([], "not-run", "python"), text: source }).alarms.filter(alarm => alarm.id === "A12") ;
+		const source = text('value = f"{', 'value = 2  ;');
+		const alarms = buildReport({ result: fileResult([], "not-run", "python"), text: source }).alarms.filter(alarm => alarm.id === "A12");
 
 		expect(alarms).toEqual([]);
 	});
@@ -129,11 +129,11 @@ describe("check report — alarms", () => {
 	test("A12 surfaces missing or malformed Python tokenizer failures", () => {
 		const root = mkdtempSync(join(tmpdir(), "boxbox-a12-parser-"));
 		try {
-			const module  = join(ROOT, "product/engine/results/inspection-report.ts")                                                                                                                                                                     ;
-			const source  = 'value=f"{1}"\nreturn value ;'                                                                                                                                                                                         ;
-			const result  = fileResult([], "not-run", "python")                                                                                                                                                                                    ;
-			const program = `import { buildReport } from ${JSON.stringify(module)}; try { buildReport({ result: ${JSON.stringify(result)}, text: ${JSON.stringify(source)} }); } catch (error) { console.error(error.message); process.exit(7); }` ;
-			const missing = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" })                                                                                              ;
+			const module  = join(ROOT, "product/engine/results/inspection-report.ts");
+			const source  = 'value=f"{1}"\nreturn value ;';
+			const result  = fileResult([], "not-run", "python");
+			const program = `import { buildReport } from ${JSON.stringify(module)}; try { buildReport({ result: ${JSON.stringify(result)}, text: ${JSON.stringify(source)} }); } catch (error) { console.error(error.message); process.exit(7); }`;
+			const missing = Bun.spawnSync([process.execPath, "-e", program], { env: { ...process.env, PATH: root }, stdout: "pipe", stderr: "pipe" });
 			expect(missing.exitCode).toBe(7);
 			expect(missing.stderr.toString()).toContain("Python source analysis failed");
 			const executable = join(root, "python3");
@@ -153,9 +153,9 @@ describe("check report — alarms", () => {
 	});
 
 	test("A1: once per line outside a table, once per group inside", () => {
-		const long   = `const x = "${"a".repeat(DEFAULT_LIMITS.hard)}";`                                                              ;
-		const report = buildReport({ result: fileResult([group({ startLine: 2, endLine: 4 })]), text: text(long, long, long, long) }) ;
-		const a1     = report.alarms.filter(alarm => alarm.id === "A1")                                                               ;
+		const long   = `const x = "${"a".repeat(DEFAULT_LIMITS.hard)}";`;
+		const report = buildReport({ result: fileResult([group({ startLine: 2, endLine: 4 })]), text: text(long, long, long, long) });
+		const a1     = report.alarms.filter(alarm => alarm.id === "A1");
 
 		expect(a1.map(alarm => [alarm.startLine, alarm.endLine])).toEqual  ([[1, 1], [2, 4]]        ) ;
 		expect(a1[1]?.detail                                    ).toContain("3 row(s) over hard"    ) ;
@@ -163,8 +163,8 @@ describe("check report — alarms", () => {
 	});
 
 	test("A2: between the soft and hard limits is an allowed-range alarm", () => {
-		const middle = `const x = "${"a".repeat(DEFAULT_LIMITS.soft)}";`                                                                              ;
-		const report = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3 })]), text: text("const a = 1;", middle, "const c = 3;") }) ;
+		const middle = `const x = "${"a".repeat(DEFAULT_LIMITS.soft)}";`;
+		const report = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3 })]), text: text("const a = 1;", middle, "const c = 3;") });
 
 		expect(ids(report)).toContain("A2");
 		expect(ids(report)).not.toContain("A1");
@@ -186,8 +186,8 @@ describe("check report — alarms", () => {
 	});
 
 	test("A5 ambiguous and A8 no mapping come from the surface-form data", () => {
-		const python = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3, kind: "table", axes: ["name", "equal=4", "value"] })], "not-run", "python"), text: "" }) ;
-		const alien  = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3, kind: "not-a-kind" })]), text: "" })                                                     ;
+		const python = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3, kind: "table", axes: ["name", "equal=4", "value"] })], "not-run", "python"), text: "" });
+		const alien  = buildReport({ result: fileResult([group({ startLine: 1, endLine: 3, kind: "not-a-kind" })]), text: "" });
 
 		expect(python.alarms.find(alarm => alarm.id === "A5")?.detail).toBe("DEFINE|CHANGE");
 		expect(ids(alien)).toContain("A8");
@@ -202,9 +202,9 @@ describe("check report — alarms", () => {
 	});
 
 	test("A7 counts code gaps, excluding spaces inside literals, comments and indentation", () => {
-		const result = fileResult([group({ startLine: 1, endLine: 3 })])                                        ;
-		const gap    = " ".repeat(80)                                                                           ;
-		const source = text('const a = "' + gap + '";', "const b = 2; // " + gap + "end", gap + "const c = 3;") ;
+		const result = fileResult([group({ startLine: 1, endLine: 3 })]);
+		const gap    = " ".repeat(80);
+		const source = text('const a = "' + gap + '";', "const b = 2; // " + gap + "end", gap + "const c = 3;");
 		expect(ids(buildReport({ result, text: source }))).not.toContain("A7");
 		expect(ids(buildReport({ result, text: source.replace("b =", "b" + gap + "=") }))).toContain("A7");
 	});
@@ -219,8 +219,8 @@ describe("check report — alarms", () => {
 
 describe("check report — exact noncontiguous row membership", () => {
 	test("intervening long padded preparation lines stay outside guard width and padding calculations", () => {
-		const guards      = group({ kind: "return-guards", startLine: 1, endLine: 5, rows: 3, rowLines: [1, 3, 5], axes: ["guard-return=12"] }) ;
-		const preparation = `prepare()${" ".repeat(200)};`                                                                                      ;
+		const guards      = group({ kind: "return-guards", startLine: 1, endLine: 5, rows: 3, rowLines: [1, 3, 5], axes: ["guard-return=12"] });
+		const preparation = `prepare()${" ".repeat(200)};`;
 		const report = buildReport({
 			result: fileResult([guards]),
 			text: text("if (a) return;", preparation, "if (b) return;", "const value = 1;", "if (c) return;"),
@@ -271,11 +271,11 @@ describe("check report — exact noncontiguous row membership", () => {
 		try {
 			writeFileSync(join(root, "sample.ts"), `${lines.join("\n")}\n`);
 
-			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" }) ;
-			const result = JSON.parse(run.stdout) as ResultEnvelope                                                                                                                                               ;
-			const groups = result.results[0]!.groups                                                                                                                                                              ;
-			const guards = groups.filter(entry => entry.kind === "return-guards")                                                                                                                                 ;
-			const nested = groups.filter(entry => entry.kind === "if-headers-return")                                                                                                                             ;
+			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", "sample.ts", "--json"], { cwd: root, encoding: "utf8" });
+			const result = JSON.parse(run.stdout) as ResultEnvelope;
+			const groups = result.results[0]!.groups;
+			const guards = groups.filter(entry => entry.kind === "return-guards");
+			const nested = groups.filter(entry => entry.kind === "if-headers-return");
 
 			expect(run.status                                                                                                     ).toBe         (1                                    ) ;
 			expect(result.schemaVersion                                                                                           ).toBe         (1                                    ) ;
@@ -303,8 +303,8 @@ describe("check report — output", () => {
 	});
 
 	test("CLI: checking the Python fixture in check mode passes the safety checks with exit code 0", () => {
-		const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "test/fixtures/python/tables.py", "--json"], { cwd: ROOT, encoding: "utf8" }) ;
-		const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>                                                                                                        ;
+		const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "test/fixtures/python/tables.py", "--json"], { cwd: ROOT, encoding: "utf8" });
+		const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>;
 
 		expect(run.status                          ).toBe     (0   ) ;
 		expect(report.ok                           ).toBe     (true) ;
@@ -316,8 +316,8 @@ describe("check report — output", () => {
 		try {
 			const file = join(root, "sample.css");
 			writeFileSync(file, ".card {\n  display: grid;\n  gap: 1rem;\n  padding: 2rem;\n}\n");
-			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", file, "--json"], { cwd: ROOT, encoding: "utf8" }) ;
-			const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>                                                                            ;
+			const run    = spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", file, "--json"], { cwd: ROOT, encoding: "utf8" });
+			const report = JSON.parse(run.stdout) as ReturnType<typeof buildReport>;
 
 			expect(run.status           ).toBe(0    ) ;
 			expect(report.language      ).toBe("css") ;
@@ -361,9 +361,9 @@ describe("check report — output", () => {
 });
 
 describe("check report — baseline comparison", () => {
-	const long     = `const x = "${"a".repeat(DEFAULT_LIMITS.hard)}";`                                                     ;
-	const other    = `const y = "${"b".repeat(DEFAULT_LIMITS.hard)}";`                                                     ;
-	const alarmsOf = (...lines: readonly string[]) => buildReport({ result: fileResult([]), text: text(...lines) }).alarms ;
+	const long     = `const x = "${"a".repeat(DEFAULT_LIMITS.hard)}";`;
+	const other    = `const y = "${"b".repeat(DEFAULT_LIMITS.hard)}";`;
+	const alarmsOf = (...lines: readonly string[]) => buildReport({ result: fileResult([]), text: text(...lines) }).alarms;
 
 	test("the same file gives all existing alarms and 0 new alarms", () => {
 		const comparison = compareAlarms(alarmsOf("a", long), alarmsOf("a", long));
@@ -398,9 +398,9 @@ describe("check report — baseline comparison", () => {
 		const fixture = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8") ;
 		writeFileSync(join(dir, "base.py"), fixture);
 		writeFileSync(join(dir, "cur.py" ), fixture.replace('    "port": 8080,', `    "port": 8080,\n    "description": "${"x".repeat(120)}",`)) ;
-		const run     = (...extra: readonly string[]) => JSON.parse(spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "cur.py", "--json", ...extra], { cwd: dir, encoding: "utf8" }).stdout) as ReturnType<typeof buildReport> ;
-		const edited  = run("--baseline", "base.py")                                                                                                                                                                                                           ;
-		const created = run("--baseline", "none"   )                                                                                                                                                                                                           ;
+		const run     = (...extra: readonly string[]) => JSON.parse(spawnSync(process.execPath, [join(ROOT, "product/engine/01_report.ts"), "--file", "cur.py", "--json", ...extra], { cwd: dir, encoding: "utf8" }).stdout) as ReturnType<typeof buildReport>;
+		const edited  = run("--baseline", "base.py");
+		const created = run("--baseline", "none"   );
 
 		expect(edited.comparison?.newAlarms.map(alarm => alarm.id).sort()).toEqual(["A1", "A3"]            ) ;
 		expect(edited.comparison?.existingAlarms.length                  ).toBe   (edited.alarms.length - 2) ;

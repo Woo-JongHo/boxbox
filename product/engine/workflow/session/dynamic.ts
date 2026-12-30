@@ -1,21 +1,21 @@
 import { existsSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { createHash } from "node:crypto";
-import { acquireProcessLock } from "@/engine/changes/process-lock.ts";
-import { approvalReply } from "@/engine/workflow/conversation/approval.ts";
-import { resolveMode } from "@/engine/operations/mode.ts";
-import { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/guarded-run.ts";
-import type { Snapshot } from "@/engine/workflow/guarded-run.ts";
+import      { dirname, isAbsolute, join, relative, sep    } from "node:path"                                         ;
+import      { createHash                                  } from "node:crypto"                                       ;
+import      { acquireProcessLock                          } from "@/engine/changes/process-lock.ts"                  ;
+import      { approvalReply                               } from "@/engine/workflow/conversation/approval.ts"        ;
+import      { resolveMode                                 } from "@/engine/operations/mode.ts"                       ;
+import      { snapshot, snapshotSelected, SnapshotTimeout } from "@/engine/workflow/guarded-run.ts"                  ;
+import type { Snapshot                                    } from "@/engine/workflow/guarded-run.ts"                  ;
 import { captureLifecycleBaseline, decodeLifecycleBaseline } from "@/engine/workflow/session/baseline-hashes.ts";
 import { captureSourceBaselines, openSession, snapshotExclusions } from "@/engine/workflow/session/baseline.ts";
 import { captureEditRows, type EditRows } from "@/engine/workflow/session/edit-scope.ts";
 import { isExternalApprovalData, pluginData, authoringInstruction, baselinePath, registeredSessionRoots, sessionIdentity, stateDirectory, writePrivateFile } from "@/engine/workflow/session/state.ts";
-import type { SessionInput } from "@/engine/workflow/session/state.ts";
-import { authoringGuideScope, resolveToolScopes } from "@/engine/workflow/session/scope.ts";
-import { runSessionEvent } from "@/engine/workflow/session/events.ts";
-import type { LifecycleHookOptions } from "@/engine/workflow/session/events.ts";
-import type { Inspection } from "@/engine/inspection/context/session-inspection.ts";
-import type { HookResponse } from "@/engine/results/feedback.ts";
+import type { SessionInput                                } from "@/engine/workflow/session/state.ts"                ;
+import      { authoringGuideScope, resolveToolScopes      } from "@/engine/workflow/session/scope.ts"                ;
+import      { runSessionEvent                             } from "@/engine/workflow/session/events.ts"               ;
+import type { LifecycleHookOptions                        } from "@/engine/workflow/session/events.ts"               ;
+import type { Inspection                                  } from "@/engine/inspection/context/session-inspection.ts" ;
+import type { HookResponse                                } from "@/engine/results/feedback.ts"                      ;
 
 /** A null watch covers an identified project; otherwise only explicit paths are watched, including absent files. */
 type Watch = readonly string[] | null;
@@ -49,9 +49,9 @@ function prepareScope(root: string, id: string, input: SessionInput, files: read
 		const path     = join(directory, "baseline.json")                  ;
 		const previous = existsSync(path) ? readBaseline(path) : undefined ;
 		if (previous?.watch === null) return;
-		const oldFiles   = previous?.watch ?? []                                                                         ;
-		const requested  = files.map(file => localPath(root, file)).filter((file): file is string => file !== undefined) ;
-		const additional = requested.filter(file => !oldFiles.includes(file))                                            ;
+		const oldFiles   = previous?.watch ?? [];
+		const requested  = files.map(file => localPath(root, file)).filter((file): file is string => file !== undefined);
+		const additional = requested.filter(file => !oldFiles.includes(file));
 		if (previous && !whole && !additional.length) return;
 		const captured = snapshotWatch(root, whole ? null : additional, snapshotExclusions(root), deadline);
 		// Existing watch entries retain their first observed state, including files absent at first touch.
@@ -98,8 +98,8 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		const cwd        = typeof input.cwd === "string" ? input.cwd : root ;
 		const registered = registeredSessionRoots(root, id)                 ;
 		if (registered.length) pendingTimeout = join(dirname(baselinePath(registered[0]!, id)), "timeout.pending");
-		const markers          = registered.map(project => join(dirname(baselinePath(project, id)), "coverage-incomplete")) ;
-		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0]                                   ;
+		const markers          = registered.map(project => join(dirname(baselinePath(project, id)), "coverage-incomplete"));
+		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0];
 		if (mode === "approval") {
 			if (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string") return {};
 			if (!/^BoxBox (?:Approve|Keep preview)\b/u.test(input.prompt)) {
@@ -141,8 +141,8 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		}
 		const token = typeof input.toolId === "string" && input.toolId.length
 			? join(dirname(baselinePath(root, id)), `tool-${createHash("sha256").update(input.toolId).digest("hex")}.json`) : undefined;
-		const saved   = mode === "post" && token && existsSync(token)                                                 ;
-		const binding = createHash("sha256").update(JSON.stringify([cwd, input.tool, input.toolInput])).digest("hex") ;
+		const saved   = mode === "post" && token && existsSync(token);
+		const binding = createHash("sha256").update(JSON.stringify([cwd, input.tool, input.toolInput])).digest("hex");
 		const scope: ReturnType<typeof resolveToolScopes> & { editHashes?: Snapshot; rows?: EditRows; binding?: string } = saved
 			? JSON.parse(readFileSync(token!, "utf8"))
 			: input.remote ? { roots: [], files: [], incomplete: true } : resolveToolScopes(cwd, input.tool, input.toolInput);

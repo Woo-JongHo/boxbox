@@ -21,10 +21,10 @@ describe("structured alignment", () => {
 	});
 
 	test("keeps an existing YAML `key : value` house style and reports its own axes", () => {
-		const aligned  = "schema_version  : 1\nkind            : config\ndefault_profile : operation\n"                      ;
-		const ragged   = "schema_version : 1\nkind : config\ndefault_profile : operation\nadded: x\n"                        ;
-		const expected = "schema_version  : 1\nkind            : config\ndefault_profile : operation\nadded           : x\n" ;
-		const fixed    = analyzeStructured(ragged, "yaml")                                                                   ;
+		const aligned  = "schema_version  : 1\nkind            : config\ndefault_profile : operation\n";
+		const ragged   = "schema_version : 1\nkind : config\ndefault_profile : operation\nadded: x\n";
+		const expected = "schema_version  : 1\nkind            : config\ndefault_profile : operation\nadded           : x\n";
+		const fixed    = analyzeStructured(ragged, "yaml");
 
 		expect(analyzeStructured(aligned, "yaml").result.groups ).toEqual([expect.objectContaining({ axes: ["key", "colon", "value"], state: "PASS" })]) ;
 		expect(fixed.output                                     ).toBe   (expected                                                                     ) ;
@@ -109,8 +109,8 @@ describe("structured alignment", () => {
 	});
 
 	test("uses YAML scalar ranges and preserves quoted punctuation and comments", () => {
-		const source   = "short: \"*& text\"  # keep  exact\nlonger: 'a: b'\nthird: plain\nmulti: \"first\n  second\"\nplainmulti: first\n  second\nfolded: >-2\n    keep\nliteral: |2\n    exact\n" ;
-		const analyzed = analyzeStructured(source, "yaml")                                                                                                                                           ;
+		const source   = "short: \"*& text\"  # keep  exact\nlonger: 'a: b'\nthird: plain\nmulti: \"first\n  second\"\nplainmulti: first\n  second\nfolded: >-2\n    keep\nliteral: |2\n    exact\n";
+		const analyzed = analyzeStructured(source, "yaml");
 		expect(analyzed.result.groups                                                 ).toHaveLength(1                                                                             ) ;
 		expect(analyzed.output                                                        ).toContain   ('short : \"*& text\"  # keep  exact\n'                                        ) ;
 		expect(analyzed.output                                                        ).toContain   ('multi: \"first\n  second\"\n'                                                ) ;
@@ -171,8 +171,8 @@ describe("structured alignment", () => {
 		expect(preservesStructured(source, source.replace("\n}", " \n}")    , "json")).toBe(false) ;
 		const yaml = "a : 1\nbb: 2\nccc: 3\n";
 		expect(preservesStructured(yaml, yaml.replace("a :", "a x:"), "yaml")).toBe(false);
-		const spaced  = "{\r\n  \"a\": 1,  \r\n  \"bb\": 2,\t\r\n  \"ccc\": 3   \r\n}\r\n" ;
-		const aligned = analyzeStructured(spaced, "json").output                           ;
+		const spaced  = "{\r\n  \"a\": 1,  \r\n  \"bb\": 2,\t\r\n  \"ccc\": 3   \r\n}\r\n";
+		const aligned = analyzeStructured(spaced, "json").output;
 		expect(aligned                                                                ).toContain("1,  \r\n") ;
 		expect(aligned                                                                ).toContain("2,\t\r\n") ;
 		expect(aligned                                                                ).toContain("3   \r\n") ;

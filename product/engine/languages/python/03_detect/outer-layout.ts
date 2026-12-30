@@ -1,6 +1,6 @@
-import type { AssignmentCoverage             } from "@/engine/contracts/file-result.ts"                       ;
-import type { PreparedRow                    } from "@/engine/inspection/planning/table-engine.ts"            ;
-import type { PythonAssignment, PythonLayout } from "@/engine/languages/python/02_parse/types.ts"             ;
+import type { AssignmentCoverage             } from "@/engine/contracts/file-result.ts"                          ;
+import type { PreparedRow                    } from "@/engine/inspection/planning/table-engine.ts"               ;
+import type { PythonAssignment, PythonLayout } from "@/engine/languages/python/02_parse/types.ts"                ;
 import      { assignment                     } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
 
 /** Add a new exact outer shape only where the legacy projection cannot describe a contiguous block. */

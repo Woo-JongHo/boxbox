@@ -4,7 +4,7 @@ import      {
               isReturnStatement               ,
               isSourceFile
                                                 } from "typescript/unstable/ast"                              ;
-import type { Node, SourceFile                  } from "typescript/unstable/ast"                              ;
+import type { Node, SourceFile                  } from "typescript/unstable/ast"                                ;
 
 import      {
               LINE_REST                       ,
