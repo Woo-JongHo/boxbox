@@ -5,6 +5,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-30
+
+### Added
+
+- **Conversation preferences.** Set `BOXBOX_COMMUNICATION` before starting Codex or Claude Code. Choose `silent` for essential interruptions, `brief` for a short start and finish, `normal` for a plan and verified results, `detailed` for an example, or `learning` for the reasoning behind the rule. Unset or unknown values use `normal`. Run `mode --json` to see the effective `communication` value.
+
+### Changed
+
+- **Shared inspection pipeline.** TypeScript, Python, JSON, YAML and CSS now share the same inspection, planning, approval and verification stages. Check and previews preserve source files. The default set of approved writes is unchanged.
+- **Python formatting.** Format reuses the analysis from each formatting cycle and independently checks the changed bytes before writing.
+- **Task updates.** BoxBox asks the host agent to explain the next step in your language, combine routine checks into the task summary and distinguish agent edits from automatic alignment. The host controls the wording. Conversation preferences leave checks, write permissions and explicit reports unchanged.
+
+### Fixed
+
+- **File replacement safety.** BoxBox rejects a staged file that changes after verification and isolates the published file from open formatter handles. A new writer can recover a lock abandoned by an exited process while a live writer keeps its lock.
+- **Prompts starting with BoxBox.** Ordinary requests beginning with “BoxBox ” now receive task guidance. Approval replies still require a matching pending request and digest.
+
+### Development
+
+- **TypeScript structure preview.** Contributors can preview block expansion suggestions and review findings with `bun development/tools/preview-structure.ts <file>`. The preview is read-only and grants no new automatic write approvals.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

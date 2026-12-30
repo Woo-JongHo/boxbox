@@ -1,6 +1,6 @@
 {
 	"name": "boxbox",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Check TypeScript, Python, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
 	"author": {
 		"name": "Woo-JongHo"

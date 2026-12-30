@@ -64,7 +64,7 @@ import type { PublicLanguage                } from "@/engine/contracts/language.
 import      { PYTHON_AXIS_NOTES             } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
 import      { guardedRun, guardStatus       } from "@/engine/workflow/guarded-run.ts"                                ;
 
-export const CLI_VERSION = "0.3.0";
+export const CLI_VERSION = "0.3.1";
 
 const HELP = `Usage: boxbox <command> [options]
 
