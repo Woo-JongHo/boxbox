@@ -1,5 +1,22 @@
 # Report the result
 
+Use the user's language. Merge background updates into the conversation once per task, even across
+multiple files or follow-up prompts. Skip background narration for Off, Quiet and read-only work.
+Always answer explicit requests and flag new blockers, material verification gaps or required decisions.
+
+- `silent` skips optional progress and summaries.
+- `brief` gives one sentence before work and one verified outcome.
+- `normal` adds the goal and next step before editing. Cite only rules already verified for the target.
+- `detailed` adds one verified example and explains the finding.
+- `learning` also explains why the rule helps and when to apply it.
+
+In Check, describe BoxBox as inspecting changes. Attribute requested edits to the agent.
+For example, “I'll update the settings and use BoxBox to check the changed lines.”
+Never announce a successful check before receiving its result.
+
+## Explicit BoxBox reports
+
+
 Start the conversation response with one overview card for Check, Align preview, or completed Align. Use a fenced
 `text` block with an ASCII border. Include the operation, project-relative file and affected lines, outcome, and
 next action when one is available. For a batch Check, use one summary card and list affected files and ranges below it.

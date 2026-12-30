@@ -60,7 +60,8 @@ Status, usage and mode requests do not need these files.
 - **Check or Align:** Read [inspection](references/inspection.md) for source findings, structured language limits,
   preview and existing-rule approval. Check alone never applies changes or opens an approval request.
 - **Reporting:** Read [reporting](references/reporting.md) for explicit checks, previews and completed source
-  work. Keep routine background checks quiet. Separate approved engine edits from agent changes.
+  work. Follow the communication level from the hook or `mode --json` for background progress.
+  Keep routine background checks quiet. Separate approved engine edits from agent changes.
 - **New rule:** Follow the file-scoped rule section below. Never substitute an alignment approval for rule registration.
 
 ## Monitor request

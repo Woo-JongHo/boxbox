@@ -499,3 +499,39 @@ test("a read batch stays quiet but a shell redirect is inspected without auto-wr
 		expect(readFileSync(file, "utf8")                 ).toBe         (source                                              ) ;
 	} finally { rmSync(f.base, { recursive: true, force: true }); }
 }, 60_000);
+
+test("dynamic prompts and mode JSON agree on optional conversation without changing Check or approval handling", () => {
+	const f = fixture();
+	try {
+		const cases = [
+			["silent",   "silent",   "Skip optional BoxBox updates"],
+			[" Brief ",  "brief",    "one short opening sentence"],
+			[undefined,  "normal",   "state the goal and next step"],
+			["",         "normal",   "state the goal and next step"],
+			["detailed", "detailed", "one verified example"],
+			["learning", "learning", "why the rule helps"],
+			["invalid",  "normal",   "state the goal and next step"],
+		] as const;
+		for (const [value, level, phrase] of cases) {
+			const env = { BOXBOX_COMMUNICATION: value };
+			const mode = f.command(f.root, ["mode", "--json"], env);
+			expect(JSON.parse(mode.stdout.toString())).toMatchObject({ mode: "check", communication: level });
+
+			const start    = f.hook("session", f.root, {}, env);
+			const prompt   = f.hook("approval", f.root, { prompt: "BoxBox 설정 모듈을 작성해 줘" }, env);
+			const guidance = prompt.hookSpecificOutput.additionalContext;
+			expect(start.systemMessage).toBeUndefined();
+			expect(start.hookSpecificOutput.additionalContext).not.toContain(phrase);
+			expect(prompt.systemMessage).toBeUndefined();
+			expect(guidance.split(phrase)).toHaveLength(2);
+			expect(guidance).toContain("without rewriting source");
+			expect(guidance).toContain("Never repeat a plan");
+			expect(guidance.includes("one verified example")).toBe(["detailed", "learning"].includes(level));
+			expect(guidance.includes("Finish once")).toBe(level !== "silent");
+		}
+		const followup = f.hook("approval", f.root, { prompt: "계속해 줘" }, { BOXBOX_COMMUNICATION: "normal" });
+		expect(followup.systemMessage).toBeUndefined();
+		expect(followup.hookSpecificOutput.additionalContext).toContain("Never repeat a plan on continuation");
+		expect(f.hook("approval", f.root, { prompt: "BoxBox Approve invalid" })).toEqual({});
+	} finally { rmSync(f.base, { recursive: true, force: true }); }
+}, 60_000);

@@ -20,9 +20,43 @@ import      {
               sep
                                      } from "node:path"                          ;
 import      { projectScope           } from "@/engine/workflow/session/scope.ts" ;
-import      { resolveMode            } from "@/engine/operations/mode.ts"        ;
+import      { communicationLevel, resolveMode } from "@/engine/operations/mode.ts"        ;
 
-export const authoringInstruction = "Handle routine BoxBox steps yourself without asking the user to invoke a skill, choose a mode or confirm a preview. For code changes, use the BoxBox skill launcher in the target project: mode --json. In auto or refactor, run guide --file <target> --authoring --brief --json before composing code, including new files. Compose the requested edits with the approved columns from the start. Reuse approved rules until the file or approvals change. Respect off and Align. In Check mode, carry out requested edits normally. BoxBox checks changes without rewriting source or directing authoring. Skip guidance for read-only tasks. In normal conversational progress, report verified changes, outstanding issues or required decisions once in the user's language. Keep routine checks quiet.";
+const plan   = "Before editing, state the goal and next step once. In Check, describe inspection only for BoxBox. Mention specific rules only after verifying them.";
+const result = "Finish once with verified results, distinguishing agent edits from engine changes.";
+const detail = "Include one verified example if available and explain the relevant finding.";
+
+const progress = {
+	silent   : "Skip optional BoxBox updates. Surface only blocking errors, material verification gaps and required decisions.",
+	brief    : "Give one short opening sentence about the intended action. " + result,
+	normal   : [plan, result].join(" "),
+	detailed : [plan, result, detail].join(" "),
+	learning : [plan, result, detail, "Explain why the rule helps and when it applies."].join(" "),
+};
+
+export const sessionInstruction = [
+	"Handle routine BoxBox steps yourself without asking the user to invoke a skill, choose a mode or confirm a preview.",
+	"For code changes, use the BoxBox skill launcher in the target project: mode --json.",
+	"In auto or refactor, run guide --file <target> --authoring --brief --json before composing code, including new files.",
+	"Compose the requested edits with the approved columns from the start.",
+	"Reuse approved rules until the file or approvals change.",
+	"Respect off and Align.",
+	"In Check mode, carry out requested edits normally.",
+	"BoxBox checks changes without rewriting source or directing authoring.",
+	"Skip guidance for read-only tasks.",
+	"In normal conversational progress, use the user's language.",
+].join(" ");
+
+export const authoringInstruction = [
+	sessionInstruction,
+	"For active BoxBox work only, merge updates into the task response.",
+	"Skip background narration for off, quiet or read-only work.",
+	"Keep routine checks quiet.",
+	"Never repeat a plan on continuation or per file.",
+	"Report new blockers or required decisions once.",
+	"Always answer explicit requests.",
+	progress[communicationLevel()],
+].join(" ");
 
 export type Workflow = "author" | "align" | "quiet";
 

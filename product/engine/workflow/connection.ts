@@ -1,5 +1,5 @@
 import type { ActiveSession        } from "@/engine/workflow/session/baseline.ts" ;
-import      { authoringInstruction } from "@/engine/workflow/session/state.ts"    ;
+import      { sessionInstruction   } from "@/engine/workflow/session/state.ts"    ;
 import type { SessionInput         } from "@/engine/workflow/session/state.ts"    ;
 import      { openSession          } from "@/engine/workflow/session/baseline.ts" ;
 import      { updateNotice         } from "@/engine/operations/update.ts"         ;
@@ -46,7 +46,7 @@ function startupFeedback(session: ActiveSession, update: ReturnType<typeof updat
 			"Start Write with guide --authoring --brief.",
 		);
 	}
-	if (lightweight) lines.push(authoringInstruction);
+	if (lightweight) lines.push(sessionInstruction);
 	if (update                 ) {
 		lines.push(update.context);
 		return { systemMessage: update.user, context: lines.join(" ") };

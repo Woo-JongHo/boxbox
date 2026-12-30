@@ -20,6 +20,13 @@ export type  Mode  = typeof MODES[number];
 
 export const DEFAULT_MODE: Mode = "auto";
 
+const levels = ["silent", "brief", "normal", "detailed", "learning"] as const;
+
+export function communicationLevel() {
+	const value = process.env.BOXBOX_COMMUNICATION?.trim().toLowerCase();
+	return levels.find(level => level === value) ?? "normal";
+}
+
 export const colorEnabled = (): boolean => process.env.NO_COLOR === undefined
 	&& !["0", "off", "false"].includes((process.env.BOXBOX_COLOR ?? "").toLowerCase());
 
@@ -101,7 +108,7 @@ export function runMode(args: readonly string[], root: string): number {
 
 	const after  = resolveMode(scope);
 
-	if (json) console.log(JSON.stringify({ schemaVersion: 1, tool: "boxbox", command: "mode", ok: true, mode: after, previous: before, scope: global ? "global" : "project" }));
+	if (json) console.log(JSON.stringify({ schemaVersion: 1, tool: "boxbox", command: "mode", ok: true, mode: after, communication: communicationLevel(), previous: before, scope: global ? "global" : "project" }));
 	else console.log(rest[0] === undefined ? `boxbox mode: ${after}` : `boxbox mode: ${before} -> ${after}${global ? " (global default)" : ""}`);
 
 	return 0;

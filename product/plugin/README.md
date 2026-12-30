@@ -76,6 +76,11 @@ Requirements: Node.js 22.22.3 or later, npm and the chosen host CLI (Codex or Cl
   formatter, Check executes that pipeline on working copies and compares final canonical bytes without replacing the
   source; it keeps source findings separate from canonical verification.
 - **Agent edits:** Write and Refactor use the host agent's editing tools within the user's request. They are not covered by the engine's atomic-write guarantee. The agent reports relevant tests, alignment coverage and unverified behavior or performance separately.
+- **Conversation:** Set `BOXBOX_COMMUNICATION` before starting the host. Choose `silent` for essential
+  interruptions only, `brief` for a short start and finish, `normal` (default) for a plan and verified
+  result, `detailed` for an example, or `learning` for the rule rationale too. Unknown values use
+  `normal`. Check the effective `communication` with `mode --json`. These instructions guide the host
+  agent in your language. They do not change permissions, checks or explicit reports.
 - **Inspector:** a read-only Claude Code subagent that never writes files.
 - **Updates:** a session notice does not install anything. User-requested `update` verifies the installed engine version
   for the chosen host and requests a restart. The optional Claude `statusline` is a single row; update/status-line

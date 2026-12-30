@@ -102,7 +102,7 @@ export async function runDynamicSessionEvent(mode: "pre" | "post" | "stop" | "ap
 		const incompleteMarker = markers.find(marker => existsSync(marker)) ?? markers[0]                                   ;
 		if (mode === "approval") {
 			if (input.event !== "UserPromptSubmit" || typeof input.prompt !== "string") return {};
-			if (!input.prompt.startsWith("BoxBox ")) {
+			if (!/^BoxBox (?:Approve|Keep preview)\b/u.test(input.prompt)) {
 				if (!registered.length) return {};
 				if (pendingTimeout && existsSync(pendingTimeout)) {
 					unlinkSync(pendingTimeout);
