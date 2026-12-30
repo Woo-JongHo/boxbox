@@ -1,0 +1,12 @@
+#!/bin/sh
+# Inspect the exact update Git is about to send, even when the remote is not origin.
+set -eu
+while read -r local_ref target remote_ref base; do
+    [ "$remote_ref" = refs/heads/main ] || continue
+    case "$target" in 0000000000000000000000000000000000000000) continue ;; esac
+    if ! git diff --quiet "$target" -- package.json .github/boxbox-lint.json 'development/harness/lint-changed*.ts'; then
+        echo "BoxBox: the local checker or configuration differs from the proposed main commit." >&2
+        exit 1
+    fi
+    bun development/harness/lint-changed.ts --base "$base" --target "$target" </dev/null
+done

@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
 	"checker": {
-		"version": "0.2.7",
-		"commit": "3f92bc9e42afae6eec60763d2a0f8fedc5369559"
+		"version": "0.3.1",
+		"commit": "911d033b23ea8a3f1cc7d6a8229167e4acbb7c44"
 	},
 	"exclude": [
 		"plugin/**",

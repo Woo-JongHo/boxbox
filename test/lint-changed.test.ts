@@ -1,19 +1,20 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { parse } from "yaml";
+import      { afterAll, beforeAll, expect, test             } from "bun:test"                                   ;
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import      { tmpdir                                        } from "node:os"                                    ;
+import      { join, resolve                                 } from "node:path"                                  ;
+import      { parse                                         } from "yaml"                                       ;
 
 import { checkerEnvironment, invoke, judge, lintConfig, prepareChecker, sha256 } from "../development/harness/lint-changed-checker.ts";
-import { comparison, runChanged, safeFile, sourceBytes } from "../development/harness/lint-changed.ts";
-import { git, selectChanges } from "../development/harness/lint-changed-git.ts";
+import      { comparison, runChanged, safeFile, sourceBytes } from "../development/harness/lint-changed.ts"     ;
+import      { git, selectChanges                            } from "../development/harness/lint-changed-git.ts" ;
 
-const repository = resolve(import.meta.dir, "..")                                     ;
-const scratch    = mkdtempSync(join(tmpdir(), "boxbox-changed-test-"))                ;
-const configText = readFileSync(join(repository, ".github/boxbox-lint.json"), "utf8") ;
-const config     = lintConfig(configText)                                             ;
-let checker: ReturnType<typeof prepareChecker>                                        ;
-let counter      = 0                                                                  ;
+const repository = resolve(import.meta.dir, "..")                                             ;
+const scratch    = mkdtempSync(join(tmpdir(), "boxbox-changed-test-"))                        ;
+const configText = readFileSync(join(repository, ".github/boxbox-lint.json"), "utf8")         ;
+const version    = JSON.parse(readFileSync(join(repository, "package.json"), "utf8")).version ;
+const config     = lintConfig(configText, version)                                            ;
+let checker: ReturnType<typeof prepareChecker>                                                ;
+let counter      = 0                                                                          ;
 
 beforeAll(() => {
 	const build = join(scratch, "build");
@@ -39,13 +40,15 @@ test("the pinned checker detects actual violations and accepts aligned full file
 	const before = inspect("a = 1\nlonger = 2\nmid = 3\n"        , "py", "python") ;
 	const after  = inspect("a      = 1\nlonger = 2\nmid    = 3\n", "py", "python") ;
 
-	expect(checker.identity.commit ).toBe("3f92bc9e42afae6eec60763d2a0f8fedc5369559") ;
-	expect(checker.identity.version).toBe("0.2.7"                                   ) ;
-	expect(before.result.status    ).toBe(1                                         ) ;
-	expect(before.judgment.status  ).toBe("violation"                               ) ;
-	expect(after.result.status     ).toBe(0                                         ) ;
-	expect(after.judgment.status   ).toBe("pass"                                    ) ;
-	expect(after.judgment.noGroups ).toBe(false                                     ) ;
+	expect(checker.identity.commit                                                     ).toBe(config.checker.commit                     ) ;
+	expect(checker.identity.version                                                    ).toBe(version                                   ) ;
+	git(repository, ["merge-base", "--is-ancestor", config.checker.commit, "HEAD"]);
+	expect(git(join(scratch, "build/checker"), ["rev-parse", "HEAD"]).toString().trim()).toBe(config.checker.commit                     ) ;
+	expect(before.result.status                                                        ).toBe(1                                         ) ;
+	expect(before.judgment.status                                                      ).toBe("violation"                               ) ;
+	expect(after.result.status                                                         ).toBe(0                                         ) ;
+	expect(after.judgment.status                                                       ).toBe("pass"                                    ) ;
+	expect(after.judgment.noGroups                                                     ).toBe(false                                     ) ;
 });
 
 test("unsupported ranges warn separately from no recognized groups and syntax failures", () => {
@@ -123,13 +126,14 @@ test("preparation rejects unavailable commits and a version that disagrees with 
 
 	expect(() => prepareChecker(repository, directory, missing)).toThrow();
 	expect(() => prepareChecker(repository, directory, mismatch)).toThrow("version mismatch");
-	expect(() => lintConfig('{"schemaVersion":1}')).toThrow();
+	expect(() => lintConfig('{"schemaVersion":1}', version)).toThrow();
 });
 
 function project(): string {
 	const root = join(scratch, `repo-${counter++}`);
 	mkdirSync(join(root, ".github"), { recursive: true });
 	writeFileSync(join(root, ".github/boxbox-lint.json"), configText);
+	writeFileSync(join(root, "package.json"), JSON.stringify({ version }));
 	writeFileSync(join(root, ".gitignore"), ".boxbox/cache/\n");
 	git(root, ["init", "-q"]);
 	git(root, ["config", "user.email", "test@example.invalid"]);
@@ -140,6 +144,29 @@ function project(): string {
 	git(root, ["fetch", "-q", repository, config.checker.commit]);
 	return root;
 }
+
+test("a stale checker blocks verification even when no files changed", () => {
+	const root = project();
+	writeFileSync(join(root, "package.json"), JSON.stringify({ version: "99.0.0" }));
+	const report = runChanged(root, ["--base", "HEAD"]);
+	expect(report.status   ).toBe     ("error"                   ) ;
+	expect(report.errors[0]).toContain("99.0.0"                  ) ;
+	expect(report.errors[0]).toContain(config.checker.version    ) ;
+	expect(report.errors[0]).toContain(".github/boxbox-lint.json") ;
+});
+
+test("the committed package and pin win over local edits in target mode", () => {
+	const root     = project()                     ;
+	const manifest = join   (root, "package.json") ;
+	writeFileSync(manifest, JSON.stringify({ version: "99.0.0" }));
+	git(root, ["commit", "-qam", "Stale version"]);
+	writeFileSync(manifest, JSON.stringify({ version }));
+	writeFileSync(join(root, ".github/boxbox-lint.json"), "{}");
+	const report = runChanged(root, ["--base", "HEAD", "--target", "HEAD"]);
+	expect(report.status   ).toBe     ("error"               ) ;
+	expect(report.errors[0]).toContain("99.0.0"              ) ;
+	expect(report.errors[0]).toContain(config.checker.version) ;
+});
 
 test("the full harness blocks a spaced-path violation, passes its correction and preserves source bytes", () => {
 	const root = project()                    ;
@@ -221,6 +248,27 @@ test("local and CI commands fail then pass against identical commits, checker pi
 	expect(readFileSync(summary, "utf8")).toContain("BoxBox changed-file check: pass");
 }, 180_000);
 
+test("Git allows topic pushes but blocks a stale checker on main before transferring the update", () => {
+	const root   = project()                        ;
+	const remote = join   (scratch, "upstream.git") ;
+	git(root, ["init", "-q", "--bare", remote]);
+	git(root, ["push", "-q", remote, "HEAD:refs/heads/main"]);
+	const base = git(root, ["rev-parse", "HEAD"]).toString().trim();
+	mkdirSync(join(root, "development/harness"), { recursive: true });
+	for (const name of ["lint-changed.ts", "lint-changed-checker.ts", "lint-changed-git.ts"]) {
+		const file = join("development/harness", name);
+		copyFileSync(join(repository, file), join(root, file));
+	}
+	copyFileSync(join(repository, "development/hooks/pre-push"), join(root, ".git/hooks/pre-push"));
+	writeFileSync(join(root, "package.json"), JSON.stringify({ version: "99.0.0" }));
+	git(root, ["add", "development", "package.json"]);
+	git(root, ["commit", "-qm", "Stale checker"]);
+	git(root, ["push", "-q", remote, "HEAD:refs/heads/topic"]);
+
+	expect(() => git(root, ["push", "-q", remote, "HEAD:refs/heads/main"])).toThrow("99.0.0");
+	expect(git(remote, ["rev-parse", "main"]).toString().trim()).toBe(base);
+});
+
 test("immutable comparison reads target blobs even when the worktree differs, and rejects symlinks", () => {
 	const root = project()                                          ;
 	const base = git(root, ["rev-parse", "HEAD"]).toString().trim() ;
@@ -231,9 +279,9 @@ test("immutable comparison reads target blobs even when the worktree differs, an
 	const selected = selectChanges(root, { base, target: "HEAD" });
 	writeFileSync(join(root, "safe.py"), "print(2)\n");
 
-	expect(sourceBytes(root, selected, { path: "safe.py", status: "A" }).toString()).toBe   ("print(1)\n"      ) ;
-	expect(() => sourceBytes(root, selected, { path: "link.py", status: "A" })     ).toThrow("regular Git blob") ;
-	expect(() => safeFile(root, "link.py")                                         ).toThrow("Unsafe input"    ) ;
+	expect(sourceBytes(root, selected, "safe.py").toString()).toBe   ("print(1)\n"      ) ;
+	expect(() => sourceBytes(root, selected, "link.py")     ).toThrow("regular Git blob") ;
+	expect(() => safeFile(root, "link.py")                  ).toThrow("Unsafe input"    ) ;
 	mkdirSync(join(root, "real"));
 	writeFileSync(join(root, "real/file.py"), "print(1)\n");
 	symlinkSync("real", join(root, "alias"));
@@ -245,15 +293,30 @@ test("CI uses PR merge, main push before/after and candidate baseline without si
 	const env       = { GITHUB_SHA: "b".repeat(40), GITHUB_EVENT_PATH: eventPath, GITHUB_EVENT_NAME: "pull_request", GITHUB_REF: "refs/pull/1/merge" } ;
 	writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: "a".repeat(40) } } }));
 
-	expect(comparison(["--ci"], config, env)).toEqual({ base: "a".repeat(40), target: "b".repeat(40) });
-	expect(() => comparison(["--ci"], config, { ...env, GITHUB_REF: "refs/heads/topic" })).toThrow();
+	expect(comparison(["--ci"], env)).toEqual({ base: "a".repeat(40), target: "b".repeat(40) });
+	expect(() => comparison(["--ci"], { ...env, GITHUB_REF: "refs/heads/topic" })).toThrow();
 	writeFileSync(eventPath, JSON.stringify({ ref: "refs/heads/main", before: "a".repeat(40), after: "b".repeat(40) }));
-	expect(comparison(["--ci"], config, { ...env, GITHUB_EVENT_NAME: "push" })).toEqual({ base: "a".repeat(40), target: "b".repeat(40) });
-	expect(comparison(["--ci"], config, { ...env, GITHUB_EVENT_NAME: "workflow_dispatch" })).toEqual({ base: config.checker.commit, target: "b".repeat(40) });
+	expect(comparison(["--ci"], { ...env, GITHUB_EVENT_NAME: "push" })).toEqual({ base: "a".repeat(40), target: "b".repeat(40) });
 	writeFileSync(eventPath, JSON.stringify({ ref: "refs/heads/main", before: "0".repeat(40), after: "b".repeat(40) }));
-	expect(() => comparison(["--ci"], config, { ...env, GITHUB_EVENT_NAME: "push" })).toThrow();
-	expect(() => comparison(["--ci"], config, {})).toThrow();
-	expect(() => comparison(["--target", "HEAD"], config)).toThrow();
+	expect(() => comparison(["--ci"], { ...env, GITHUB_EVENT_NAME: "push" })).toThrow();
+	expect(() => comparison(["--ci"], {})).toThrow();
+	expect(() => comparison(["--target", "HEAD"])).toThrow();
+});
+
+test("a release checks the full range even when its checker was pinned late", () => {
+	const root      = project()                          ;
+	const eventPath = join   (scratch, "candidate.json") ;
+	writeFileSync(eventPath, "{}");
+	const base = git(root, ["rev-parse", "HEAD"]).toString().trim();
+	git(root, ["commit", "--allow-empty", "-qm", "Checker candidate"]);
+	const commit = git(root, ["rev-parse", "HEAD"]).toString().trim()                                           ;
+	const env    = { GITHUB_SHA: commit, GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_EVENT_PATH: eventPath } ;
+
+	expect(() => comparison(["--ci"], env, root)).toThrow("Missing release tags");
+	git(root, ["tag", "v0.2.7", base]);
+	git(root, ["tag", "v0.3.0-rc.1", commit]);
+	git(root, ["tag", "v" + version, commit]);
+	expect(comparison(["--ci"], env, root)).toEqual({ base, target: commit });
 });
 
 test("the required workflow keeps functional gates and uploads lint evidence on failure", () => {

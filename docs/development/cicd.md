@@ -43,11 +43,21 @@ run. No workflow runs with `pull_request_target` or publishing secrets.
 
 The required `plugin-contract` jobs also run `bun run lint:changed -- --ci`, independently of the functional checks.
 The same development harness runs locally as `bun run lint:changed`. It builds the public `check --file … --json`
-entry from the source commit and version in `.github/boxbox-lint.json`: initially `v0.2.5`,
-`9a0406e27fb43241d71f9e5a8815da7e4301e1b1`. The public CLI is unchanged. No AI model or published BoxBox npm
-package is involved. The pinned Git tree is extracted into a fresh cache workspace and built with its frozen lockfile;
-the source version and built CLI version must agree. Updating the baseline or its workflow requires human review.
-Changes to the current engine do not change the lint baseline; ordinary regression tests verify the changed engine.
+entry from the reviewed commit in `.github/boxbox-lint.json`. The package version, pin, source manifest and built
+CLI version must agree, even with zero changed files. A disposable detached checkout keeps the build's Git metadata
+independent of the calling repository. The public CLI and npm installation are unaffected.
+
+Before a version bump reaches main, commit the release source and version on a topic branch. In a second commit,
+set the checker version and full SHA to that reviewed source commit. The pin cannot refer to its own commit.
+Review the baseline and workflow changes with a maintainer. Run the checks below on the combined branch before
+merging, and retain the source commit in main history so a fresh checkout can build it. Avoid squash merges that
+discard the pinned commit.
+
+For local protection, install `development/hooks/pre-push` as the executable Git pre-push hook. In a default
+checkout with no existing hook, use `cp -n development/hooks/pre-push "$(git rev-parse --git-path hooks/pre-push)"`.
+If a hook exists, integrate both checks without overwriting it. The hook verifies proposed updates to an existing
+`main` against the remote SHA supplied by Git. Fetch missing history first. Other branches remain available for
+preparing a release. Local hooks are per checkout and can be bypassed. Required CI checks still apply.
 
 ```bash
 bun run lint:changed
@@ -59,7 +69,8 @@ The local default base is the merge base of `origin/main` and `HEAD`. Local mode
 unstaged changes, and nonignored untracked files. `--base` replaces that base explicitly. `--target` selects an immutable
 Git comparison and reads the target's blobs, ignoring local edits. CI fetches full history: pull requests compare the
 event base SHA with GitHub's merge commit, and `main` pushes compare the event's before/after SHAs. Candidate calls
-without a PR comparison use the pinned checker commit as their base. Missing history or event metadata fails closed.
+without a PR comparison use the highest earlier stable version tag reachable from the target. This keeps
+changes made before a late checker pin in scope. Missing release tags, history or event metadata fail closed.
 
 The harness checks **whole changed files**, including pre-existing violations: `.ts`, `.tsx`, `.mts`, `.cts`, `.py`,
 `.json`, `.yaml` and `.yml`. Renames use the new path; deletions are recorded without inspection. Explicit exclusions in

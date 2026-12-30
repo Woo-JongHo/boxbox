@@ -1,17 +1,17 @@
 import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
-import { extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import      { extname, isAbsolute, join, relative, resolve, sep } from "node:path"                 ;
 
 import { checkerEnvironment, invoke, judge, lintConfig, prepareChecker, sha256 } from "./lint-changed-checker.ts";
-import type { Invocation, Judgment, LintConfig } from "./lint-changed-checker.ts";
-import { git, selectChanges } from "./lint-changed-git.ts";
-import type { Change, Selection } from "./lint-changed-git.ts";
+import type { Invocation, Judgment } from "./lint-changed-checker.ts" ;
+import      { git, selectChanges   } from "./lint-changed-git.ts"     ;
+import type { Change, Selection    } from "./lint-changed-git.ts"     ;
 
 export function languageOf(file: string): string | undefined {
 	const extension = extname(file).toLowerCase();
 	if ([".ts", ".tsx", ".mts", ".cts"].includes(extension)) return "typescript";
-	if (extension === ".py")                                 return "python";
-	if (extension === ".json")                               return "json";
-	if ([".yml", ".yaml"].includes(extension))               return "yaml";
+	if (extension === ".py"                                ) return "python";
+	if (extension === ".json"                              ) return "json";
+	if ([".yml", ".yaml"].includes(extension)              ) return "yaml";
 	return undefined;
 }
 
@@ -41,14 +41,14 @@ function cacheDirectory(root: string): string {
 	return directory;
 }
 
-export function sourceBytes(root: string, selection: Selection, change: Change): Buffer {
-	if (selection.mode === "local") return safeFile(root, change.path);
-	const entry = git(root, ["ls-tree", "-z", selection.target, "--", `:(literal)${change.path}`]).toString();
-	if (!/^100(?:644|755) blob [a-f0-9]{40}\t/.test(entry) || entry.split("\0").filter(Boolean).length !== 1) throw new Error(`Target is not a regular Git blob: ${JSON.stringify(change.path)}`);
-	return git(root, ["show", `${selection.target}:${change.path}`]);
+export function sourceBytes(root: string, selection: Pick<Selection, "mode" | "target">, path: string): Buffer {
+	if (selection.mode === "local") return safeFile(root, path);
+	const entry = git(root, ["ls-tree", "-z", selection.target, "--", `:(literal)${path}`]).toString();
+	if (!/^100(?:644|755) blob [a-f0-9]{40}\t/.test(entry) || entry.split("\0").filter(Boolean).length !== 1) throw new Error(`Target is not a regular Git blob: ${JSON.stringify(path)}`);
+	return git(root, ["show", `${selection.target}:${path}`]);
 }
 
-export function comparison(args: readonly string[], config: LintConfig, env: NodeJS.ProcessEnv = process.env): { base?: string; target?: string } {
+export function comparison(args: readonly string[], env: NodeJS.ProcessEnv = process.env, root = process.cwd()): { base?: string; target?: string } {
 	if (args.length === 1 && args[0] === "--ci") {
 		if (!env.GITHUB_SHA || !env.GITHUB_EVENT_PATH) throw new Error("CI commit/event metadata is missing");
 		const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
@@ -61,7 +61,16 @@ export function comparison(args: readonly string[], config: LintConfig, env: Nod
 			return { base: event.before, target: event.after };
 		}
 		if (!["workflow_dispatch", "workflow_call", "push"].includes(env.GITHUB_EVENT_NAME ?? "")) throw new Error("Unsupported CI comparison event");
-		return { base: config.checker.commit, target: env.GITHUB_SHA };
+		// A reviewed checker can be a late candidate commit. Keep the whole release in scope.
+		const target = env.GITHUB_SHA;
+		if (!/^[a-f0-9]{40}$/.test(target)) throw new Error("Invalid candidate commit");
+		const version = JSON.parse(sourceBytes(root, { mode: "commits", target }, "package.json").toString()).version ;
+		const tags    = git(root, ["tag", "--merged", target, "--sort=-version:refname"]).toString().split("\n")      ;
+		const release = tags.find(tag => /^v\d+\.\d+\.\d+$/.test(tag) && Bun.semver.order(tag.slice(1), version) < 0) ;
+		if (!release) throw new Error("Missing release tags before " + version);
+		const base = git(root, ["rev-parse", `refs/tags/${release}^{commit}`]).toString().trim();
+		if (base === target) throw new Error("The previous release resolves to the candidate commit");
+		return { base, target };
 	}
 	const options: { base?: string; target?: string } = {};
 	for (let index = 0; index < args.length; index += 2) {
@@ -135,13 +144,14 @@ export function runChanged(root: string, args: readonly string[]): LintReport {
 	const run                = mkdtempSync(join(cache, "run-"))                                                                                                           ;
 	const report: LintReport = { schemaVersion: 1, status: "error", files: [], errors: [], counts: { targets: 0, excluded: 0, deleted: 0, noGroups: 0, unsupported: 0 } } ;
 	try {
-		const raw    = safeFile(root, ".github/boxbox-lint.json").toString("utf8") ;
-		const config = lintConfig(raw)                                             ;
-		report.checker = config.checker;
-		report.configSha256 = sha256(raw);
-		const selection = selectChanges(root, comparison(args, config));
+		const selection = selectChanges(root, comparison(args, process.env, root));
 		report.selection = selection;
 		if (args.includes("--ci") && git(root, ["rev-parse", "HEAD"]).toString().trim() !== selection.target) throw new Error("CI checkout does not match its target commit");
+		const read   = (path: string) => sourceBytes(root, selection, path).toString("utf8") ;
+		const raw    = read(".github/boxbox-lint.json")                                      ;
+		const config = lintConfig(raw, JSON.parse(read("package.json")).version)             ;
+		report.checker = config.checker;
+		report.configSha256 = sha256(raw);
 		const targets: Change[] = [];
 		for (const change of selection.changes) {
 			const excluded = config.exclude.find(pattern => new Bun.Glob(pattern).match(change.path))                                                    ;
@@ -158,18 +168,18 @@ export function runChanged(root: string, args: readonly string[]): LintReport {
 		for (const [index, change] of targets.entries()) {
 			const record = report.files.find(file => file.path === change.path)!;
 			try {
-				const bytes = sourceBytes(root, selection, change);
+				const bytes = sourceBytes(root, selection, change.path);
 				record.beforeSha256 = sha256(bytes);
 				const inputRoot = join(run, `input-${index}`)    ;
 				const file      = `input${extname(change.path)}` ;
 				mkdirSync(inputRoot);
 				writeFileSync(join(inputRoot, file), bytes, { flag: "wx" });
 				const result = invoke("node", [checker.entry, "check", "--file", file, "--json"], inputRoot, checkerEnvironment(run));
-				record.process     = result                                        ;
-				record.inspection  = judge(result, file, languageOf(change.path)!) ;
-				record.status      = record.inspection.status                      ;
-				record.detail      = record.inspection.detail                      ;
-				record.afterSha256 = sha256(sourceBytes(root, selection, change))  ;
+				record.process     = result                                            ;
+				record.inspection  = judge(result, file, languageOf(change.path)!)     ;
+				record.status      = record.inspection.status                          ;
+				record.detail      = record.inspection.detail                          ;
+				record.afterSha256 = sha256(sourceBytes(root, selection, change.path)) ;
 				if (record.beforeSha256 !== record.afterSha256 || record.beforeSha256 !== sha256(safeFile(inputRoot, file))) throw new Error("Input bytes changed during inspection");
 				if (record.inspection.noGroups) report.counts.noGroups += 1;
 				report.counts.unsupported += record.inspection.unsupported.length;
@@ -183,7 +193,7 @@ export function runChanged(root: string, args: readonly string[]): LintReport {
 			const record = report.files.find(file => file.path === change.path)!;
 			if (!record.beforeSha256) continue;
 			try {
-				record.afterSha256 = sha256(sourceBytes(root, selection, change));
+				record.afterSha256 = sha256(sourceBytes(root, selection, change.path));
 				if (record.afterSha256 !== record.beforeSha256) throw new Error("Source changed during the lint run");
 			} catch (error) { record.status = "error"; record.detail = String(error); }
 		}
