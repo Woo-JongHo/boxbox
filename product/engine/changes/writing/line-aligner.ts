@@ -1,31 +1,33 @@
+import { comparePythonStructure } from "@/engine/languages/python/06_verify/structure.ts";
 /**
- * CLI shared by the TypeScript and Python grouping and alignment entrypoints.
+ * CLI for the line-based grouping and alignment entrypoints.
  * Usage: <language-aligner> --file <target file>... [--write] [--min-rows 3] [--explain <line>] [--json]
  *        <language-grouper> --file <target file>... [--min-rows 3]
  * Fails with exit code 1 when anything is misaligned and --write is absent. --json prints the shared versioned
  * result (result-json.ts) instead of the text report.
  */
-import      { writeFileSync                        } from "node:fs"                                            ;
-import      { relative, resolve                    } from "node:path"                                          ;
-import      { compareParse, comparePythonStructure } from "@/engine/changes/preservation/parse-check.ts"       ;
-import      { updateFileAtomicallySync             } from "@/engine/pipeline/09_apply.ts"                      ;
-import      { alignSource                          } from "@/engine/inspection/planning/table-engine.ts"       ;
+import      { readFileSync                         } from "node:fs"                                              ;
+import      { relative, resolve                    } from "node:path"                                            ;
+import      { compareParse                         } from "@/engine/languages/python/02_parse/diagnostics.ts"    ;
+import      { PipelineSafetyError                  } from "@/engine/results/recovery.ts"                         ;
+import      { updateFileAtomicallySync, writeStage } from "@/engine/pipeline/07_apply.ts"                        ;
+import      { alignSource                          } from "@/engine/inspection/planning/table-engine.ts"         ;
 import type {
               AlignOptions                       ,
               AlignResult                        ,
               DetectedTable                      ,
               LineProfiler                       ,
                                                    } from "@/engine/inspection/planning/table-engine.ts"       ;
-import      { envelope                             } from "@/engine/contracts/file-result.ts"                  ;
+import      { envelope                             } from "@/engine/contracts/file-result.ts"                    ;
 import      {
               alignOnly                          ,
               decodeSource                       ,
               invalidSourceRun                   ,
               toFileResult
-                                                   } from "@/engine/inspection/grouping/line-inspection.ts"    ;
-import type { FileRun, AlignSettings               } from "@/engine/inspection/grouping/line-inspection.ts"    ;
-import type { FileResult,                          } from "@/engine/contracts/file-result.ts"                  ;
-import      { PythonSourceSyntaxError              } from "@/engine/languages/python/core/07_string-ranges.ts" ;
+                                                   } from "@/engine/languages/python/03_detect/inspection.ts"    ;
+import type { FileRun, AlignSettings               } from "@/engine/languages/python/03_detect/inspection.ts"    ;
+import type { FileResult,                          } from "@/engine/contracts/file-result.ts"                    ;
+import      { PythonSourceSyntaxError              } from "@/engine/languages/python/06_verify/string-ranges.ts" ;
 
 /** Re-exported so CodeSyntax can also be imported from this module. */
 export type { CodeSyntax } from "@/engine/inspection/grouping/code-text.ts";
@@ -113,27 +115,43 @@ interface FileReport {
 	readonly failed  : boolean           ;
 }
 
+function alignStage(aligner: LineProfiler, working: string, settings: AlignSettings, initial: Buffer): FileRun {
+	const source = decodeSource(aligner, initial);
+	let result: AlignResult;
+	try {
+		result = alignSource(source, aligner, { ...settings, apply: true });
+	} catch (error) {
+		if (aligner.language !== "python" || !(error instanceof PythonSourceSyntaxError)) throw error;
+		return invalidSourceRun(source);
+	}
+	if (result.misaligned === 0) return { source, result, parsed: { status: "not-run", tool: "" }, parseLines: [] };
+
+	const parse = verifyLineOutput(aligner.language, source, result.output);
+	if (parse.status === "ok") writeStage(working, initial, result.output);
+	return {
+		source, result,
+		parsed     : { status: parse.status, tool: parse.tool },
+		parseLines : [`  parse=${parse.status} tool=${parse.tool}${parse.delta.map(line => `\n    ${line}`).join("")}`],
+	};
+}
+
+function verifyLineOutput(language: string, before: string, after: string) {
+	const diagnostics = compareParse(language, before, after);
+	return language === "python" && diagnostics.status === "ok" ? comparePythonStructure(before, after) : diagnostics;
+}
+
+/** Use approved edits from this cycle. Never reuse the independent parser and AST checks. */
+export function writePythonStage(file: string, before: string, output: string): void {
+	if (before === output) return;
+	const parse = verifyLineOutput("python", before, output);
+	if (parse.status !== "ok") throw new PipelineSafetyError(`BoxBox alignment failed: parse=${parse.status} tool=${parse.tool}${parse.delta.map(line => `\n    ${line}`).join("")}\n`);
+	writeStage(file, before, output);
+}
+
 function alignAndWrite(aligner: LineProfiler, absolute: string, settings: AlignSettings): FileRun {
 	let run!: FileRun;
 	updateFileAtomicallySync(absolute, ({ initial, working }) => {
-		const source = decodeSource(aligner, initial);
-		let result: AlignResult;
-		try {
-			result = alignSource(source, aligner, { ...settings, apply: true });
-		} catch (error) {
-			if (aligner.language !== "python" || !(error instanceof PythonSourceSyntaxError)) throw error;
-			run = invalidSourceRun(source);
-			return;
-		}
-		run = { source, result, parsed: { status: "not-run", tool: "" }, parseLines: [] };
-		if (result.misaligned === 0) return;
-		// Even after the working copy is verified, the helper rechecks the original identity and bytes right before commit.
-		const diagnostics = compareParse(aligner.language, source, result.output);
-		const parse = aligner.language === "python" && diagnostics.status === "ok"
-			? comparePythonStructure(source, result.output)
-			: diagnostics;
-		run = { source, result, parsed: { status: parse.status, tool: parse.tool }, parseLines: [`  parse=${parse.status} tool=${parse.tool}${parse.delta.map(line => `\n    ${line}`).join("")}`] };
-		if (parse.status !== "changed") writeFileSync(working, result.output);
+		run = alignStage(aligner, working, settings, initial);
 	});
 	return run;
 }

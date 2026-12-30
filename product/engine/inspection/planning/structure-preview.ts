@@ -3,7 +3,7 @@ import      { reviewStructure         } from "@/engine/inspection/planning/struc
 import      { readFileSync            } from "node:fs"                                               ;
 import { isArrowFunction, isBlock, isIfStatement } from "typescript/unstable/ast";
 import type { Block, Node, SourceFile } from "typescript/unstable/ast"                               ;
-import { loadSourceFile, repositoryFile, syntacticDiagnostics, withTypeScriptInspection } from "@/engine/languages/typescript/core/15_load-source-file.ts";
+import { loadSourceFile, repositoryFile, syntacticDiagnostics, withTypeScriptInspection } from "@/engine/languages/typescript/02_parse/load-source-file.ts";
 import      { structurePreferences    } from "@/engine/inspection/planning/structure-preferences.ts" ;
 
 type Preferences = Awaited<ReturnType<typeof structurePreferences>>;
@@ -22,10 +22,10 @@ function indentationUnit(source: SourceFile): string | undefined {
 	function collect(node: Node) {
 		if (node === source || isBlock(node)) {
 			for (const statement of (isBlock(node) ? node : source).statements) {
-				const start  = statement.getStart(source)                       ;
-				const line   = source.getLineAndCharacterOfPosition(start).line ;
-				const offset = source.getPositionOfLineAndCharacter(line, 0)    ;
-				const prefix = source.text.slice(offset, start)                 ;
+				const start  = statement.getStart(source);
+				const line   = source.getLineAndCharacterOfPosition(start).line;
+				const offset = source.getPositionOfLineAndCharacter(line, 0);
+				const prefix = source.text.slice(offset, start);
 				if (/^[ \t]+$/u.test(prefix)) units.add(prefix);
 			}
 		}
@@ -45,13 +45,13 @@ function indentationUnit(source: SourceFile): string | undefined {
 function expansion(source: SourceFile, block: Block, rule: "if-block" | "arrow-block", unit: string): Suggestion | undefined {
 	if (block.statements.length < 2)                                                                                         return;
 
-	const text     = source.text                                                         ;
-	const start    = block.getStart(source)                                              ;
-	const end      = block.getEnd()                                                      ;
-	const position = source.getLineAndCharacterOfPosition(start)                         ;
-	const offset   = source.getPositionOfLineAndCharacter(position.line, 0)              ;
-	const next     = text.indexOf("\n", end)                                             ;
-	const row      = text.slice(offset, next < 0 ? undefined : next).replace(/\r$/u, "") ;
+	const text     = source.text;
+	const start    = block.getStart(source);
+	const end      = block.getEnd();
+	const position = source.getLineAndCharacterOfPosition(start);
+	const offset   = source.getPositionOfLineAndCharacter(position.line, 0);
+	const next     = text.indexOf("\n", end);
+	const row      = text.slice(offset, next < 0 ? undefined : next).replace(/\r$/u, "");
 	if (/[\r\n\u2028\u2029]|\/\/|\/\*/u.test(row))                                                                           return;
 
 	const indent = /^[\t ]*/u.exec(row)![0] ;
@@ -78,8 +78,8 @@ export function suggestBlocks(source: SourceFile, preferences: Preferences): Sug
 	const unit = indentationUnit(source);
 	if (!unit) return [];
 
-	const keep        = preferences.semantics === 2 ? pairedBlocks(source) : undefined ;
-	const suggestions = new Map<number, Suggestion | undefined>()                      ;
+	const keep        = preferences.semantics === 2 ? pairedBlocks(source) : undefined;
+	const suggestions = new Map<number, Suggestion | undefined>();
 	const visit = (node: Node): void => {
 		if (isIfStatement(node) && !node.elseStatement && isBlock(node.thenStatement)) {
 			consider(node.thenStatement, "if-block");

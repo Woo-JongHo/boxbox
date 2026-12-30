@@ -20,7 +20,7 @@ that earlier audit's coverage.
 | `boxbox format --file <file> --dry-run --json` | Five-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
 | `boxbox format --file <file> --json` | Five-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
 | `boxbox check` / `format` with repeated `--file` or `--directory` | Bounded multiple-file selection across supported languages | Per-file results and aggregate exit status; format is atomic per file | A project-wide transaction or per-group approval |
-| TypeScript `product/engine/languages/typescript/tools/07_align-tables.ts` and Python `product/engine/languages/python/tools/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
+| TypeScript `product/engine/tools/typescript/07_align-tables.ts` and Python `product/engine/tools/python/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
 
 The dated DOC1 audit reproduced an invalid no-table Python file that passed the old Check path; invalid TypeScript
 was not probed. READINESS1 closed that gap by running read-only syntax validation before inspection and returning a
@@ -53,10 +53,10 @@ lookup identities. It does not read or create the target. Its response explicitl
 reports `verification: "not-run"` and `writeAuthorized: false`. See
 [authoring-guide.ts](../../product/engine/rules/registry/authoring-guide.ts).
 
-The file inspector checks syntax and dispatches to each adapter's `03_detect.ts`. TypeScript and Python keep
+The file inspector validates the captured text, calls the adapter's `detect` and checks that the source still matches. TypeScript and Python keep
 their import, early-return, and variable declaration or assignment detectors in
 syntax categories such as `imports/` and `control-flow/`. TypeScript reuses the AST from syntax validation
-and uses the same [check order](../../product/engine/languages/typescript/core/check-order.ts) for inspection,
+and uses the same [check order](../../product/engine/languages/typescript/03_detect/check-order.ts) for inspection,
 alignment and measurement. Python shares one AST and token analysis among
 its detectors. The table utilities share display-width calculation, including tab stops.
 Each code adapter selects its own rows, groups, and syntax
@@ -69,7 +69,7 @@ namespace imports can share the section, while comments and intervening code sep
 for same-line spacing differences and `SUGGEST` when a compact list needs a vertical layout or inline type specifiers
 need a separate declaration. Sections requiring changes to existing multiline rows are deferred. Import findings
 enter the public read path as diagnostics. See
-[Import declarations](../../product/engine/languages/typescript/imports/declarations.ts).
+[Import declarations](../../product/engine/languages/typescript/03_detect/imports/declarations.ts).
 
 Python prepares one document-local CPython `ast`/`tokenize` analysis before its profile feeds the shared line planner. Container ownership
 constrains rows, and formatted strings remain opaque original-source slices. AST UTF-8 byte columns and tokenizer
@@ -87,18 +87,24 @@ parsing, candidate extraction and preservation logic. They emit
 
 ### Current public write path
 
-[runFormatPipeline](../../product/engine/changes/writing/apply.ts) performs the following sequence:
+[runFormatPipeline](../../product/engine/pipeline/run.ts) performs the following sequence:
 
 1. Resolve the real root and target; validate formatter settings; snapshot configuration/approval provenance.
-2. Enter [updateFileAtomically](../../product/engine/pipeline/09_apply.ts), which creates a working copy and checks target identity.
-3. Run the configured formatter on the copy if present; reject timeout, failure or executable drift.
+2. Enter [updateFileAtomically](../../product/engine/pipeline/07_apply.ts), which creates a working copy and checks target identity.
+3. Require lossless UTF-8 before formatting and after any formatter. TypeScript and Python writes refuse a BOM.
+   Python also refuses lone carriage returns. Reject formatter timeout, failure, linked outputs and executable drift.
 4. Assert syntactic acceptance of the formatter/standalone output.
 5. Inspect candidate groups and verify approval proof for every `PASS`/`FIXABLE` group; refuse if any group is
    `REFUSE`, none is a candidate, or any candidate lacks verified approval. `SUGGEST` groups are not approval-evaluated
    and do not themselves block formatting.
-6. Run the language writer on the copy, including its preservation and parser-comparison gates.
+6. Confirm the working bytes still match the inspection. Materialize the approved Python table edits
+   or reuse the analyzed document output. For Python, compare diagnostics and AST structure independently
+   before staging changed text. TypeScript retains its own bounded passes, parser and layout checks.
 7. Repeat the entire formatter/parse/approval/alignment cycle; require byte equality with the first output.
-8. Recheck provenance. For dry-run, restore initial bytes in the copy. Otherwise replace the original once after identity/conflict checks.
+8. Recheck provenance. For dry-run, restore initial bytes in the copy. Otherwise recheck the candidate and original.
+   Publish a separate same-directory copy of the verified bytes to keep open formatter descriptors off the target.
+   Write locks use an exclusive hard link on the same volume to publish a complete owner marker and recover only a recognized marker with a confirmed absent PID.
+   Filesystems without hard links fail closed. Unknown lock entries are left untouched. A crash can leave private staging files.
 9. Return formatter changes, BoxBox changes, the final original-versus-canonical difference, approvals, fixed-point status and whether a write occurred.
 
 Repeated `--file` selections and `--directory` traversal use the same per-file pipeline. Selection is resolved before
@@ -106,7 +112,7 @@ execution, and results retain completed writes and later errors. There is no pro
 writer. The atomic replacement helper does not make all databases transactional. See [storage.md](storage.md).
 
 `align` uses this pipeline with `alignmentOnly: true` and no formatter. The pipeline rejects a supplied formatter
-before execution. After the first cycle, [08_verify.ts](../../product/engine/pipeline/08_verify.ts) compares
+before execution. After the first cycle, [06_verify.ts](../../product/engine/pipeline/06_verify.ts) compares
 the original and proposed bytes: UTF-8 round-trip, physical line separators, BOM, indentation, trailing whitespace,
 non-whitespace content and language-specific token/protected-text preservation. A broader proposal is refused.
 Dry-run records changed lines as `{line, before, after}` before restoring the working copy. The second cycle and
@@ -143,7 +149,7 @@ inspection time. The receipt's checked-file count includes reused results.
 | YAML | Guarded structured adapter, YAML 1.2 core | `yaml@2.9.1` strict parse | Engine support; no default approved write rule |
 | CSS | PostCSS declaration adapter | PostCSS syntax diagnostics and horizontal gap preservation | Engine support; project approval required |
 
-Exact commands and diagnostic normalization are owned by [parse-check.ts](../../product/engine/changes/preservation/parse-check.ts).
+Exact commands and diagnostic normalization are owned by [diagnostics.ts](../../product/engine/languages/python/02_parse/diagnostics.ts).
 Python syntax and diagnostic comparison send source over stdin to isolated CPython rather than creating temporary
 source files. This keeps Python source inspection (`check --source`) usable in a read-only host sandbox. Configured
 canonical Check and the format pipeline still stage candidates in temporary files and need working-copy write permission.

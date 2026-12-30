@@ -46,7 +46,7 @@ import      {
               detectFormatters            ,
               formatterWarning
                                             } from "@/engine/operations/formatter-detection.ts"                      ;
-import type { FormatPipelineResult          } from "@/engine/changes/writing/apply.ts"                                       ;
+import type { FormatPipelineResult          } from "@/engine/pipeline/run.ts"                                       ;
 import      {
               approvalDelivery            ,
               registerApproval
@@ -60,8 +60,8 @@ import      {
               initializeProjectConfig     ,
               resolveConfig
                                             } from "@/engine/operations/config.ts"                                   ;
-import type { PublicLanguage                } from "@/engine/operations/config.ts"                                   ;
-import      { PYTHON_AXIS_NOTES             } from "@/engine/languages/python/core/08_kind-vocabulary.ts" ;
+import type { PublicLanguage                } from "@/engine/contracts/language.ts"                                   ;
+import      { PYTHON_AXIS_NOTES             } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
 import      { guardedRun, guardStatus       } from "@/engine/workflow/guarded-run.ts"                                ;
 
 export const CLI_VERSION = "0.3.0";

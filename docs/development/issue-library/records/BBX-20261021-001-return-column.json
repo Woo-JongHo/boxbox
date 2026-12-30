@@ -72,7 +72,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/languages/typescript/core/13_grid-kinds.ts",
+      "path": "product/engine/languages/typescript/03_detect/grid-kinds.ts",
       "note": "Return-guard detection and region construction."
     },
     {

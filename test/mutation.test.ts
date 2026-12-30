@@ -12,14 +12,14 @@ import      {
                                               } from "node:fs"                                                     ;
 import      { join, relative                  } from "node:path"                                                   ;
 import      { fileURLToPath                   } from "node:url"                                                    ;
-import      { preservesTokens                 } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { preservesTokens                 } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import      { describe, expect, test          } from "bun:test"                                                    ;
-import      { compareParse, syntaxDiagnostics } from "@/engine/changes/preservation/parse-check.ts"                ;
+import      { compareParse, syntaxDiagnostics } from "@/engine/languages/python/02_parse/diagnostics.ts"                ;
 import      { changedLines                    } from "@/engine/changes/preservation/preservation.ts"               ;
 import      { alignSource                     } from "@/engine/inspection/planning/table-engine.ts"                ;
 import type { CodeSyntax, LineProfiler        } from "@/engine/inspection/planning/table-engine.ts"                ;
-import      { PYTHON_ALIGNER                  } from "@/engine/languages/python/core/03_profile.ts"                ;
-import      { PythonSourceSyntaxError         } from "@/engine/languages/python/core/07_string-ranges.ts"          ;
+import      { PYTHON_ALIGNER                  } from "@/engine/languages/python/04_plan/profile.ts"                ;
+import      { PythonSourceSyntaxError         } from "@/engine/languages/python/06_verify/string-ranges.ts"          ;
 import      { minimize, mutate                } from "./mutator.ts"                                                ;
 
 const VARIANTS     = Number       (process.env.BOXBOX_MUTATIONS ?? 1000         ) ;
@@ -131,7 +131,7 @@ describe("mutation invariants", () => {
 describe("mutation invariants (TypeScript aligner)", () => {
 	const TS_VARIANTS = Number(process.env.BOXBOX_TS_MUTATIONS ?? 5)                                     ;
 	const root        = fileURLToPath(new URL("..", import.meta.url))                                    ;
-	const script      = `${root}product/engine/languages/typescript/tools/07_align-tables.ts` ;
+	const script      = `${root}product/engine/tools/typescript/07_align-tables.ts` ;
 	const source      = readFileSync(`${FIXTURES}table-kinds.ts`, "utf8")                                ;
 
 	test(`${TS_VARIANTS} variants keep the token stream, refuse nothing, parse alike and are idempotent`, () => {

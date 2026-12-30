@@ -10,8 +10,8 @@ import      {
               UNITS
                                                     } from "@/engine/inspection/grouping/grammar-ids.ts"         ;
 import      { patternOf, surfaceOf, validateSurface } from "@/engine/inspection/grouping/surface.ts"             ;
-import      { PYTHON_ALIGNER                        } from "@/engine/languages/python/core/03_profile.ts"        ;
-import      { KIND_AXES                             } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
+import      { PYTHON_ALIGNER                        } from "@/engine/languages/python/04_plan/profile.ts"        ;
+import      { KIND_AXES                             } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 const ROOT    = join        (import.meta.dir, ".."                                    ) ;
 const GRAMMAR = readFileSync(join(ROOT, "product/rules/references/grammar.md"), "utf8") ;

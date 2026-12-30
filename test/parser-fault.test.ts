@@ -10,12 +10,12 @@ import      {
                                                           } from "node:fs"                                      ;
 import      { tmpdir                                      } from "node:os"                                      ;
 import      { join, resolve                               } from "node:path"                                    ;
-import      { parserAvailable                             } from "@/engine/changes/preservation/parse-check.ts" ;
+import      { parserAvailable                             } from "@/engine/languages/python/02_parse/diagnostics.ts" ;
 
 const ROOT   = resolve(import.meta.dir, "..")                                                    ;
 const BUN    = process.execPath                                                                  ;
-const SCRIPT = join(ROOT, "product/engine/languages/python/tools/02_align-tables.ts") ;
-const MODULE = join(ROOT, "product/engine/changes/preservation/parse-check.ts")                            ;
+const SCRIPT = join(ROOT, "product/engine/tools/python/02_align-tables.ts") ;
+const MODULE = join(ROOT, "product/engine/languages/python/02_parse/diagnostics.ts")                            ;
 const SOURCE = readFileSync(join(ROOT, "test/fixtures/python/tables.py"), "utf8")                ;
 
 let scratch = "";

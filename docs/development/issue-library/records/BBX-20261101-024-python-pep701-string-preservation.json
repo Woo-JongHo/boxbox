@@ -135,12 +135,12 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/pipeline/08_verify.ts",
+      "path": "product/engine/pipeline/06_verify.ts",
       "note": "Preservation gate relies on masked source comparisons."
     },
     {
       "kind": "code",
-      "path": "product/engine/languages/python/core/03_profile.ts",
+      "path": "product/engine/languages/python/04_plan/profile.ts",
       "note": "Python assignment profile that receives the misclassified rows."
     },
     {

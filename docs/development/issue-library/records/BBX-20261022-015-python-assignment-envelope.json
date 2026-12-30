@@ -87,7 +87,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/languages/python/core/03_profile.ts",
+      "path": "product/engine/languages/python/04_plan/profile.ts",
       "note": "Scalar-call and ordinary assignment recognition."
     },
     {

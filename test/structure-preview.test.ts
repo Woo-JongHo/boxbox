@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import      { join                    } from "node:path"                                                      ;
 import      { tmpdir                  } from "node:os"                                                        ;
 import      { previewStructure        } from "@/engine/inspection/planning/structure-preview.ts"              ;
-import      { compareTypeScriptLayout } from "@/engine/languages/typescript/core/17_layout-preservation.ts" ;
+import      { compareTypeScriptLayout } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
 
 let root: string;
 const previous = process.env.XDG_CONFIG_HOME;
@@ -22,8 +22,8 @@ afterEach(() => {
 async function inspect(text: string) {
 	const file = join(root, "input.ts");
 	writeFileSync(file, text);
-	const files  = readdirSync(root)                        ;
-	const result = await previewStructure(root, "input.ts") ;
+	const files  = readdirSync(root);
+	const result = await previewStructure(root, "input.ts");
 	expect(readFileSync(file, "utf8")).toBe(text);
 	expect(readdirSync(root)).toEqual(files);
 	return result.suggestions;
@@ -87,10 +87,10 @@ test("aligned imports do not change block indentation", async () => {
 });
 
 test("paired guards and callback registrations keep their common structure", async () => {
-	const guards = "for (;;) {\n  if (!x) { record(); continue; }\n  if (done) continue;\n}" ;
-	const open   = 'bus.on("open", () => { clear(timer); start(); });'                       ;
-	const close  = 'bus.on("close", () => { clear(timer); stop(); });'                       ;
-	const text   = [guards, open, close].join("\n")                                          ;
+	const guards = "for (;;) {\n  if (!x) { record(); continue; }\n  if (done) continue;\n}";
+	const open   = 'bus.on("open", () => { clear(timer); start(); });';
+	const close  = 'bus.on("close", () => { clear(timer); stop(); });';
+	const text   = [guards, open, close].join("\n");
 	expect(await inspect(text)                                                            ).toEqual     ([]) ;
 	expect(await inspect(text.replace("if (done) continue;", "if (done) break;"))         ).toHaveLength(1 ) ;
 	expect(await inspect([open, "", close].join("\n"))                                    ).toHaveLength(2 ) ;
@@ -102,16 +102,16 @@ test("paired guards and callback registrations keep their common structure", asy
 });
 
 test("a nested branch breaks the apparent symmetry", async () => {
-	const guards = "for (;;) {\n  if (!x) { if (pending) record(); continue; }\n  if (done) continue;\n}" ;
-	const open   = 'bus.on("open", () => { clear(timer); start(); });'                                    ;
-	const close  = 'bus.on("close", () => { clear(timer); if (bad) fail(); else stop(); });'              ;
-	const edits  = await inspect([guards, open, close].join("\n"))                                        ;
+	const guards = "for (;;) {\n  if (!x) { if (pending) record(); continue; }\n  if (done) continue;\n}";
+	const open   = 'bus.on("open", () => { clear(timer); start(); });';
+	const close  = 'bus.on("close", () => { clear(timer); if (bad) fail(); else stop(); });';
+	const edits  = await inspect([guards, open, close].join("\n"));
 	expect(edits.map(edit => edit.line)).toEqual([2, 5, 6]);
 });
 
 test("review signals have no edits and can be disabled individually", async () => {
-	const file = join(root, "input.ts")                                       ;
-	const text = "const x = data.row.id + data.row.id + data.row.id; run(x);" ;
+	const file = join(root, "input.ts");
+	const text = "const x = data.row.id + data.row.id + data.row.id; run(x);";
 	writeFileSync(file, text);
 	const first = await previewStructure(root, file);
 	expect(first.suggestions).toEqual([]);

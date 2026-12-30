@@ -14,8 +14,11 @@ export function targetOf(root: string, file: string): { readonly absolute: strin
 }
 
 export function readUtf8(file: string): string {
-	const raw  = readFileSync(file  ) ;
+	return decodeUtf8(readFileSync(file));
+}
+
+export function decodeUtf8(raw: Buffer, message = "input is not valid UTF-8"): string {
 	const text = raw.toString("utf8") ;
-	if (!Buffer.from(text, "utf8").equals(raw)) throw new PipelineSafetyError("input is not valid UTF-8");
+	if (!Buffer.from(text, "utf8").equals(raw)) throw new PipelineSafetyError(message);
 	return text;
 }

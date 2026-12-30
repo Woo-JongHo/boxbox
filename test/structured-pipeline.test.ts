@@ -15,7 +15,7 @@ import      { APPROVAL_VERSIONS, documentResolver } from "@/engine/rules/registr
 import type { ApprovalRegistry                    } from "@/engine/rules/registry/registry.ts"        ;
 import      { contentHashOf, sectionHash          } from "@/engine/rules/conventions/examples.ts"     ;
 import type { Example                             } from "@/engine/rules/conventions/examples.ts"     ;
-import      { runFormatPipeline                   } from "@/engine/changes/writing/apply.ts"          ;
+import      { runFormatPipeline                   } from "@/engine/pipeline/run.ts"          ;
 import type { StructuredLanguage                  } from "@/engine/inspection/planning/structured.ts" ;
 
 const roots: string[] = [];

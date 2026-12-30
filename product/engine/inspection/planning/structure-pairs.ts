@@ -11,8 +11,8 @@ import type { Node, SourceFile } from "typescript/unstable/ast";
 
 function callback(source: SourceFile, node: Node) {
 	if (!isExpressionStatement(node) || !isCallExpression(node.expression))   return;
-	const call   = node.expression                        ;
-	const arrows = call.arguments.filter(isArrowFunction) ;
+	const call   = node.expression;
+	const arrows = call.arguments.filter(isArrowFunction);
 	if (arrows.length !== 1)                                                  return;
 
 	const arrow = arrows[0]! ;
@@ -32,8 +32,8 @@ function callback(source: SourceFile, node: Node) {
 }
 
 export function pairedBlocks(source: SourceFile): Set<number> {
-	const keep = new Set<number>()                                                         ;
-	const line = (position: number) => source.getLineAndCharacterOfPosition(position).line ;
+	const keep = new Set<number>();
+	const line = (position: number) => source.getLineAndCharacterOfPosition(position).line;
 	function pair(left: Node, right: Node) {
 		if (line(left.getEnd()) + 1 !== line(right.getStart(source))) return;
 		if (line(left.getStart(source)) !== line(left.getEnd())     ) return;

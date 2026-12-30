@@ -9,8 +9,8 @@ import      {
 import      { tmpdir            } from "node:os"                                      ;
 import      { join              } from "node:path"                                    ;
 import      { alignSource       } from "@/engine/inspection/planning/table-engine.ts" ;
-import      { PYTHON_ALIGNER    } from "@/engine/languages/python/core/03_profile.ts" ;
-import      { inspectPythonFile } from "@/engine/languages/python/03_detect.ts"       ;
+import      { PYTHON_ALIGNER    } from "@/engine/languages/python/04_plan/profile.ts" ;
+import      { inspectPythonFile } from "@/engine/languages/python/adapter.ts"       ;
 
 function structures(source: string) {
 	const result = alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: false });

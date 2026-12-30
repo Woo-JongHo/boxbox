@@ -1,11 +1,14 @@
-import      { containsLine, overlaps      } from "@/engine/pipeline/04_group.ts"                             ;
-import      { readFileSync, writeFileSync } from "node:fs"                                                   ;
-import      { createHash                  } from "node:crypto"                                               ;
+import      { groupApproval            } from "@/engine/pipeline/05_approve.ts"           ;
+import      { writeStage               } from "@/engine/pipeline/07_apply.ts"             ;
+import      { containsLine, overlaps   } from "@/engine/inspection/grouping/ownership.ts" ;
+import      { readFileSync             } from "node:fs"                                   ;
+import      { createHash               } from "node:crypto"                               ;
 
 import      {
               assertAlignmentOnly       ,
+              verifySource              ,
               preservationFailure
-                                          } from "@/engine/pipeline/08_verify.ts"                            ;
+                                          } from "@/engine/pipeline/06_verify.ts"                            ;
 import      {
               approvalRecovery          ,
               boundedRecovery           ,
@@ -13,29 +16,18 @@ import      {
               PipelineError             ,
               PipelineSafetyError
                                           } from "@/engine/results/recovery.ts"                              ;
-import      { evaluateApproval            } from "@/engine/rules/registry/registry.ts"                       ;
-import      { lookupKeyOf                 } from "@/engine/inspection/grouping/signature.ts"                 ;
-import      { validateSyntax              } from "@/engine/pipeline/02_parse.ts"                             ;
+import      { evaluateApproval         } from "@/engine/rules/registry/registry.ts"       ;
+import      { lookupKeyOf              } from "@/engine/inspection/grouping/signature.ts" ;
 
-import type { FormatPipelineOptions       } from "@/engine/changes/writing/apply.ts"                         ;
-import type { PublicLanguage              } from "@/engine/operations/config.ts"                             ;
-import type { ResultGroup                 } from "@/engine/contracts/file-result.ts"                         ;
+import type { AlignmentOptions         } from "@/engine/pipeline/options.ts"              ;
+import type { SkippedAlignmentGroup    } from "@/engine/contracts/alignment.ts"           ;
+import type { PublicLanguage           } from "@/engine/contracts/language.ts"            ;
+import type { ResultGroup              } from "@/engine/contracts/file-result.ts"         ;
 
-import      { loadSourceFile              } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
+import      { adapters                 } from "@/engine/pipeline/languages.ts"            ;
 
-import      { applyPlans, plansFor        } from "@/engine/pipeline/06_plan.ts"                              ;
-import type { TablePlan                   } from "@/engine/contracts/language.ts"                            ;
-
-type SkipCategory = "approval" | "structural" | "safety" | "overlap" | "outside-request";
-
-export interface SkippedAlignmentGroup {
-	readonly kind      : string            ;
-	readonly startLine : number            ;
-	readonly endLine   : number            ;
-	readonly key       : string            ;
-	readonly category  : SkipCategory      ;
-	readonly reasons   : readonly string[] ;
-}
+import      { applyPlans, inspectPlans } from "@/engine/pipeline/04_plan.ts"              ;
+import type { TablePlan                } from "@/engine/contracts/language.ts"            ;
 
 export class AlignmentSelectionError extends Error {
 	readonly skippedGroups: readonly SkippedAlignmentGroup[];
@@ -55,13 +47,12 @@ export interface AlignmentProposal {
 }
 
 /** Builds a read-only proposal only from an exact fixable engine selection on the current source bytes. */
-export async function prepareAlignmentProposal(options: FormatPipelineOptions, working: string, display: string, key: string, includeApproved = false): Promise<AlignmentProposal> {
+export async function prepareAlignmentProposal(options: AlignmentOptions, working: string, display: string, key: string, includeApproved = false): Promise<AlignmentProposal> {
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 	if (!Buffer.from(text, "utf8").equals(source)) throw new Error("approval preview requires valid UTF-8 source bytes");
-	await requireValidSyntax(options, working, display);
-
-	const plans    = await plansFor(options, working, text);
+	verifySource(source, options.language);
+	const { plans, verifier } = await inspectPlans(options, working, display, text);
 	const matching = plans.filter(plan => lookupKeyOf(options.language, plan.group.context, plan.group.kind, plan.group.axes) === key);
 	if (matching.length === 0) throw new Error("exact rule key does not match a detected group");
 	if (matching.some(plan => plan.group.state === "REFUSE" || plan.group.state === "SUGGEST" || plan.vertical)) throw new Error("exact rule key includes a refused or structural group");
@@ -74,8 +65,7 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 	if (approval.status === "rejected" || approval.status === "conflict") throw new Error(`exact rule key cannot be proposed: ${approval.reasons.join(", ")}`);
 
 	const candidate = applyPlans(text, selected);
-	const parsed    = options.language === "typescript" ? (await loadSourceFile(options.root, working)).source : undefined;
-	assertAlignmentOnly(source, Buffer.from(candidate), options.language, parsed);
+	assertAlignmentOnly(source, Buffer.from(candidate), options.language, verifier);
 	verifyOwnedLines(text, candidate, options.language, selected);
 	const failure = await preservationFailure(options.language, options.root, working, text, candidate);
 	if (failure) throw new Error(failure);
@@ -105,9 +95,9 @@ export async function prepareAlignmentProposal(options: FormatPipelineOptions, w
 }
 
 function verifyOwnedLines(before: string, after: string, language: PublicLanguage, selected: readonly TablePlan[]): void {
-	const separator = language === "typescript" ? /\r\n|[\r\n\u2028\u2029]/u : "\n";
-	const left      = before.split(separator);
-	const right     = after .split(separator);
+	const separator = adapters[language].lineSeparator ?? "\n" ;
+	const left      = before.split(separator)                  ;
+	const right     = after .split(separator)                  ;
 
 	for (let index = 0; index < left.length; index += 1) {
 		if (left[index] === right[index]) continue;
@@ -119,25 +109,18 @@ function description(group: SkippedAlignmentGroup): string {
 	return `L${group.startLine}-${group.endLine} ${group.kind} (${group.reasons.join(", ")})`;
 }
 
-async function requireValidSyntax(options: FormatPipelineOptions, working: string, display: string): Promise<void> {
-	const syntax = await validateSyntax({ root: options.root, file: working, language: options.language });
-	if (syntax.status !== "valid") throw new PipelineError(`input does not parse (${syntax.tool}): ${syntax.diagnostics.join(", ")}`, operationRecovery(display, syntax.status === "invalid" ? "syntax" : "tool", syntax.diagnostics.join("; ")));
-}
-
 /** Applies only the original approved groups and proves that their identities survive each pass. */
-export async function alignApproved(options: FormatPipelineOptions, working: string, display: string) {
+export async function alignApproved(options: AlignmentOptions, working: string, display: string) {
 	const source = readFileSync   (working) ;
 	const text   = source.toString("utf8" ) ;
 
-	await requireValidSyntax(options, working, display);
-
-	const plans                                   = await plansFor(options, working, text);
+	const { plans, verifier: originalVerifier } = await inspectPlans(options, working, display, text);
 	const selection                               = new Map<string, TablePlan>();
 	const approvals                               = new Set<string>();
 	const skippedGroups : SkippedAlignmentGroup[] = [];
 
-	const keyOf    = (group: ResultGroup) => lookupKeyOf(options.language, group.context, group.kind, group.axes)                                    ;
-	const identity = (group: ResultGroup) => JSON.stringify([keyOf(group), group.startLine, group.endLine, group.rowLines, group.rows, group.depth]) ;
+	const keyOf    = (group: ResultGroup) => lookupKeyOf(options.language, group.context, group.kind, group.axes);
+	const identity = (group: ResultGroup) => JSON.stringify([keyOf(group), group.startLine, group.endLine, group.rowLines, group.rows, group.depth]);
 	const inScope = (group: ResultGroup) => {
 		const lines = options.editedLines;
 		if (!lines) return true;
@@ -145,10 +128,10 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 		for (let line = group.startLine; line <= group.endLine; line++) if (lines.has(line)) return true;
 		return false;
 	};
-	const proofFor  = (group: ResultGroup) => evaluateApproval(options.registry, { key: keyOf(group), file: display }, options.resolveDocument)    ;
+	const proofFor  = (group: ResultGroup) => groupApproval(options.registry, options.resolveDocument, display, options.language, group)           ;
 	const conflicts = (plan: TablePlan, others: readonly TablePlan[]) => others.some(other => other !== plan && overlaps(plan.group, other.group)) ;
 
-	const skip = (group: ResultGroup, category: SkipCategory, reasons: readonly string[]) => {
+	const skip = (group: ResultGroup, category: SkippedAlignmentGroup["category"], reasons: readonly string[]) => {
 		const { kind, startLine, endLine } = group;
 		skippedGroups.push({ kind, startLine, endLine, key: keyOf(group), category, reasons });
 	};
@@ -196,24 +179,22 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 
 		throw new AlignmentSelectionError(`${message}: ${first.reasons.join(", ")}. ${visible.join("; ")}${rest ? `; +${rest} groups` : ""}`, skippedGroups);
 	}
-	const originalTypeScriptSource = options.language === "typescript" ? (await loadSourceFile(options.root, working)).source : undefined;
 
 	let current    = text                    ;
 	const original = [...selection.values()] ;
 	const selected = [...original]           ;
 	for (let pass = 0; pass < 5 && selected.some(plan => plan.edits.length > 0); pass += 1) {
 		const candidate = applyPlans(current, selected)                                                                        ;
-		assertAlignmentOnly(source, Buffer.from(candidate), options.language, originalTypeScriptSource);
+		assertAlignmentOnly(source, Buffer.from(candidate), options.language, originalVerifier);
 		verifyOwnedLines(text, candidate, options.language, original);
 
 		const failure = await preservationFailure(options.language, options.root, working, current, candidate);
 		if (failure) throw new PipelineSafetyError(failure);
 
-		writeFileSync(working, candidate);
+		writeStage(working, current, candidate);
 		current = candidate;
 
-		await requireValidSyntax(options, working, display);
-		const verified = await plansFor(options, working, candidate);
+		const { plans: verified } = await inspectPlans(options, working, display, candidate);
 		for (const [index, [id, initial]] of [...selection].entries()) {
 			const same = verified.filter(plan => identity(plan.group) === id);
 			const plan = same[0];
@@ -244,5 +225,5 @@ export async function alignApproved(options: FormatPipelineOptions, working: str
 	}
 
 	if (selected.some(plan => plan.edits.length > 0)) throw new PipelineSafetyError("alignment did not reach a byte fixed point");
-	return { groups: original.map(plan => plan.group), approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalTypeScriptSource };
+	return { groups: original.map(plan => plan.group), approvals: [...approvals].sort(), skippedGroups, boxboxChanged: current !== text, originalVerifier };
 }

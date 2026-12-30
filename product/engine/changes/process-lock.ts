@@ -2,19 +2,23 @@ import      { randomUUID      } from "node:crypto"        ;
 import      { spawnSync       } from "node:child_process" ;
 import      {
               existsSync    ,
+              linkSync      ,
+              unlinkSync    ,
               lstatSync     ,
               mkdirSync     ,
+              readdirSync   ,
               readFileSync  ,
               renameSync    ,
+              rmdirSync     ,
               rmSync        ,
               writeFileSync ,
                               } from "node:fs"            ;
-import      { join            } from "node:path"          ;
+import      { dirname, join   } from "node:path"          ;
 
 type LockOwner = { pid: number; processStartedAt: string; token: string };
 
-const initializationGraceMs = 2_000                                    ;
-const waitCell              = new Int32Array(new SharedArrayBuffer(4)) ;
+const initializationGraceMs = 2_000;
+const waitCell              = new Int32Array(new SharedArrayBuffer(4));
 
 export function processStartedAt(pid: number): string | null {
 	if (!Number.isSafeInteger(pid) || pid <= 0) return null;
@@ -69,9 +73,9 @@ export function acquireProcessLock(directory: string, name: string, waitMillisec
 		const token = randomUUID();
 		try {
 			mkdirSync(path, { mode: 0o700 });
-			const processStart     = processStartedAt(process.pid) ?? "pid-only"                 ;
-			const owner: LockOwner = { pid: process.pid, processStartedAt: processStart, token } ;
-			const temporary        = join(path, `owner.${token}.tmp`)                            ;
+			const processStart     = processStartedAt(process.pid) ?? "pid-only";
+			const owner: LockOwner = { pid: process.pid, processStartedAt: processStart, token };
+			const temporary        = join(path, `owner.${token}.tmp`);
 			writeFileSync(temporary, JSON.stringify(owner), { flag: "wx", mode: 0o600 });
 			renameSync(temporary, join(path, "owner.json"));
 			let held = true;
@@ -84,8 +88,8 @@ export function acquireProcessLock(directory: string, name: string, waitMillisec
 			if (error?.code !== "EEXIST") throw error;
 			const entry = lstatSync(path);
 			if (!entry.isDirectory() || entry.isSymbolicLink()) throw new Error("Unsafe process lock");
-			const owner        = ownerOf(path)                                      ;
-			const initializing = Date.now() - entry.mtimeMs < initializationGraceMs ;
+			const owner        = ownerOf(path);
+			const initializing = Date.now() - entry.mtimeMs < initializationGraceMs;
 			if (!ownerIsAlive(owner) && !initializing) {
 				const quarantine = `${path}.stale.${process.pid}.${token}`;
 				try {
@@ -102,5 +106,70 @@ export function acquireProcessLock(directory: string, name: string, waitMillisec
 			if (Date.now() >= deadline) return null;
 			pause(Math.min(50, Math.max(1, deadline - Date.now())));
 		}
+	}
+}
+
+/**
+ * Publish a complete owner record with an exclusive hard link. A crash during setup or
+ * retirement may leave a private directory, but never an empty public lock. The private
+ * owner marker permits exactly one contender to take over from a confirmed absent PID.
+ */
+export function acquireWriteLock(path: string): (() => void) | null {
+	const token  = randomUUID();
+	const owner  = `owner.${process.pid}.${token}`;
+	const folder = (id: string) => join(dirname(path), `.boxbox-lock.${id}`);
+
+	function release(directory: string): void {
+		const claim     = join     (directory, "claim") ;
+		const local     = lstatSync(claim             ) ;
+		const published = lstatSync(path              ) ;
+		if (!lstatSync(join(directory, owner)).isDirectory() || published.dev !== local.dev || published.ino !== local.ino) {
+			throw new Error("Write lock ownership changed");
+		}
+		unlinkSync(path);
+		unlinkSync(claim);
+		rmdirSync(join(directory, owner));
+		rmdirSync(directory);
+	}
+
+	const directory = folder(token             ) ;
+	const claim     = join  (directory, "claim") ;
+	mkdirSync(directory, { mode: 0o700 });
+	try {
+		mkdirSync(join(directory, owner), { mode: 0o700 });
+		writeFileSync(claim, token, { flag: "wx", mode: 0o600 });
+		linkSync(claim, path);
+		return () => release(directory);
+	} catch (error) {
+		// Only remove entries made by this attempt. Never remove the contested path.
+		rmSync(claim, { force: true });
+		if (existsSync(join(directory, owner))) rmdirSync(join(directory, owner));
+		rmdirSync(directory);
+		if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+	}
+
+	try {
+		const published = lstatSync(path);
+		if (!published.isFile() || published.nlink !== 2 || published.size !== 36)                               return null;
+		const id = readFileSync(path, "utf8");
+		if (!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(id))                  return null;
+		const stale = folder(id);
+		if (!lstatSync(stale).isDirectory())                                                                     return null;
+		const local = lstatSync(join(stale, "claim"));
+		if (local.dev !== published.dev || local.ino !== published.ino)                                          return null;
+		const markers = readdirSync(stale).filter(name => name !== "claim");
+		if (markers.length !== 1)                                                                                return null;
+		const previous = markers[0]!;
+		const match    = /^owner\.([1-9]\d*)\.([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/u.exec(previous);
+		if (!match)                                                                                              return null;
+		const pid = Number(match[1]);
+		if (!Number.isSafeInteger(pid) || ownerIsAlive({ pid, processStartedAt: "pid-only", token: match[2]! })) return null;
+		const marker = join(stale, previous);
+		if (!lstatSync(marker).isDirectory() || readdirSync(marker).length)                                      return null;
+		renameSync(marker, join(stale, owner));
+		return () => release(stale);
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+		throw error;
 	}
 }

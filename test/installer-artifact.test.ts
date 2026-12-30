@@ -637,6 +637,14 @@ test("help, invalid flags, missing hosts and invalid Codex home refuse without i
 	const isolatedNode = join(workspace, "isolated-node")         ;
 	const missingEnv   = { ...env, PATH: join(workspace, "bin") } ;
 	cpSync(node, isolatedNode);
+	// Homebrew Node loads libnode relative to its executable. Keep the isolated binary
+	// independent of the developer's bin directory while retaining that runtime library.
+	if (process.platform === "darwin") {
+		const lib = resolve(node, "../../lib");
+		if (existsSync(lib)) for (const name of readdirSync(lib)) {
+			if (/^libnode\.\d+\.dylib$/u.test(name)) symlinkSync(join(lib, name), join(workspace, name));
+		}
+	}
 	const missingHosts = run(isolatedNode, [entry], { env: missingEnv });
 	expectStatus(missingHosts, 1);
 	expect(String(missingHosts.stderr)).toContain("Neither Codex nor Claude Code");

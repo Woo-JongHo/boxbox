@@ -10,7 +10,7 @@ import      { join                } from "node:path"                            
 import      { checkReport         } from "@/engine/workflow/check.ts"              ;
 import      { authoringReadiness  } from "@/engine/results/authoring-readiness.ts" ;
 import      { sessionFeedback     } from "@/engine/results/feedback.ts"            ;
-import      { inspectPythonFile   } from "@/engine/languages/python/03_detect.ts"  ;
+import      { inspectPythonFile   } from "@/engine/languages/python/adapter.ts"  ;
 import      { summarizeInspection } from "@/engine/results/summary.ts"             ;
 
 test("explicit authoring Check catches unresolved structure while ordinary Check stays advisory", async () => {

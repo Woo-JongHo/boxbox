@@ -1,7 +1,7 @@
 import      { INTERFACE_RULE          } from "@/engine/rules/approval/approval-bundle.ts"   ;
 import type { ApprovalResult          } from "@/engine/rules/registry/registry.ts"          ;
 import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"     ;
-import type { SkippedAlignmentGroup   } from "@/engine/changes/writing/selective-align.ts" ;
+import type { SkippedAlignmentGroup   } from "@/engine/contracts/alignment.ts" ;
 
 export type RecoveryCategory = "alignment" | "approval" | "structural-prerequisite" | "safety" | "syntax" | "unsupported" | "tool";
 
@@ -143,10 +143,10 @@ export function errorRecovery(file: string, error: unknown): RecoveryReport {
 }
 
 /** A writer failure remains actionable even if a tool returns no usable JSON report. */
-export function typeScriptWriteFailure(report: string, file: string, code: number): PipelineError {
+export function typeScriptWriteFailure(report: string | FileResult, file: string, code: number): PipelineError {
 	const message = `BoxBox alignment failed with exit code ${code}`;
 	try {
-		const result   = JSON.parse(report).results[0] as FileResult                                                                           ;
+		const result   = typeof report === "string" ? JSON.parse(report).results[0] as FileResult : report                                                                           ;
 		const groups   = result.groups.filter(group => group.state === "SUGGEST" || group.state === "REFUSE")                                  ;
 		const recovery = resultRecovery({ ...result, groups }, file)                                                                           ;
 		const findings = groups.slice(0, 5).map(group => `L${group.startLine}-${group.endLine} ${group.kind}: ${group.reason ?? group.state}`) ;

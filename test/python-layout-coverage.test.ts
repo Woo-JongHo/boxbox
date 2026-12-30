@@ -3,13 +3,13 @@ import      { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs" 
 import      { tmpdir                                           } from "node:os"                                      ;
 import      { join                                             } from "node:path"                                    ;
 import      { alignSource                                      } from "@/engine/inspection/planning/table-engine.ts" ;
-import      { PYTHON_ALIGNER                                   } from "@/engine/languages/python/core/03_profile.ts" ;
-import      { inspectPythonFile                                } from "@/engine/languages/python/03_detect.ts"       ;
-import      { assertAlignmentOnly                              } from "@/engine/pipeline/08_verify.ts"               ;
+import      { PYTHON_ALIGNER                                   } from "@/engine/languages/python/04_plan/profile.ts" ;
+import      { inspectPythonFile                                } from "@/engine/languages/python/adapter.ts"       ;
+import      { assertAlignmentOnly                              } from "@/engine/pipeline/06_verify.ts"               ;
 import      { checkReport                                      } from "@/engine/workflow/check.ts"                   ;
-import      { runFormatPipeline                                } from "@/engine/changes/writing/apply.ts"            ;
+import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"            ;
 import      { documentResolver, loadApprovalRegistry           } from "@/engine/rules/registry/registry.ts"          ;
-import      { buildReport                                      } from "@/engine/pipeline/10_report.ts"               ;
+import      { buildReport                                      } from "@/engine/results/inspection-report.ts"               ;
 
 const align = (source: string) => alignSource(source, PYTHON_ALIGNER, { minRows: 3, apply: true });
 

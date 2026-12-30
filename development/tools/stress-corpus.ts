@@ -18,7 +18,7 @@ import      { basename, join  } from "node:path"                                
 import      { spawnSync       } from "node:child_process"                            ;
 import type { CodeSyntax      } from "@/engine/inspection/grouping/code-text.ts"     ;
 import      { changedLines    } from "@/engine/changes/preservation/preservation.ts" ;
-import      { PYTHON_ALIGNER  } from "@/engine/languages/python/core/03_profile.ts"  ;
+import      { PYTHON_ALIGNER  } from "@/engine/languages/python/04_plan/profile.ts"  ;
 
 const ROOT   = join(import.meta.dir, "..", ".."                   ) ;
 const OUT    = join(ROOT, "stress"                                ) ;
@@ -132,7 +132,7 @@ async function processLanguage(language: string, config: LanguageConfig): Promis
 	mkdirSync(dir, { recursive: true });
 	const target                = ensureClone(config)                                                                                                                            ;
 	const results: FileResult[] = []                                                                                                                                             ;
-	const alignerPath           = join(ROOT, `product/engine/languages/${language}/tools/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`) ;
+	const alignerPath           = join(ROOT, `product/engine/tools/${language}/${language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`) ;
 	const spawnOptions          = { encoding: "utf8", timeout: 120_000, cwd: ROOT } as const                                                                                     ;
 	for (const [index, candidate] of collectCandidates(config, target).entries()) {
 		const tag      = `${String(index + 1).padStart(2, "0")}-${basename(candidate.path)}` ;

@@ -26,14 +26,14 @@ import      { homedir                      } from "node:os"                     
 import      { join, relative               } from "node:path"                                              ;
 import      { API                          } from "typescript/unstable/async"                              ;
 import      { alignSource                  } from "@/engine/inspection/planning/table-engine.ts"           ;
-import      { PYTHON_ALIGNER               } from "@/engine/languages/python/core/03_profile.ts"           ;
+import      { PYTHON_ALIGNER               } from "@/engine/languages/python/04_plan/profile.ts"           ;
 import      {
               indentDepth                ,
               lookupKeyOf                ,
               signatureOf                ,
               SIGNATURE_VERSION          ,
                                            } from "@/engine/inspection/grouping/signature.ts"              ;
-import      { censusGroups, groupPreserved } from "@/engine/languages/typescript/tools/07_align-tables.ts" ;
+import      { censusGroups, groupPreserved } from "@/engine/tools/typescript/07_align-tables.ts" ;
 
 const ROOT  = join(import.meta.dir, "..", ".."            ) ;
 const CACHE = join(homedir(), ".cache", "boxbox", "corpus") ;

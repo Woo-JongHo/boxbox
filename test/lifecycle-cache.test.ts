@@ -33,7 +33,7 @@ import      { runTypeScriptAlign              } from "@/engine/changes/writing/t
 import      {
               loadSourceFile                ,
               syntacticDiagnostics
-                                              } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
+                                              } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 const roots: string[] = []                                                                                                  ;
 const cacheModule     = pathToFileURL(join(import.meta.dir, "../product/engine/inspection/context/inspection-cache.ts")).href ;
@@ -306,7 +306,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { lifecycleHook } from ${JSON.stringify(hookModule)};
 import { inspectionFileSystem } from ${JSON.stringify(cacheModule)};
-import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "engine/languages/typescript/core/15_load-source-file.ts")).href)};
+import { syntacticDiagnostics } from ${JSON.stringify(pathToFileURL(join(base, "engine/languages/typescript/02_parse/load-source-file.ts")).href)};
 import { runTypeScriptAlign } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/writing/typescript-aligner.ts")).href)};
 import { alignApprovedHook } from ${JSON.stringify(pathToFileURL(join(base, "engine/changes/writing/format-file.ts")).href)};
 const root = process.argv[1];

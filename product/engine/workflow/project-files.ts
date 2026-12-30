@@ -1,10 +1,12 @@
+import type { PublicLanguage } from "@/engine/contracts/language.ts";
+import { languageForExtension } from "@/engine/contracts/language-metadata.ts";
 import      { lstatSync, opendirSync, realpathSync  } from "node:fs"                             ;
 import      { extname, join, relative, resolve, sep } from "node:path"                           ;
 
 import      { escapesRoot                           } from "@/engine/rules/registry/registry.ts" ;
-import      { runFormatPipeline                     } from "@/engine/changes/writing/apply.ts"   ;
-import type { FormatPipelineOptions                 } from "@/engine/changes/writing/apply.ts"   ;
-import type { EffectiveConfig, PublicLanguage       } from "@/engine/operations/config.ts"       ;
+import      { runFormatPipeline                     } from "@/engine/pipeline/run.ts"   ;
+import type { FormatPipelineOptions                 } from "@/engine/pipeline/options.ts"   ;
+import type { EffectiveConfig                       } from "@/engine/operations/config.ts"       ;
 
 import      { errorRecovery                         } from "@/engine/results/recovery.ts"        ;
 import type { RecoveryReport                        } from "@/engine/results/recovery.ts"        ;
@@ -48,17 +50,6 @@ export interface ProjectCommandResult {
 }
 
 const SKIPPED_DIRECTORIES = new Set([".git", ".boxbox", "node_modules", "dist"]);
-const LANGUAGES: Readonly<Record<string, PublicLanguage>> = {
-	".ts"   : "typescript" ,
-	".tsx"  : "typescript" ,
-	".mts"  : "typescript" ,
-	".cts"  : "typescript" ,
-	".py"   : "python"     ,
-	".json" : "json"       ,
-	".yaml" : "yaml"       ,
-	".yml"  : "yaml"       ,
-	".css"  : "css"        ,
-};
 
 /** macOS exposes these fixed system aliases for the same physical directories. */
 function systemPath(path: string): string {
@@ -119,7 +110,7 @@ export function selectProjectTargets(givenRoot: string, inputs: readonly string[
 			return;
 		}
 		if (!status.isFile()) throw new Error(`project target must be a regular file: ${input}`);
-		const language = LANGUAGES[extname(absolute).toLowerCase()];
+		const language = languageForExtension(extname(absolute));
 		if (!language) {
 			if (explicit) throw new Error(`unsupported project target: ${input}`);
 			return;

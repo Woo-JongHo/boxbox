@@ -18,7 +18,7 @@ import      {
               loadSourceFile           ,
               syntacticDiagnostics     ,
               withTypeScriptInspection
-                                         } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
+                                         } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 import { typescriptExecutable } from "@/engine/inspection/context/context.ts";
 

@@ -53,9 +53,9 @@ No `REFUSE` group appears in any of the 179 files. The sample is small and chose
 
 ## Today's behavior
 
-- `approvedGroups` in `product/engine/changes/writing/apply.ts` rejects a file if any `PASS` or `FIXABLE` group lacks approval, then `write` rewrites the file.
+- `approvedGroups` in `product/engine/pipeline/05_approve.ts` rejects a file if any `PASS` or `FIXABLE` group lacks approval, then `write` rewrites the file.
 - The pipeline checks approval once per `cycle`, and each writer then applies every eligible edit it finds.
-- The TypeScript writer (`runStagedPasses` in `product/engine/languages/typescript/core/12_align.ts`) re-detects groups on up to five internal passes with no approval check.
+- The TypeScript writer (`runStagedPasses` in `product/engine/languages/typescript/04_plan/align.ts`) re-detects groups on up to five internal passes with no approval check.
 - `formatReadiness` and `guideFile` in `product/engine/workflow/check.ts` and `product/engine/workflow/guide.ts` evaluate approval separately.
 
 A byte fixed point does not prove that only approved edits were applied. Two reproduced cases:

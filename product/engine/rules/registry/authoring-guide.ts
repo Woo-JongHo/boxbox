@@ -6,12 +6,12 @@ import      {
 import type { ApprovalRegistry, DocumentResolver } from "@/engine/rules/registry/registry.ts"                  ;
 import      { sectionHash, sectionText           } from "@/engine/rules/conventions/examples.ts"               ;
 import      { LOOKUP_KEY_VERSION, lookupKeyOf    } from "@/engine/inspection/grouping/signature.ts"            ;
-import type { PublicLanguage                     } from "@/engine/operations/config.ts"                        ;
+import type { PublicLanguage                     } from "@/engine/contracts/language.ts"                        ;
 import      {
               PYTHON_COLUMN_SETS               ,
               PYTHON_AXIS_NOTES                ,
               PYTHON_UNSUPPORTED_KINDS
-                                                 } from "@/engine/languages/python/core/08_kind-vocabulary.ts" ;
+                                                 } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
 import cssLayout from "@/rules/base/css-layout.json" with { type: "json" };
 
 /** Pre-authoring examples are scoped advice, never proof about a file's contents or permission to write it. */

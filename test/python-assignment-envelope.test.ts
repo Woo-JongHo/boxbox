@@ -7,9 +7,9 @@ import      {
                                          } from "node:fs"                                                             ;
 import      { tmpdir                     } from "node:os"                                                             ;
 import      { join                       } from "node:path"                                                           ;
-import      { assignmentEnvelopes        } from "@/engine/languages/python/core/04_assignment-envelope.ts" ;
+import      { assignmentEnvelopes        } from "@/engine/languages/python/03_detect/assignment-envelope.ts" ;
 import      { changedLines               } from "@/engine/changes/preservation/preservation.ts"                                    ;
-import      { assertAlignmentOnly        } from "@/engine/pipeline/08_verify.ts"                                  ;
+import      { assertAlignmentOnly        } from "@/engine/pipeline/06_verify.ts"                                  ;
 import      {
               APPROVAL_VERSIONS        ,
               documentResolver         ,
@@ -20,9 +20,9 @@ import type { ApprovalRegistry           } from "@/engine/rules/registry/registr
 import type { Example                    } from "@/engine/rules/conventions/examples.ts"                                          ;
 import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"                                          ;
 import      { lookupKeyOf                } from "@/engine/inspection/grouping/signature.ts"                             ;
-import      { runFormatPipeline          } from "@/engine/changes/writing/apply.ts"                                           ;
+import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"                                           ;
 import      { alignSource                } from "@/engine/inspection/planning/table-engine.ts"                          ;
-import      { PYTHON_ALIGNER             } from "@/engine/languages/python/core/03_profile.ts"             ;
+import      { PYTHON_ALIGNER             } from "@/engine/languages/python/04_plan/profile.ts"             ;
 
 const PRESET = join(import.meta.dir, "../product/rules/presets/recommended");
 

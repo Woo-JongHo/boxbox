@@ -16,7 +16,7 @@ import      {
               validateConvention
                                      } from "@/engine/rules/conventions/conventions.ts" ;
 import type { LoadedConvention       } from "@/engine/rules/conventions/conventions.ts" ;
-import      { buildReport            } from "@/engine/pipeline/10_report.ts"            ;
+import      { buildReport            } from "@/engine/results/inspection-report.ts"            ;
 import      { lookupKeyOf            } from "@/engine/inspection/grouping/signature.ts" ;
 
 const ROOT = join       (import.meta.dir, ".."                                                     ) ;

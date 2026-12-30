@@ -7,10 +7,10 @@ import      {
                                                 } from "node:fs"                                                     ;
 import      { tmpdir                            } from "node:os"                                                     ;
 import      { join, resolve                     } from "node:path"                                                   ;
-import      { preservesTokens                   } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { preservesTokens                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import type { ResultEnvelope                    } from "@/engine/contracts/file-result.ts"                           ;
 
-const script               = resolve(import.meta.dir, "../product/engine/languages/typescript/tools/07_align-tables.ts") ;
+const script               = resolve(import.meta.dir, "../product/engine/tools/typescript/07_align-tables.ts") ;
 const workspaces: string[] = []                                                                                                     ;
 
 afterEach(() => {

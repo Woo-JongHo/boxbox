@@ -13,7 +13,7 @@ import      { APPROVAL_VERSIONS, documentResolver              } from "@/engine/
 import type { ApprovalRegistry                                 } from "@/engine/rules/registry/registry.ts"    ;
 import      { contentHashOf, sectionHash                       } from "@/engine/rules/conventions/examples.ts" ;
 import type { Example                                          } from "@/engine/rules/conventions/examples.ts" ;
-import      { runFormatPipeline                                } from "@/engine/changes/writing/apply.ts"      ;
+import      { runFormatPipeline                                } from "@/engine/pipeline/run.ts"      ;
 import      { PipelineError                                    } from "@/engine/results/recovery.ts"           ;
 
 const workspaces: string[] = [];
@@ -195,6 +195,30 @@ describe("format pipeline fails closed", () => {
 		return { target, options: { root, file: "src/sample.py", language: "python" as const, formatter: { ...configured, timeoutMs }, registry: registry(root, "python", PY_KEY, status), resolveDocument: documentResolver(root) } };
 	}
 
+	test.each(["bytes", "settings"] as const)("approval cannot reuse a Python plan after its %s change", async change => {
+		const root = workspace();
+		const { target, options } = pythonCase(root, "process.exit(0);");
+		const before = readFileSync(target);
+		const run = runFormatPipeline({
+			...options,
+			resolveDocument(ref, layer) {
+				const proof = options.resolveDocument(ref, layer);
+				if (change === "bytes") {
+					const stage = readdirSync(join(root, "src")).find(file => file.startsWith(".boxbox-stage.") && file.endsWith(".py"));
+					if (!stage) throw new Error("No working copy");
+					writeFileSync(join(root, "src", stage), "other=1\n");
+				} else {
+					mkdirSync(join(root, ".boxbox"), { recursive: true });
+					writeFileSync(join(root, ".boxbox/config.json"), JSON.stringify({ schemaVersion: 2, wideCharacters: "east-asian-width" }));
+				}
+				return proof;
+			},
+		});
+		await expect(run).rejects.toThrow(change === "bytes" ? "working copy changed during approval" : "layout configuration changed during approval");
+		expect(readFileSync(target)).toEqual(before);
+		expect(leftovers(root)).toEqual([]);
+	});
+
 	test("dry-run returns the full verification result and bounded output without writing the original", async () => {
 		const root = workspace()                                                                                                                                                                                ;
 		const body = `import { readFileSync, writeFileSync } from "node:fs"; const p=process.argv[2]; process.stdout.write("x".repeat(70000)); writeFileSync(p,readFileSync(p,"utf8").replaceAll("=", " = "));` ;
@@ -209,6 +233,7 @@ describe("format pipeline fails closed", () => {
 	});
 
 	for (const [name, body, expected] of [
+		["invalid formatter encoding", `import { writeFileSync } from "node:fs"; writeFileSync(process.argv[2], Buffer.from([255]));`, "Unsupported Python source encoding"],
 		["formatter abnormal exit", `process.exit(7);`, "exit code 7"],
 		["parser failure", `import { writeFileSync } from "node:fs"; writeFileSync(process.argv[2], "def broken(:\\n");`, "does not parse"],
 	] as const) test(`on ${name}, the original and temporary files are preserved`, async () => {
@@ -217,6 +242,22 @@ describe("format pipeline fails closed", () => {
 		const before = readFileSync(target);
 		await expect(runFormatPipeline(options)).rejects.toThrow(expected);
 		expect(readFileSync(target).equals(before)).toBe(true);
+		expect(leftovers(root)).toEqual([]);
+	});
+
+	test("a formatter cannot redirect the stage writer to another file through a hard link", async () => {
+		const root   = workspace();
+		const other  = join(root, "src/other.py");
+		const source = "a=1\nlonger=22\nmid=333\n";
+		writeFileSync(other, source);
+		const { target, options } = pythonCase(root, `
+			import { linkSync, unlinkSync } from "node:fs";
+			unlinkSync(process.argv[2]);
+			linkSync(${JSON.stringify(other)}, process.argv[2]);
+		`);
+		await expect(runFormatPipeline(options)).rejects.toThrow("multiply-linked");
+		expect(readFileSync(other, "utf8")).toBe(source);
+		expect(readFileSync(target, "utf8")).toBe(source);
 		expect(leftovers(root)).toEqual([]);
 	});
 
@@ -292,4 +333,19 @@ test("Python refuses invalid initial UTF-8 before preview or formatter execution
 			expect(readFileSync(target).equals(bytes)).toBe(true);
 		}
 	}
+});
+
+for (const bytes of [Buffer.from("\uFEFF"), Buffer.from([0xff])]) test(`TypeScript refuses lossy decoding (${bytes.toString("hex")}) before writing`, async () => {
+	const root   = workspace();
+	const file   = "src/encoding.ts";
+	const target = join(root, file);
+	const source = Buffer.concat([bytes.length === 1 ? Buffer.from("//") : Buffer.alloc(0), bytes, Buffer.from("\nconst a=fn(1);\nconst longer=fn(22);\nconst mid=fn(333);\n")]);
+	writeFileSync(target, source);
+
+	const options = { root, file, language: "typescript" as const, registry: registry(root, "typescript", TS_KEY), resolveDocument: documentResolver(root) };
+	for (const dryRun of [true, false]) {
+		await expect(runFormatPipeline({ ...options, dryRun })).rejects.toThrow(/UTF-8|BOM/);
+		expect(readFileSync(target)).toEqual(source);
+	}
+	expect(leftovers(root)).toEqual([]);
 });

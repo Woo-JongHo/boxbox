@@ -1,19 +1,8 @@
-import      { readFileSync                                  } from "node:fs"                                                   ;
-import      { resolve                                       } from "node:path"                                                 ;
-
-import      { syntaxDiagnostics                             } from "@/engine/changes/preservation/parse-check.ts"              ;
-import type { PublicLanguage                                } from "@/engine/operations/config.ts"                             ;
-import      { structuredDiagnostics                         } from "@/engine/inspection/planning/structured.ts"                ;
-import      { cssDiagnostics                                } from "@/engine/languages/css/04_layout.ts"                       ;
-import      { syntacticDiagnostics as typeScriptDiagnostics } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
-
-export type SyntaxValidationStatus = "valid" | "invalid" | "error";
-
-export interface SyntaxValidation {
-	readonly status      : SyntaxValidationStatus ;
-	readonly tool        : string                 ;
-	readonly diagnostics : readonly string[]      ;
-}
+import      { resolve  } from "node:path"                      ;
+import      { readUtf8 } from "@/engine/pipeline/01_load.ts"   ;
+import      { adapters } from "@/engine/pipeline/languages.ts" ;
+import type { PublicLanguage, SyntaxValidation } from "@/engine/contracts/language.ts";
+export type { SyntaxValidation, SyntaxValidationStatus } from "@/engine/contracts/language.ts";
 
 export interface SyntaxValidationInput {
 	readonly root     : string         ;
@@ -22,29 +11,25 @@ export interface SyntaxValidationInput {
 }
 
 export interface SyntaxValidationDependencies {
-	readonly typeScriptDiagnostics?: typeof typeScriptDiagnostics;
+	readonly diagnose?: (root: string, file: string, source: string) => Promise<readonly string[]>;
 }
 
 const messageOf = (value: unknown): string => value instanceof Error ? value.message : String(value);
 
-/** Validates one public input with its real parser. Parser failures are explicit error results, never skips. */
-export async function validateSyntax(input: SyntaxValidationInput, dependencies: SyntaxValidationDependencies = {}): Promise<SyntaxValidation> {
-	const absolute              = resolve(input.root, input.file);
-	const typescriptDiagnostics = dependencies.typeScriptDiagnostics ?? typeScriptDiagnostics;
-	const { tool, diagnose } = {
-		typescript : { tool: "typescript", diagnose: (source: string) => typescriptDiagnostics(input.root, absolute, source, "message") } ,
-		python     : { tool: "python3"   , diagnose: (source: string) => syntaxDiagnostics("python", source).diagnostics     }            ,
-		json       : { tool: "JSON.parse", diagnose: (source: string) => structuredDiagnostics(source, "json")              }             ,
-		yaml       : { tool: "yaml@2.9.1", diagnose: (source: string) => structuredDiagnostics(source, "yaml")              }             ,
-		css        : { tool: "postcss@8.5.34", diagnose: (source: string) => cssDiagnostics(source)                          }            ,
-	}[input.language];
+/** Capture exactly the text handed to the parser. Faults never produce an inspectable source. */
+export async function parseSource(input: SyntaxValidationInput, dependencies: SyntaxValidationDependencies = {}): Promise<{ syntax: SyntaxValidation; source?: string }> {
+	const absolute = resolve(input.root, input.file);
+	const { tool, parse } = adapters[input.language];
 	try {
-		const raw    = readFileSync(absolute) ;
-		const source = raw.toString("utf8"  ) ;
-		if (!raw.equals(Buffer.from(source, "utf8"))) throw new Error("input is not valid UTF-8");
-		const diagnostics = await diagnose(source);
-		return { status: diagnostics.length === 0 ? "valid" : "invalid", tool, diagnostics };
+		const source      = readUtf8(absolute);
+		const diagnostics = await (dependencies.diagnose ?? parse)(input.root, absolute, source);
+		if (diagnostics.length) return { syntax: { status: "invalid", tool, diagnostics } };
+		return { syntax: { status: "valid", tool, diagnostics }, source };
 	} catch (error) {
-		return { status: "error", tool, diagnostics: [messageOf(error)] };
+		return { syntax: { status: "error", tool, diagnostics: [messageOf(error)] } };
 	}
+}
+
+export async function validateSyntax(input: SyntaxValidationInput, dependencies: SyntaxValidationDependencies = {}): Promise<SyntaxValidation> {
+	return (await parseSource(input, dependencies)).syntax;
 }

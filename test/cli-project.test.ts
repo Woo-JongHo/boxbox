@@ -332,7 +332,7 @@ describe("public project commands", () => {
 		const root   = workspace()     ;
 		const marker = configure(root) ;
 		writeFileSync(join(root, "src/a.py"), SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/changes/writing/apply.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/pipeline/run.ts");
 		const driver = `
 import { preparedPipelineContext } from ${JSON.stringify(APPROVAL_CONTEXT)};
 import { runFormatPipeline } from ${JSON.stringify(pipeline)};

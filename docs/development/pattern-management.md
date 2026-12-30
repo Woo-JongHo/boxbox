@@ -160,8 +160,8 @@ rebuild/validation behavior before claiming a SQLite index adds value.
 ## Change points
 
 Current sources: [signature.ts](../../product/engine/inspection/grouping/signature.ts) owns normalized keys;
-[13_grid-kinds.ts](../../product/engine/languages/typescript/core/13_grid-kinds.ts) and
-[Python profile](../../product/engine/languages/python/core/03_profile.ts) own supported structures;
+[13_grid-kinds.ts](../../product/engine/languages/typescript/03_detect/grid-kinds.ts) and
+[Python profile](../../product/engine/languages/python/04_plan/profile.ts) own supported structures;
 [conventions.ts](../../product/engine/rules/conventions/conventions.ts) and
 [registry.ts](../../product/engine/rules/registry/registry.ts) own selection and proof;
 [authoring-guide.ts](../../product/engine/rules/registry/authoring-guide.ts) consumes approved guidance.

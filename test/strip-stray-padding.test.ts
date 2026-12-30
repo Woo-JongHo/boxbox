@@ -2,7 +2,7 @@ import      { describe, expect, test   } from "bun:test"                        
 import      {
               straySemicolonPadding  ,
               straySemicolonPaddings
-                                       } from "@/engine/pipeline/10_report.ts"              ;
+                                       } from "@/engine/results/inspection-report.ts"              ;
 import      { stripSemicolonPadding    } from "../development/tools/strip-stray-padding.ts" ;
 
 const at = (text: string, line: number): number | undefined => straySemicolonPadding(text.split("\n"), line - 1);

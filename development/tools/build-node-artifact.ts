@@ -18,7 +18,9 @@ const manifest = await Bun.file(resolve(template, "package.json")).json() as Rec
 manifest.version = (await Bun.file(resolve(root, "package.json")).json() as { version: string }).version;
 await Bun.write(resolve(output, "package.json"), JSON.stringify(manifest, null, "\t") + "\n");
 
+const analyzer = await Bun.file(resolve(root, "product/engine/languages/python/02_parse/analyze.py")).text();
 const build = await Bun.build({
+	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) },
 	entrypoints : [resolve(root, "product/packages/node/internal-runner.ts")] ,
 	outdir      : resolve(output, "dist")                                     ,
 	target      : "node"                                                      ,

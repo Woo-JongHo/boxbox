@@ -22,7 +22,7 @@ import      { version as typescriptVersion } from "typescript"                  
 import      {
               observeShapes              ,
               SHAPE_PARSER_VERSION
-                                           } from "@/engine/languages/typescript/tools/10_observe-shapes.ts" ;
+                                           } from "@/engine/tools/typescript/10_observe-shapes.ts" ;
 
 const roots: string[] = [];
 

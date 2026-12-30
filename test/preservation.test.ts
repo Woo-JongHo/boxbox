@@ -1,9 +1,9 @@
 import      { describe, expect, test } from "bun:test"                                                    ;
 import type { CodeSyntax             } from "@/engine/inspection/grouping/code-text.ts"                   ;
-import      { PYTHON_SYNTAX          } from "@/engine/languages/python/core/03_profile.ts"                ;
+import      { PYTHON_SYNTAX          } from "@/engine/languages/python/04_plan/profile.ts"                ;
 import      { changedLines           } from "@/engine/changes/preservation/preservation.ts"               ;
 import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"                ;
-import      { preservesTokens        } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { preservesTokens        } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import type { LineProfiler           } from "@/engine/inspection/planning/table-engine.ts"                ;
 
 const SYNTAX: CodeSyntax = {

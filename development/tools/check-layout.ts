@@ -1,26 +1,21 @@
+import { PUBLIC_LANGUAGES } from "../../product/engine/contracts/language.ts";
 import      { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs"                         ;
 import      { dirname, extname, isAbsolute, relative, resolve,               } from "node:path"                       ;
 import      { SyntaxKind                                                     } from "typescript/unstable/ast"         ;
 import      { createScanner                                                  } from "typescript/unstable/ast/scanner" ;
 
 const ROOT            = resolve(import.meta.dir, "../..");
-const RUNTIME_ROLES   = new Set(["contracts", "languages", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
+const RUNTIME_ROLES   = new Set(["contracts", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
 const CODE_CATEGORIES = new Set(["imports", "declarations", "functions", "calls", "control-flow", "expressions", "members", "collections"]);
-const ADAPTER_CATEGORIES = new Map([
-	["typescript", CODE_CATEGORIES],
-	["python", CODE_CATEGORIES],
-	["css", new Set<string>()],
-	["json", new Set<string>()],
-	["yaml", new Set<string>()],
-]);
+const LANGUAGE_STAGES = new Set(["02_parse", "03_detect", "04_plan", "06_verify"]);
+const ADAPTER_CATEGORIES = new Map(PUBLIC_LANGUAGES.map(language => [language, new Set(language === "typescript" || language === "python" ? LANGUAGE_STAGES : [])]));
+const PIPELINE_MODULES = ["01_load.ts", "02_parse.ts", "03_detect.ts", "04_plan.ts", "05_approve.ts", "06_verify.ts", "07_apply.ts", "08_report.ts", "languages.ts", "run.ts", "options.ts"];
 const NUMBERED_FOLDERS: ReadonlyMap<string, readonly [number, number]> = new Map([
-	["typescript/tools", [0, 10]],
-	["typescript/core", [11, 18]],
-	["python/tools", [0, 2]],
-	["python/core", [3, 9]],
+	["typescript", [0, 10]],
+	["python", [0, 2]],
 ]);
 const RULE_DATA_IMPORTS = new Map([
-	["engine/languages/typescript/core/14_layout-policy.ts", "rules/base/typescript-layout.json"],
+	["engine/languages/typescript/04_plan/layout-policy.ts", "rules/base/typescript-layout.json"],
 	["engine/rules/registry/authoring-guide.ts"                          , "rules/base/css-layout.json"         ],
 ]);
 
@@ -41,6 +36,7 @@ export function containedRelative(value: string, absolute = isAbsolute(value)): 
 export function layoutViolations(root = ROOT): readonly string[] {
 	const product            = resolve(root, "product");
 	const failures: string[] = [];
+	const edges = new Map<string, Set<string>>();
 	const scanner            = new Bun.Transpiler({ loader: "ts" });
 	function aliasDestination(specifier: string): string | undefined {
 		const destination = resolve (product, specifier.slice(2)) ;
@@ -74,6 +70,10 @@ export function layoutViolations(root = ROOT): readonly string[] {
 			continue;
 		}
 		if (RUNTIME_ROLES.has(area)) failures.push(`${label}: runtime role belongs under product/engine/`);
+		if (role === "languages" && extname(entry.name) === ".py") {
+			const source = readFileSync(path, "utf8");
+			if (/\.write_(?:text|bytes)\s*\(|\bopen\s*\([^\n]*["'][wax][+bt]*["']/u.test(source)) failures.push(`${label}: language implementation writes to the filesystem`);
+		}
 		if (![".ts", ".mjs"].includes(extname(entry.name))) continue;
 		const text    = readFileSync(path, "utf8").replace(/^#![^\n]*\n/u, "")            ;
 		const imports = new Set(scanner.scanImports(text).map(imported => imported.path)) ;
@@ -86,6 +86,14 @@ export function layoutViolations(root = ROOT): readonly string[] {
 			if (kind === SyntaxKind.StringLiteral && (previous === SyntaxKind.FromKeyword || (previous === SyntaxKind.OpenParenToken && beforePrevious === SyntaxKind.ImportKeyword))) imports.add(tokens.getTokenValue());
 			beforePrevious = previous;
 			previous = kind;
+		}
+		if (role === "languages") {
+			// Reject write-capable fs imports (including aliases), namespace calls and Bun writes.
+			const writeAPI = /\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|rename(?:Sync)?|copyFile(?:Sync)?|mkdir(?:Sync)?|rm(?:Sync)?|unlink(?:Sync)?|truncate(?:Sync)?|chmod(?:Sync)?|open(?:Sync)?)\b/u;
+			for (const binding of text.matchAll(/import\s+([^;]*?)\s+from\s*["'](?:node:)?fs(?:\/promises)?["']/gu)) {
+				if (writeAPI.test(binding[1]!)) failures.push(`${label}: language implementation writes to the filesystem`);
+			}
+			if (/\bBun\s*\.\s*write\s*\(/u.test(text) || /\.\s*(?:writeFile|appendFile|createWriteStream|rename|copyFile|mkdir|rm|unlink|truncate)(?:Sync)?\s*\(/u.test(text)) failures.push(`${label}: language implementation writes to the filesystem`);
 		}
 		function check(specifier: string): void {
 			const alias = specifier.startsWith("@/");
@@ -102,12 +110,21 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				return;
 			}
 			if (area !== "engine") return;
+			if (target.startsWith("engine/")) {
+				const imports = edges.get(importer) ?? new Set<string>();
+				imports.add(target);
+				edges.set(importer, imports);
+			}
 			if (role === "contracts" && !target.startsWith("engine/contracts/")) {
 				failures.push(`${label}: contract depends on runtime implementation: ${specifier}`);
 				return;
 			}
-			const inspection = (role === "inspection" || role === "languages") && !importer.includes("/tools/");
-			if (inspection && ((target.startsWith("engine/changes/") && !target.startsWith("engine/changes/preservation/")) || target === "engine/pipeline/09_apply.ts" || target.includes("/tools/"))) {
+			if (role === "languages" && target.startsWith("engine/languages/") && importer.split("/")[2] !== target.split("/")[2]) {
+				failures.push(`${label}: language depends on a sibling language: ${specifier}`);
+				return;
+			}
+			const inspection = role === "inspection" || role === "languages";
+			if (inspection && ((target.startsWith("engine/changes/") && !target.startsWith("engine/changes/preservation/")) || target.startsWith("engine/pipeline/") || target.includes("/tools/"))) {
 				failures.push(`${label}: inspection depends on a writer or tool: ${specifier}`);
 				return;
 			}
@@ -121,10 +138,26 @@ export function layoutViolations(root = ROOT): readonly string[] {
 		}
 		for (const imported of imports) check(imported);
 	}
+	// Include type-only imports. A shared contract must never depend back on its consumers.
+	const visited = new Set<string>();
+	const stack: string[] = [];
+	function visit(file: string): void {
+		const start = stack.indexOf(file);
+		if (start >= 0) {
+			failures.push("engine dependency cycle: " + [...stack.slice(start), file].join(" -> "));
+			return;
+		}
+		if (visited.has(file)) return;
+		visited.add(file);
+		stack.push(file);
+		for (const target of edges.get(file) ?? []) visit(target);
+		stack.pop();
+	}
+	for (const file of edges.keys()) visit(file);
 	return failures;
 }
 
-/** Language tools have exactly one entry point under their adapter. */
+/** Development commands live under engine/tools, outside language implementations. */
 export function legacyToolViolations(root: string): readonly string[] {
 	const engine = resolve(root, "product/engine");
 	if (!existsSync(engine)) return [];
@@ -141,41 +174,46 @@ export function legacyToolViolations(root: string): readonly string[] {
 	return failures;
 }
 
-/** Each adapter exposes 03_detect.ts and groups implementations one folder deep. */
+/** Adapter modules have descriptive names. Only tool entry points retain command IDs. */
 export function languageNamingViolations(root = ROOT): readonly string[] {
 	const languages = resolve(root, "product/engine/languages");
-	if (!existsSync(languages)) return [];
-
+	const tools     = resolve(root, "product/engine/tools");
 	const failures: string[] = [];
-	const ids                = new Map<string, Set<number>>();
-	for (const entry of readdirSync(languages, { recursive: true, withFileTypes: true })) {
+	const ids = new Map<string, Set<number>>();
+	for (const entry of existsSync(languages) ? readdirSync(languages, { recursive: true, withFileTypes: true }) : []) {
 		const path   = resolve(entry.parentPath, entry.name);
 		const label  = relative(root, path).replaceAll("\\", "/");
 		const folder = relative(languages, entry.parentPath).replaceAll("\\", "/");
+		const [adapter, stage, category, nested] = folder.split("/");
 		if (entry.isDirectory()) {
-			if (!folder && ADAPTER_CATEGORIES.has(entry.name)) {
-				if (!existsSync(resolve(path, "03_detect.ts"))) failures.push(`${label}: missing 03_detect.ts`);
-				continue;
-			}
-			if (ADAPTER_CATEGORIES.get(folder)?.has(entry.name)) continue;
-			if (NUMBERED_FOLDERS.has(`${folder}/${entry.name}`)) continue;
-			failures.push(`${label}: unexpected language directory`);
+			if (!folder && PUBLIC_LANGUAGES.includes(entry.name as typeof PUBLIC_LANGUAGES[number])) {
+				if (!existsSync(resolve(path, "adapter.ts"))) failures.push(`${label}: missing adapter.ts`);
+			} else if (!(adapter && !stage && ADAPTER_CATEGORIES.get(adapter as typeof PUBLIC_LANGUAGES[number])?.has(entry.name)) && !(adapter && stage === "03_detect" && !category && (adapter === "typescript" || adapter === "python") && CODE_CATEGORIES.has(entry.name))) failures.push(`${label}: unexpected language directory`);
 			continue;
 		}
 		if (!entry.isFile()) continue;
-		if (ADAPTER_CATEGORIES.has(folder) && ["03_detect.ts", "04_group.ts", "05_measure.ts", "06_plan.ts", "08_verify.ts", "02_parse.ts"].includes(entry.name)) continue;
-		if (folder === "css" && entry.name === "04_layout.ts") continue;
-		if (folder === "typescript/core" && entry.name === "check-order.ts") continue;
-
-		const [adapter, category, nested] = folder.split("/");
-		if (adapter !== undefined && category !== undefined && nested === undefined && ADAPTER_CATEGORIES.get(adapter)?.has(category)) {
-			if (!/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.ts$/u.test(entry.name)) failures.push(`${label}: expected a named .ts check module`);
+		const named = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.ts$/u.test(entry.name);
+		if (ADAPTER_CATEGORIES.has(folder as typeof PUBLIC_LANGUAGES[number]) && (entry.name === "adapter.ts" || entry.name === "types.ts")) continue;
+		if ((folder === "json" || folder === "yaml") && entry.name === "02_parse.ts") continue;
+		if (folder === "css" && entry.name === "04_plan.ts") continue;
+		if (folder === "python/02_parse" && entry.name === "analyze.py") continue;
+		if (adapter && stage && LANGUAGE_STAGES.has(stage) && (adapter === "typescript" || adapter === "python") && !nested && (!category || (stage === "03_detect" && CODE_CATEGORIES.has(category)))) {
+			if (!named) failures.push(`${label}: expected a named .ts check module`);
+		} else failures.push(`${label}: expected adapter.ts at the adapter root or a named language implementation`);
+	}
+	for (const entry of existsSync(tools) ? readdirSync(tools, { recursive: true, withFileTypes: true }) : []) {
+		const path   = resolve(entry.parentPath, entry.name);
+		const label  = relative(root, path).replaceAll("\\", "/");
+		const folder = relative(tools, entry.parentPath).replaceAll("\\", "/");
+		if (entry.isDirectory()) {
+			if (folder || !NUMBERED_FOLDERS.has(entry.name)) failures.push(`${label}: unexpected tool directory`);
 			continue;
 		}
+		if (!folder && entry.name === "measurement.ts") continue;
 		const match = /^(\d{2})_[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.(?:ts|mjs)$/u.exec(entry.name);
 		const range = NUMBERED_FOLDERS.get(folder);
 		if (!match || range === undefined) {
-			failures.push(`${label}: expected 03_detect.ts at the adapter root, or a module in a category, tools, or core folder`);
+			failures.push(`${label}: expected a numbered development tool`);
 			continue;
 		}
 		const id = Number(match[1]);
@@ -199,16 +237,17 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 export function engineStructureViolations(root = ROOT): readonly string[] {
 	const engine = resolve(root, "product/engine");
 	const expected = [
-		"pipeline/01_load.ts", "pipeline/02_parse.ts", "pipeline/03_detect.ts", "pipeline/04_group.ts",
-		"pipeline/05_measure.ts", "pipeline/06_plan.ts", "pipeline/07_approve.ts", "pipeline/08_verify.ts",
-		"pipeline/09_apply.ts", "pipeline/10_report.ts", "pipeline/languages.ts",
+		...PIPELINE_MODULES.map(file => "pipeline/" + file),
 		"contracts/language.ts", "contracts/file-result.ts",
-		...Array.from(ADAPTER_CATEGORIES.keys()).flatMap(language => [
-			"languages/" + language + "/03_detect.ts",
-			"languages/" + language + "/06_plan.ts",
-		]),
+		"contracts/alignment.ts",
+		"languages/python/02_parse/analyze.py",
+		...Array.from(ADAPTER_CATEGORIES.keys(), language => "languages/" + language + "/adapter.ts"),
 	];
 	const failures = expected.filter(file => !existsSync(resolve(engine, file))).map(file => "missing engine module: " + file);
+	const pipeline = resolve(engine, "pipeline");
+	for (const entry of existsSync(pipeline) ? readdirSync(pipeline) : []) {
+		if (!PIPELINE_MODULES.includes(entry)) failures.push("unexpected engine path: pipeline/" + entry);
+	}
 	for (const [role, folders] of Object.entries({
 		inspection : ["context", "grouping", "measurement", "planning"] ,
 		changes    : ["preservation", "writing"]              ,

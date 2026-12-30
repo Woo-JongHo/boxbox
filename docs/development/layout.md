@@ -15,7 +15,8 @@ the installer does not make a source file, test or development tool unnecessary 
 | `product/engine/workflow/` | Requests, approvals, session baseline, event policy, target selection and file commands | Public CLI dependencies |
 | `product/engine/pipeline/` | Numbered processing steps shared by file commands | Public CLI and development tools |
 | `product/engine/contracts/` | Shared file results, edits, mapping rows and adapter interfaces | Independent of runtime implementations |
-| `product/engine/languages/` | Five language adapters | Public CLI dependencies except development tools |
+| `product/engine/languages/` | Five read-only language adapters | Public CLI dependencies |
+| `product/engine/tools/` | Numbered TypeScript and Python command entry points | Development use |
 | `product/engine/inspection/` | Context, grouping, measurement and planning | Public CLI dependencies |
 | `product/engine/results/` | Inspection summaries, feedback, recovery and receipts | Public CLI dependencies |
 | `product/engine/changes/` | Preview, guarded apply, preservation and file replacement | Public CLI dependencies |
@@ -85,10 +86,31 @@ Development link installs use product sources from the checkout. Copy installs r
 `@/` imports from an isolated copy with pinned dependencies. Development tools run with Bun and public installs
 use the Node CLI. Keep both paths working when moving a module or changing an asset lookup.
 
-Every adapter under `product/engine/languages/` exposes `03_detect.ts` and `06_plan.ts` at its root. JSON and YAML keep separate parsers in `02_parse.ts` and share the scalar layout planner in `inspection/planning/structured.ts`.
-Language-specific steps use the same step number as the shared pipeline. Other implementation files sit one folder below it, in categories such as `control-flow/`, `declarations/`, or `expressions/`.
-TypeScript and Python put development commands in `tools/` and shared adapter modules in `core/`, retaining
-their numeric IDs. Invoke each command directly from `engine/languages/<language>/tools/`.
+Each language has an `adapter.ts` for inspection and planning. The pipeline binds the five adapters to
+working-copy writers in [languages.ts](../../product/engine/pipeline/languages.ts). Language and inspection modules
+cannot import the pipeline, writers or development commands. The layout check also rejects dependency cycles
+including type-only edges. Shared data contracts belong in `engine/contracts/`.
+
+Align and Format share [run.ts](../../product/engine/pipeline/run.ts). Align only applies approved
+horizontal edits and never runs an external formatter. Format verifies the formatter output before
+alignment. Both modes reject malformed UTF-8 and refuse TypeScript files with a BOM.
+
+Preview and apply require a writable target directory with hard-link support for the writer lock.
+Read-only inspection uses `check --source`. Only a confirmed dead owner permits lock takeover.
+An interrupted process may leave private working files. The commit step compares the verified bytes
+and target identity again before replacing the original from a separate copy. The lock coordinates
+BoxBox writers only. An unrelated editor can still write between the final check and replacement.
+
+Language implementations follow the stage numbers in [the engine map](architecture.md#reading-the-engine).
+Look in `02_parse` for parsing, `03_detect` for candidate ownership, `04_plan` for edits and `06_verify`
+for language-specific preservation. An adapter can bind a shared implementation directly.
+TypeScript detectors live under `typescript/03_detect/` and share its `rows.ts` contracts.
+Python separates the CPython parser, analysis protocol, syntax and layout. Edit
+[`analyze.py`](../../product/engine/languages/python/02_parse/analyze.py) directly. Both Node builds embed the file,
+while Bun and Node running from source read the same file. JSON and YAML keep separate `02_parse.ts` modules
+and share the scalar planner. CSS uses its declaration planner in `css/04_plan.ts`.
+
+Invoke development commands from `engine/tools/<language>/`. Their historical IDs are independent of pipeline steps.
 Source uses `@/engine/inspection/…`, `@/engine/workflow/…` and the other product-relative imports.
 The package builder resolves these aliases when it produces the Node bundle.
 

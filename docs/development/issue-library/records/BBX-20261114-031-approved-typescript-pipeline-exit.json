@@ -79,12 +79,12 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/changes/writing/apply.ts",
+      "path": "product/engine/pipeline/run.ts",
       "note": "typescriptEngine.write rejects the nonzero alignment status before the public pipeline can complete."
     },
     {
       "kind": "code",
-      "path": "product/engine/languages/typescript/core/12_align.ts",
+      "path": "product/engine/languages/typescript/04_plan/align.ts",
       "note": "Owns TypeScript alignment analysis and writer status."
     },
     {

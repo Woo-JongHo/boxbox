@@ -12,11 +12,11 @@ import      {
                                                              } from "node:fs"                                        ;
 import      { join, relative, resolve                        } from "node:path"                                      ;
 
-import      { updateFileAtomically, updateFileAtomicallySync } from "@/engine/pipeline/09_apply.ts"                  ;
+import      { updateFileAtomically, updateFileAtomicallySync } from "@/engine/pipeline/07_apply.ts"                  ;
 import      { runStagedPasses, writeDiagnosedOutput          } from "@/engine/changes/writing/typescript-aligner.ts" ;
 
 const root                 = resolve(import.meta.dir, "..")                                                           ;
-const script               = resolve(root, "product/engine/languages/typescript/tools/07_align-tables.ts") ;
+const script               = resolve(root, "product/engine/tools/typescript/07_align-tables.ts") ;
 const workspaces: string[] = []                                                                                       ;
 
 function workspace(): string {

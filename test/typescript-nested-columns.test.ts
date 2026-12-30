@@ -7,7 +7,7 @@ import      {
                                       } from "node:fs"                                  ;
 import      { tmpdir                  } from "node:os"                                  ;
 import      { join                    } from "node:path"                                ;
-import      { planTypeScriptAlignment } from "@/engine/languages/typescript/06_plan.ts" ;
+import      { planTypeScriptAlignment } from "@/engine/languages/typescript/adapter.ts" ;
 
 async function suggestions(lines: string[], kind = "nested-expression-columns") {
 	const root = mkdtempSync(join(tmpdir(), "nested-columns-")) ;

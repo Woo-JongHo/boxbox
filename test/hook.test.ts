@@ -10,7 +10,7 @@ import      {
 import      { tmpdir                                           } from "node:os"                            ;
 import      { join                                             } from "node:path"                          ;
 import      { AGENT_ALARMS, coreLines, hookTarget, postMessage } from "@/engine/results/authoring-hook.ts" ;
-import      { buildReport, compareAlarms                       } from "@/engine/pipeline/10_report.ts"     ;
+import      { buildReport, compareAlarms                       } from "@/engine/results/inspection-report.ts"     ;
 import type { FileResult                                       } from "@/engine/contracts/file-result.ts"  ;
 
 const ROOT    = join(import.meta.dir, ".."                            ) ;

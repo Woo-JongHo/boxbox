@@ -1,4 +1,4 @@
-import      { plansFor, applyPlans       } from "@/engine/pipeline/06_plan.ts"                          ;
+import      { inspectPlans, applyPlans       } from "@/engine/pipeline/04_plan.ts"                          ;
 import      { afterEach, expect, test    } from "bun:test"                                              ;
 import      {
               mkdtempSync              ,
@@ -8,9 +8,9 @@ import      {
                                          } from "node:fs"                                               ;
 import      { tmpdir                     } from "node:os"                                               ;
 import      { join, resolve              } from "node:path"                                             ;
-import      { renderSection, tableImport } from "@/engine/languages/typescript/imports/declarations.ts" ;
+import      { renderSection, tableImport } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
 import type { FileResult                 } from "@/engine/contracts/file-result.ts"                     ;
-import type { TableImport                } from "@/engine/languages/typescript/imports/declarations.ts" ;
+import type { TableImport                } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
 
 const cli             = resolve(import.meta.dir, "../product/packages/cli/entry.ts") ;
 const roots: string[] = []                                                           ;
@@ -319,14 +319,14 @@ test.each([
 	const root    = workspace()                                      ;
 	const checked = inspect(root, file, source)                      ;
 	const path    = join(root, file)                                 ;
-	const plans   = await plansFor({ root, language }, path, source) ;
+	const { plans } = await inspectPlans({ root, language }, path, file, source);
 
 	expect(plans.map(plan => plan.group.kind)).toEqual([kind]);
 	expect(readFileSync(path, "utf8")).toBe(source);
 	const candidate = applyPlans(source, plans);
 	expect(candidate).not.toBe(source);
 	writeFileSync(path, candidate);
-	const second = await plansFor({ root, language }, path, candidate);
+	const { plans: second } = await inspectPlans({ root, language }, path, file, candidate);
 	expect(second.map(plan => plan.group.state)).toEqual(["PASS"]);
 	expect(applyPlans(candidate, second)).toBe(candidate);
 

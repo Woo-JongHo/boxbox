@@ -7,7 +7,7 @@ import      {
               formatterConfigured                             ,
               formatterWarning
                                                                 } from "@/engine/operations/formatter-detection.ts" ;
-import      { runFormatPipeline                                 } from "@/engine/changes/writing/apply.ts"                  ;
+import      { runFormatPipeline                                 } from "@/engine/pipeline/run.ts"                  ;
 import      { AlignmentSelectionError                           } from "@/engine/changes/writing/selective-align.ts"        ;
 import      { validateSyntax                                    } from "@/engine/pipeline/02_parse.ts"              ;
 import      { resolveConfig                                     } from "@/engine/operations/config.ts"              ;

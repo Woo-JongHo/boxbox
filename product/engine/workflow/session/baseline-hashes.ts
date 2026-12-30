@@ -17,7 +17,7 @@ import      {
                                         } from "node:path"                                                   ;
 import      { CST, Lexer, parseDocument } from "yaml"                                                        ;
 import type { Snapshot                  } from "@/engine/workflow/guarded-run.ts"                            ;
-import      { tokenStream               } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { tokenStream               } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import      { spawnSync                 } from "node:child_process"                                          ;
 
 export interface FileFootprint {

@@ -3,7 +3,7 @@ import      { createHash                                   } from "node:crypto" 
 import      { lstatSync, readFileSync, realpathSync        } from "node:fs"                                           ;
 import      { extname, isAbsolute, join, relative, resolve } from "node:path"                                         ;
 import type { FileResult                                   } from "@/engine/contracts/file-result.ts"                 ;
-import type { SyntaxValidation                             } from "@/engine/pipeline/02_parse.ts"                     ;
+import type { SyntaxValidation                             } from "@/engine/contracts/language.ts"                     ;
 import type { LifecycleReceiptV2                           } from "@/engine/results/receipts.ts"                      ;
 import type { Mode                                         } from "@/engine/operations/mode.ts"                       ;
 import      {

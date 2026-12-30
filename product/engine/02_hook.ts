@@ -32,7 +32,7 @@ import      {
               sessionGuide
                                           } from "@/engine/results/authoring-hook.ts" ;
 import type { HookInput                   } from "@/engine/results/authoring-hook.ts" ;
-import type { Report                      } from "@/engine/pipeline/10_report.ts"     ;
+import type { Report                      } from "@/engine/results/inspection-report.ts"     ;
 import      { appendUsage, estimateTokens } from "@/engine/results/usage.ts"          ;
 
 const CHARTER = ruleData     ("references/charter.md"                   ) ;

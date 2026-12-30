@@ -3,7 +3,7 @@ import      { createHash                                    } from "node:crypto"
 import      { constants, realpathSync, statSync             } from "node:fs"                       ;
 import      { delimiter, extname, isAbsolute, join, resolve } from "node:path"                     ;
 
-import type { FormatterConfig                               } from "@/engine/operations/config.ts" ;
+import type { FormatterConfig                               } from "@/engine/contracts/language.ts" ;
 
 const OUTPUT_LIMIT = 64 * 1024;
 

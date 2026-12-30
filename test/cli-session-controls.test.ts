@@ -241,7 +241,7 @@ process.exitCode=await runCli(["hook","session"],process.cwd());
 		const value  = fixture()                        ;
 		const target = join   (value.root, "sample.py") ;
 		writeFileSync(target, SOURCE);
-		const pipeline = resolve(import.meta.dir, "../product/engine/changes/writing/apply.ts");
+		const pipeline = resolve(import.meta.dir, "../product/engine/pipeline/run.ts");
 		const driver = `
 import {mock} from "bun:test";
 import {writeFileSync} from "node:fs";

@@ -7,7 +7,7 @@ import      {
                                                 } from "node:fs"                                                      ;
 import      { join                              } from "node:path"                                                    ;
 
-import      { compareTypeScriptLayout           } from "@/engine/languages/typescript/core/17_layout-preservation.ts" ;
+import      { compareTypeScriptLayout           } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
 
 const workspaces: string[] = [];
 

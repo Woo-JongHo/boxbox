@@ -193,7 +193,7 @@ Proceed to the next step only after the current one passes. Do not adjust a late
 
 ## Authoring axis contract — the single basis for prompts and checks
 
-Code is written **from the moment of authoring** with the axis columns below already aligned. Before completion, the checker applies a second lock. This table maps 1:1 to the `KIND_AXES` registry in `13_grid-kinds.ts`. The registry owns implemented axis identifiers; the accepted readability contract and the user's confirmed reference own the intended layout. When they differ, investigate detector coverage and rule scope. Zero registered groups and reviewer agreement do not override an accepted reference.
+Code is written **from the moment of authoring** with the axis columns below already aligned. Before completion, the checker applies a second lock. This table maps 1:1 to the `KIND_AXES` registry in `grid-kinds.ts`. The registry owns implemented axis identifiers; the accepted readability contract and the user's confirmed reference own the intended layout. When they differ, investigate detector coverage and rule scope. Zero registered groups and reviewer agreement do not override an accepted reference.
 
 Each newly supported shape or axis set has a new kind and suppresses any overlapping legacy region. Detection never
 widens an older approval key: approval remains exact to kind and ordered axes. Public whole-file writes are denied when
@@ -277,7 +277,7 @@ Two-point lock:
 2. **Completion time (check)** — every changed TypeScript file passes the selected import check
    (`00_normalize-imports.ts --layout-only` for B-layout; the default full normalizer for an authorized
    Write/Refactor). Every changed TypeScript or Python file passes its language aligner
-   (`languages/typescript/tools/07_align-tables.ts --file` or `languages/python/tools/02_align-tables.ts --file`, `misaligned=0`). If you want a form that cannot pass both checks, change this contract first.
+   (`tools/typescript/07_align-tables.ts --file` or `tools/python/02_align-tables.ts --file`, `misaligned=0`). If you want a form that cannot pass both checks, change this contract first.
 
 ## Grid-first authoring
 

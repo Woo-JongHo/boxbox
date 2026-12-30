@@ -20,10 +20,10 @@ import type {
               ProjectInspection                     ,
               ProjectTarget
                                                       } from "@/engine/workflow/project-files.ts"           ;
-import type { FormatPipelineResult                    } from "@/engine/changes/writing/apply.ts"            ;
-import type { FormatterConfig                         } from "@/engine/operations/config.ts"                ;
+import type { FormatPipelineResult                    } from "@/engine/pipeline/run.ts"            ;
+import type { FormatterConfig                         } from "@/engine/contracts/language.ts"                ;
 import type { ResultEnvelope                          } from "@/engine/contracts/file-result.ts"            ;
-import      { PYTHON_ALIGNER                          } from "@/engine/languages/python/core/03_profile.ts" ;
+import      { PYTHON_ALIGNER                          } from "@/engine/languages/python/04_plan/profile.ts" ;
 
 const roots: string[] = []                                                               ;
 const PRESET          = resolve(import.meta.dir, "../product/rules/presets/recommended") ;
@@ -67,7 +67,7 @@ afterEach(() => {
 describe("project target selection", () => {
 	test("the shared align CLI accepts lists, repeated file options and literal first operands", () => {
 		const root   = workspace()                                                                                        ;
-		const script = resolve(import.meta.dir, "../product/engine/languages/python/tools/02_align-tables.ts") ;
+		const script = resolve(import.meta.dir, "../product/engine/tools/python/02_align-tables.ts") ;
 		const paths  = ["--write", "src/second.py", "src/third.py"]                                                       ;
 		for (const path of paths) file(root, path);
 

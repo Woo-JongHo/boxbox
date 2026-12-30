@@ -21,11 +21,25 @@ Append new events to an existing issue when the cause is the same; link related 
 Preserve failed approaches and distinguish an observed defect, a proposed fix and a verified resolution. Dated
 reviews hold detailed evidence; the library is the searchable entry point, not a replacement for those artifacts.
 
+### Register an approved language
+
+1. Add the ID to `PUBLIC_LANGUAGES` and declare its extensions in `contracts/language-metadata.ts`.
+   Project discovery and session language validation consume these records. Automatic hooks and
+   developer tools keep explicit coverage subsets.
+2. Register the adapter and stage writer in `pipeline/languages.ts`. The adapter supplies `parse`,
+   `detect` and `verify`. Detection returns findings and a `plan()` bound to that input version.
+   Keep unsupported and suggestion data even when there are no writable edits.
+3. Add positive, aligned and invalid inputs to `test/language-contract.test.ts`. Cover denied
+   and approved rules independently, including source preservation on failure. Run `bun run check:layout`
+   and `bun test --isolate test/language-metadata.test.ts test/language-contract.test.ts`.
+4. Update discovery text and packaging tests for the approved scope. Keep the generated plugin in sync.
+   Verify source execution and both bundled Node entry points with fixtures outside the checkout.
+
 ### Add or change a language pattern
 
 1. Capture a small synthetic positive fixture and a counterexample where alignment must not happen. Keep strings,
    comments, indentation, evaluation order and the existing row floor intact.
-2. For a line-engine language, edit `product/engine/languages/<language>/NN_profile.ts`; use the shared table engine and language tools with unique per-folder IDs. The current Python tools are `python/00_group-regions.ts` and `python/02_align-tables.ts`. For TypeScript, edit the AST detector/kind implementation and `typescript/13_grid-kinds.ts` as needed.
+2. For Python, edit `product/engine/languages/python/04_plan/profile.ts` and the relevant `03_detect` module. Run `product/engine/tools/python/00_group-regions.ts` and `product/engine/tools/python/02_align-tables.ts` to inspect the shared table planner. For TypeScript, edit the AST detector/kind implementation and `typescript/03_detect/grid-kinds.ts` as needed.
 3. Update `test/fixtures/<language>/` and the language alignment suite. Check preservation, exact golden output,
    idempotence, parser behavior, traps and minimum rows. TypeScript has its own AST suite.
 4. If role classification changes, update the applicable base surface mapping and grammar consistency tests.

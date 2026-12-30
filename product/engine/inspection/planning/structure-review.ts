@@ -71,8 +71,8 @@ function repeatedReference(source: SourceFile, expression: Node): Node | undefin
 }
 
 export function reviewStructure(source: SourceFile): Review[] {
-	const reviews: Review[] = []                                                                        ;
-	const lineAt            = (offset: number) => source.getLineAndCharacterOfPosition(offset).line + 1 ;
+	const reviews: Review[] = [];
+	const lineAt            = (offset: number) => source.getLineAndCharacterOfPosition(offset).line + 1;
 
 	function visit(node: Node): void {
 		if (isBlock(node) || isSourceFile(node)) {

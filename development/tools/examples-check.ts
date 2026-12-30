@@ -60,7 +60,7 @@ export function checkExample(example: Example): readonly string[] {
 	writeFileSync(join(dir, `after.${extension}` ), example.after );
 
 	if (example.verdict === "bad") {
-		spawnSync(process.execPath, [join(ROOT, `product/engine/languages/${example.language}/tools/${example.language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`), "--file", `before.${extension}`, "--write"], { cwd: dir, encoding: "utf8" });
+		spawnSync(process.execPath, [join(ROOT, `product/engine/tools/${example.language}/${example.language === "typescript" ? "07_align-tables.ts" : "02_align-tables.ts"}`), "--file", `before.${extension}`, "--write"], { cwd: dir, encoding: "utf8" });
 
 		return readFileSync(join(dir, `before.${extension}`), "utf8") === example.after ? ["bad: the engine produced the forbidden shape"] : [];
 	}

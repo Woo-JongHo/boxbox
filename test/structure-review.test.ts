@@ -2,7 +2,7 @@ import      { expect, test    } from "bun:test"                                 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import      { tmpdir          } from "node:os"                                                    ;
 import      { join            } from "node:path"                                                  ;
-import      { loadSourceFile  } from "@/engine/languages/typescript/core/15_load-source-file.ts" ;
+import      { loadSourceFile  } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 import      { reviewStructure } from "@/engine/inspection/planning/structure-review.ts"           ;
 
 async function inspect(lines: string[]) {

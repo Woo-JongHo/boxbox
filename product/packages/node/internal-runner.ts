@@ -1,7 +1,7 @@
 import      { fileURLToPath      } from "node:url"                                       ;
 
 import      { runAlignCli        } from "@/engine/changes/writing/line-aligner.ts"       ;
-import      { PYTHON_ALIGNER     } from "@/engine/languages/python/core/03_profile.ts"   ;
+import      { PYTHON_ALIGNER     } from "@/engine/languages/python/04_plan/profile.ts"   ;
 import      { runTypeScriptAlign } from "@/engine/changes/writing/typescript-aligner.ts" ;
 
 export async function runInternal(args: readonly string[]): Promise<number> {

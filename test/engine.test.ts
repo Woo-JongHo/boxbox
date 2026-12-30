@@ -3,7 +3,7 @@ import      { maskSource                    } from "@/engine/inspection/grouping
 import type { CodeSyntax                    } from "@/engine/inspection/grouping/code-text.ts"    ;
 import      { alignSource                   } from "@/engine/inspection/planning/table-engine.ts" ;
 import type { LineProfiler, RowProfile      } from "@/engine/inspection/planning/table-engine.ts" ;
-import      { PYTHON_ALIGNER, PYTHON_SYNTAX } from "@/engine/languages/python/core/03_profile.ts" ;
+import      { PYTHON_ALIGNER, PYTHON_SYNTAX } from "@/engine/languages/python/04_plan/profile.ts" ;
 
 const SYNTAX: CodeSyntax = {
 	lineComments  : ["//"]                                    ,

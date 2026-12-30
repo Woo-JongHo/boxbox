@@ -1,26 +1,30 @@
-import      { writeFileSync               } from "node:fs"                                                      ;
 import type { SourceFile                  } from "typescript/unstable/ast"                                      ;
-import      { updateFileAtomically        } from "@/engine/pipeline/09_apply.ts"                                ;
-import      { ROW_KINDS                   } from "@/engine/languages/typescript/core/check-order.ts"            ;
-import      { syntaxKindName              } from "@/engine/languages/typescript/core/11_grid-tokens.ts"         ;
+import      { readUtf8                    } from "@/engine/pipeline/01_load.ts"                                 ;
+import      {
+              PipelineSafetyError         ,
+              typeScriptWriteFailure
+                                          } from "@/engine/results/recovery.ts"                                 ;
+import      { updateFileAtomically, writeStage } from "@/engine/pipeline/07_apply.ts"                                ;
+import      { ROW_KINDS                   } from "@/engine/languages/typescript/03_detect/check-order.ts"            ;
+import      { syntaxKindName              } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"         ;
 import      {
               applyEdits                ,
               collectFileGroups         ,
               editsOverlap              ,
-              fileResult                ,
-              safeGroups
-                                          } from "@/engine/languages/typescript/core/12_align.ts"               ;
-import type { TableGroup                  } from "@/engine/languages/typescript/core/12_align.ts"               ;
-import      { displayColumn               } from "@/engine/languages/typescript/core/13_grid-kinds.ts"          ;
+              fileResult
+                                          } from "@/engine/languages/typescript/04_plan/align.ts"               ;
+import type { TableGroup                  } from "@/engine/languages/typescript/04_plan/align.ts"               ;
+import      { displayColumn               } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"          ;
 import      {
               loadSourceFile            ,
+              repositoryFile            ,
               syntacticDiagnostics
-                                          } from "@/engine/languages/typescript/core/15_load-source-file.ts"    ;
+                                          } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;
 import      {
               preservesTokens           ,
               preservesTokensWithBreaks
-                                          } from "@/engine/languages/typescript/core/16_token-preservation.ts"  ;
-import      { compareTypeScriptLayout     } from "@/engine/languages/typescript/core/17_layout-preservation.ts" ;
+                                          } from "@/engine/languages/typescript/06_verify/token-preservation.ts"  ;
+import      { compareTypeScriptLayout     } from "@/engine/languages/typescript/06_verify/layout-preservation.ts" ;
 import      { envelope                    } from "@/engine/contracts/file-result.ts"                            ;
 import type { ResultParse                 } from "@/engine/contracts/file-result.ts"                            ;
 
@@ -76,7 +80,7 @@ export type StagedDiagnostics = (text: string) => Promise<readonly string[]>;
 /** After writing the working copy, throws and blocks the commit if fresh diagnostics differ or the parser fails. */
 export async function writeDiagnosedOutput(working: string, beforeText: string, output: string, diagnostics: StagedDiagnostics, displayPath = working): Promise<void> {
 	const before = await diagnostics(beforeText);
-	writeFileSync(working, output);
+	writeStage(working, beforeText, output);
 	const after = await diagnostics(output);
 	if (before.join("|") !== after.join("|")) {
 		throw new Error(`aligned output parses differently (before ${before.join(",") || "none"}, after ${after.join(",") || "none"}); nothing written: ${displayPath}`);
@@ -103,7 +107,39 @@ async function writeGroups(root: string, workingRelative: string, displayRelativ
 	return true;
 }
 
-/** Safe groups of a freshly loaded file: detected tables minus those whose edits fail the token check. */
+function requireSourceBytes(absolute: string, source: SourceFile): void {
+	const text = readUtf8(absolute);
+	if (text.startsWith("\uFEFF")) throw new PipelineSafetyError("Unsupported TypeScript source encoding: UTF-8 BOM");
+	if (source.text !== text) throw new PipelineSafetyError("TypeScript source differs from the working copy");
+}
+
+/** The transaction owner supplies the working file. Every pass checks the exact bytes the parser saw. */
+async function alignStage(root: string, file: string, display: string, minRows: number): Promise<number> {
+	const { absolute, relative } = repositoryFile(root, file);
+	const inspect = async () => {
+		const { source } = await loadSourceFile(root, relative);
+		requireSourceBytes(absolute, source);
+
+		const checked = collectFileGroups(source, minRows);
+		if (checked.result.compressed.length || checked.result.unsupportedParameters!.length) {
+			const result = fileResult(display, checked, "write", { status: "not-run", tool: "typescript" });
+			throw typeScriptWriteFailure(result, display, 1);
+		}
+		return { source, pending: checked.groups.filter(group => group.edits.length > 0) };
+	};
+	return runStagedPasses(absolute, {
+		apply: async () => {
+			const { source, pending } = await inspect();
+			return writeGroups(root, relative, display, source, pending);
+		},
+		verify: async () => (await inspect()).pending.length === 0,
+	});
+}
+
+export async function writeTypeScriptStage(root: string, file: string, display: string): Promise<void> {
+	await alignStage(root, file, display, 3);
+}
+
 export interface TypeScriptAlignOptions {
 	readonly root?: string;
 	readonly emit?: (line: string) => void;
@@ -115,6 +151,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 	const { file, write, minRows, explainLine, json } = parseArguments(args);
 	const say = (line: string): void => { if (!json) emit(line); };
 	const { source, relative } = await loadSourceFile(root, file);
+	if (write) requireSourceBytes(`${root}/${relative}`, source);
 
 	const checked = collectFileGroups(source, minRows, explainLine);
 	const { result, inlineGuards, refusals, refused, groups } = checked;
@@ -148,7 +185,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 					// A detector failing to read this node is itself diagnostic information, so skip silently.
 				}
 			}
-			if (!matched) emit("  no registered kind — classify with 01, then register the check in check-order.ts and its axes in 13_grid-kinds.ts");
+			if (!matched) emit("  no registered kind — classify with 01, then register the check in check-order.ts and its axes in grid-kinds.ts");
 		}
 		return 0;
 	}
@@ -162,18 +199,7 @@ export async function runTypeScriptAlign(args: readonly string[], options: TypeS
 		const target = `${root}/${relative}`;
 		let passes   = 0;
 		await updateFileAtomically(target, async ({ working }) => {
-			const workingRelative = working.slice(root.length + 1);
-			passes = await runStagedPasses(working, {
-				apply: async () => {
-					const next    = await loadSourceFile(root, workingRelative);
-					const pending = safeGroups(next.source, minRows).filter(group => group.edits.length > 0);
-					return writeGroups(root, workingRelative, relative, next.source, pending);
-				},
-				verify: async () => {
-					const final = await loadSourceFile(root, workingRelative);
-					return !safeGroups(final.source, minRows).some(group => group.edits.length > 0);
-				},
-			});
+			passes = await alignStage(root, working, relative, minRows);
 		});
 		say(`  parse=ok tool=typescript passes=${passes}`);
 		report({ status: "ok", tool: "typescript", passes });

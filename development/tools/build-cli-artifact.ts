@@ -52,7 +52,9 @@ for (const file of publicPreset) {
 	await Bun.write(destination, file.text);
 }
 
+const analyzer = await Bun.file(resolve(root, "product/engine/languages/python/02_parse/analyze.py")).text();
 const build = await Bun.build({
+	define      : { BOXBOX_EMBEDDED_PYTHON_ANALYZER: JSON.stringify(analyzer) },
 	entrypoints : [resolve(template, "entry.ts")] ,
 	outdir      : resolve(output, "dist")         ,
 	target      : "node"                          ,

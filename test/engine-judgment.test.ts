@@ -16,7 +16,7 @@ import      {
               cssColumnSetGuide
                                         } from "@/engine/rules/registry/authoring-guide.ts"                              ;
 import      { axisExpectation, baseAxis } from "@/engine/inspection/measurement/axis-expectations.ts"                ;
-import      { AXIS_NOTES, KIND_AXES     } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
+import      { AXIS_NOTES, KIND_AXES     } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 
 const cli                  = resolve(import.meta.dir, "../product/packages/cli/cli.ts") ;
 const workspaces: string[] = []                                                         ;

@@ -14,7 +14,7 @@ test("TypeScript parser failures are errors rather than invalid syntax", async (
 	try {
 		writeFileSync(join(root, "valid.ts"), "export {};\n");
 		const result = await validateSyntax({ root, file: "valid.ts", language: "typescript" }, {
-			typeScriptDiagnostics: async () => { throw new Error("synthetic parser failure"); },
+			diagnose: async () => { throw new Error("synthetic parser failure"); },
 		});
 		expect(result).toEqual({ status: "error", tool: "typescript", diagnostics: ["synthetic parser failure"] });
 	} finally {

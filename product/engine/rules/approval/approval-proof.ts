@@ -2,7 +2,7 @@ import type { Convention                   } from "@/engine/rules/conventions/co
 import type { Decision, Example            } from "@/engine/rules/conventions/examples.ts"                      ;
 import      { lookupKeyOf                  } from "@/engine/inspection/grouping/signature.ts"                   ;
 import      { displayWidth, displayWidthAt } from "@/engine/inspection/measurement/display-width.ts"            ;
-import      { preservesTokens              } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { preservesTokens              } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
 export type ApprovalBundle = {
 	readonly schemaVersion : 1                  ;

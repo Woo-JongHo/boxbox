@@ -74,7 +74,7 @@
   "related": [
     {
       "kind": "code",
-      "path": "product/engine/pipeline/10_report.ts",
+      "path": "product/engine/results/inspection-report.ts",
       "note": "rowLinesOf and group-at-line membership."
     },
     {
@@ -84,7 +84,7 @@
     },
     {
       "kind": "code",
-      "path": "product/engine/languages/typescript/core/12_align.ts",
+      "path": "product/engine/languages/typescript/04_plan/align.ts",
       "note": "Group construction."
     },
     {

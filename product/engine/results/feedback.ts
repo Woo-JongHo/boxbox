@@ -2,7 +2,7 @@ import      { createHash                                    } from "node:crypto"
 import      { closeSync, openSync                           } from "node:fs"                                 ;
 import      { join                                          } from "node:path"                               ;
 import type { FileResult, ResultGroup                       } from "@/engine/contracts/file-result.ts"         ;
-import type { SyntaxValidation                              } from "@/engine/pipeline/02_parse.ts"           ;
+import type { SyntaxValidation                              } from "@/engine/contracts/language.ts"           ;
 import type { LifecycleReceiptV2                            } from "@/engine/results/receipts.ts"            ;
 import      { mergeRecovery, renderRecovery, resultRecovery } from "@/engine/results/recovery.ts"            ;
 import      { authoringReadiness                            } from "@/engine/results/authoring-readiness.ts" ;

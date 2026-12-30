@@ -4,9 +4,9 @@ import      {
               preservesTokens                  ,
               preservesTokensWithBreaks        ,
               tokenStream                      ,
-                                                 } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
-import      { loadSourceFile                     } from "@/engine/languages/typescript/core/15_load-source-file.ts"   ;
-import      { assertAlignmentOnly                } from "@/engine/pipeline/08_verify.ts"                              ;
+                                                 } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
+import      { loadSourceFile                     } from "@/engine/languages/typescript/02_parse/load-source-file.ts"   ;
+import      { assertAlignmentOnly                } from "@/engine/pipeline/06_verify.ts"                              ;
 import      { SyntaxKind                         } from "typescript/unstable/ast"                                     ;
 import      { createHash                         } from "node:crypto"                                                 ;
 import      { mkdtempSync, rmSync, writeFileSync } from "node:fs"                                                     ;
@@ -294,7 +294,7 @@ describe("parser-confirmed TypeScript slash roles", () => {
 
 			expect(() => tokenStream(before, parsed)).not.toThrow();
 			expect(preservesTokens(before, after, parsed)).toBe(true);
-			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(after), "typescript", parsed)).not.toThrow();
+			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(after), "typescript", (left, right) => preservesTokens(left, right, parsed))).not.toThrow();
 			if (before.includes("/a  b/")) {
 				const changed = after.replace("/a  b/", "/a b/");
 
@@ -304,7 +304,7 @@ describe("parser-confirmed TypeScript slash roles", () => {
 
 				expect(horizontalWhitespaceRanges(before, parsed).some(range => range.start <= interior && range.end >= interior + 2)).toBe(false);
 
-				expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(changed), "typescript", parsed)).toThrow("alignment-only refusal");
+				expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(changed), "typescript", (left, right) => preservesTokens(left, right, parsed))).toThrow("alignment-only refusal");
 			}
 		}, 30_000);
 	}
@@ -331,7 +331,7 @@ describe("parser-confirmed TypeScript slash roles", () => {
 
 		for (const candidate of candidates) {
 			expect(preservesTokens(before, candidate, parsed)).toBe(true);
-			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(candidate), "typescript", parsed)).not.toThrow();
+			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(candidate), "typescript", (left, right) => preservesTokens(left, right, parsed))).not.toThrow();
 		}
 		const changedSnapshot = await parserSnapshot(candidates[0]!);
 		expect(preservesTokens(before, candidates[1]!, changedSnapshot)).toBe(false);
@@ -390,7 +390,7 @@ describe("parser-confirmed JSX lexical boundaries", () => {
 
 			expect(() => tokenStream(before, parsed)).not.toThrow();
 			expect(preservesTokens(before, after, parsed)).toBe(true);
-			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(after), "typescript", parsed)).not.toThrow();
+			expect(() => assertAlignmentOnly(Buffer.from(before), Buffer.from(after), "typescript", (left, right) => preservesTokens(left, right, parsed))).not.toThrow();
 			expect(preservesTokens(before, after.replace("hello  world", "hello world"), parsed)).toBe(false);
 			expect(horizontalWhitespaceRanges(before, parsed).some(range => range.start <= literalGap && range.end > literalGap)).toBe(false);
 		}, 30_000);

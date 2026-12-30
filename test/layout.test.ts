@@ -1,3 +1,4 @@
+import { PUBLIC_LANGUAGES } from "../product/engine/contracts/language.ts";
 import      { afterEach, expect, test                      } from "bun:test"                             ;
 import      {
               cpSync                                     ,
@@ -93,7 +94,7 @@ test("inspection cannot import a writer, including through a development command
 	const root   = workspace()                       ;
 	const engine = join     (root, "product/engine") ;
 	mkdirSync(join(engine, "inspection"), { recursive: true });
-	for (const file of ["changes/line-aligner.ts", "pipeline/09_apply.ts", "languages/python/tools/02_align-tables.ts"]) {
+	for (const file of ["changes/line-aligner.ts", "pipeline/07_apply.ts", "tools/python/02_align-tables.ts"]) {
 		const path = join(engine, file);
 		mkdirSync(resolve(path, ".."), { recursive: true });
 		writeFileSync(path, "export {};\n");
@@ -110,7 +111,9 @@ test("session startup consumes workflow state and runtime roles stay independent
 	writeFileSync(join(root, "product/packages/cli/hooks.ts"), 'export {};\n');
 	writeFileSync(join(root, "product/engine/workflow/session/state.ts"), 'import "@/engine/workflow/connection.ts";\n');
 	writeFileSync(join(root, "product/engine/workflow/connection.ts"), 'import "@/engine/workflow/session/state.ts";\nimport "@/packages/cli/hooks.ts";\n');
-	expect([...layoutViolations(root)].sort()).toEqual([
+	const violations = layoutViolations(root);
+	expect(violations.filter(message => message.startsWith("engine dependency cycle:"))).toHaveLength(1);
+	expect(violations.filter(message => !message.startsWith("engine dependency cycle:")).sort()).toEqual([
 		"product/engine/workflow/connection.ts: runtime module depends on an entry adapter: @/packages/cli/hooks.ts",
 		"product/engine/workflow/session/state.ts: runtime module depends on an entry adapter: @/engine/workflow/connection.ts",
 	]);
@@ -160,22 +163,21 @@ test("language adapters accept named checks beside independent numbered tools", 
 	const root = workspace();
 	expect(languageNamingViolations(root)).toEqual([]);
 	for (const file of [
-		"typescript/tools/00_hover.mjs",
-		"typescript/core/11_grid-tokens.ts",
-		"typescript/03_detect.ts",
-		"typescript/04_group.ts",
-		"typescript/06_plan.ts",
-		"typescript/core/check-order.ts",
-		"typescript/functions/parameters.ts",
-		"typescript/imports/declarations.ts",
-		"python/tools/00_parse.ts",
-		"python/core/03_profile.ts",
-		"python/03_detect.ts",
-		"python/control-flow/returns.ts",
-		"css/03_detect.ts",
-		"css/04_layout.ts",
-		"json/03_detect.ts",
-		"yaml/03_detect.ts",
+		"../tools/typescript/00_hover.mjs",
+		"typescript/03_detect/grid-tokens.ts",
+		"typescript/adapter.ts",
+		"typescript/03_detect/group.ts",
+		"typescript/03_detect/check-order.ts",
+		"typescript/03_detect/functions/parameters.ts",
+		"typescript/03_detect/imports/declarations.ts",
+		"../tools/python/00_parse.ts",
+		"python/04_plan/profile.ts",
+		"python/adapter.ts",
+		"python/03_detect/structure.ts",
+		"css/adapter.ts",
+		"css/04_plan.ts",
+		"json/adapter.ts",
+		"yaml/adapter.ts",
 		"yaml/02_parse.ts",
 	]) {
 		const path = join(root, "product/engine/languages", file);
@@ -186,20 +188,20 @@ test("language adapters accept named checks beside independent numbered tools", 
 });
 
 test.each([
-	["unexpected root module", ["typescript/tool.ts"], "expected 03_detect.ts at the adapter root"],
-	["duplicate ID", ["typescript/tools/00_one.ts", "typescript/tools/00_two.mjs"], "duplicate language tool ID 00"],
-	["numbered TypeScript root file", ["typescript/00_hover.mjs"], "expected 03_detect.ts at the adapter root"],
-	["tool in core", ["typescript/core/00_hover.mjs"], "outside the typescript/core range"],
-	["core module in tools", ["typescript/tools/11_grid-tokens.ts"], "outside the typescript/tools range"],
-	["core ID gap", ["typescript/core/11_first.ts", "typescript/core/13_third.ts"], "IDs must be contiguous from 11"],
-	["numbered Python root file", ["python/00_parse.ts"], "expected 03_detect.ts at the adapter root"],
-	["Python ID gap", ["python/tools/00_one.ts", "python/tools/02_three.ts"], "language tool IDs must be contiguous from 00"],
-	["Python core ID gap", ["python/core/03_one.ts", "python/core/05_three.ts"], "language tool IDs must be contiguous from 03"],
-	["extra JSON root module", ["json/00_index.ts"], "expected 03_detect.ts at the adapter root"],
-	["missing inspection entry point", ["css/04_layout.ts"], "missing 03_detect.ts"],
+	["unexpected root module", ["typescript/tool.ts"], "expected adapter.ts at the adapter root"],
+	["duplicate ID", ["../tools/typescript/00_one.ts", "../tools/typescript/00_two.mjs"], "duplicate language tool ID 00"],
+	["numbered TypeScript root file", ["typescript/00_hover.mjs"], "expected adapter.ts at the adapter root"],
+	["tool in core", ["typescript/03_detect/00_hover.mjs"], "expected a named .ts check module"],
+	["core module in tools", ["../tools/typescript/11_grid-tokens.ts"], "outside the typescript range"],
+	["numbered TypeScript implementation", ["typescript/03_detect/11_first.ts", "typescript/03_detect/13_third.ts"], "expected a named .ts check module"],
+	["numbered Python root file", ["python/00_parse.ts"], "expected adapter.ts at the adapter root"],
+	["Python ID gap", ["../tools/python/00_one.ts", "../tools/python/02_three.ts"], "language tool IDs must be contiguous from 00"],
+	["retired Python core", ["python/core/03_one.ts", "python/core/05_three.ts"], "unexpected language directory"],
+	["extra JSON root module", ["json/00_index.ts"], "expected adapter.ts at the adapter root"],
+	["missing inspection entry point", ["css/04_plan.ts"], "missing adapter.ts"],
 	["nested directory", ["typescript/deep/00_tool.ts"], "unexpected language directory"],
-	["nested category", ["python/imports/deep/declarations.ts"], "unexpected language directory"],
-	["numbered check", ["python/imports/00_declarations.ts"], "expected a named .ts check module"],
+	["nested category", ["python/03_detect/deep/declarations.ts"], "unexpected language directory"],
+	["numbered check", ["python/03_detect/00_declarations.ts"], "expected a named .ts check module"],
 	["checks outside code adapters", ["css/control-flow/returns.ts"], "unexpected language directory"],
 ] as const)("language tool policy rejects %s", (_label, files, reason) => {
 	const root = workspace();
@@ -214,7 +216,7 @@ test.each([
 test("language tools cannot be duplicated in legacy engine directories", () => {
 	const root   = workspace()                       ;
 	const engine = join     (root, "product/engine") ;
-	for (const file of ["01_report.ts", "languages/typescript/tools/00_parse.ts", "typescript/00_parse.ts", "languages/python/tools/00_parse.ts", "python/00_parse.ts", "workflow/session/state.ts", "session.ts"]) {
+	for (const file of ["01_report.ts", "tools/typescript/00_parse.ts", "typescript/00_parse.ts", "tools/python/00_parse.ts", "python/00_parse.ts", "workflow/session/state.ts", "session.ts"]) {
 		const path = join(engine, file);
 		mkdirSync(resolve(path, ".."), { recursive: true });
 		writeFileSync(path, "export {};\n");
@@ -239,13 +241,13 @@ test("product rules hold data and engine rules own its runtime implementation", 
 	]);
 });
 
-test("the engine owns ten steps, five adapters and dedicated responsibility folders", () => {
+test("the engine owns eight steps, five adapters and dedicated responsibility folders", () => {
 	expect(engineStructureViolations()).toEqual([]);
 	const root = workspace();
 	mkdirSync(join(root, "product/engine/inspection/languages"), { recursive: true });
 	const problems = engineStructureViolations(root);
-	expect(problems).toContain("missing engine module: pipeline/09_apply.ts"     ) ;
-	expect(problems).toContain("missing engine module: languages/yaml/06_plan.ts") ;
+	expect(problems).toContain("missing engine module: pipeline/07_apply.ts"     ) ;
+	expect(problems).toContain("missing engine module: languages/yaml/adapter.ts") ;
 	expect(problems).toContain("missing engine role: rules/approval"             ) ;
 	expect(problems).toContain("unexpected engine path: inspection/languages"    ) ;
 });
@@ -255,9 +257,74 @@ test("a shared contract cannot pull an implementation into every language", () =
 	const engine = join     (root, "product/engine") ;
 	mkdirSync(join(engine, "contracts"), { recursive: true });
 	mkdirSync(join(engine, "pipeline"));
-	writeFileSync(join(engine, "pipeline/06_plan.ts"), "export type Plan = string;");
-	writeFileSync(join(engine, "contracts/example.ts"), 'import type { Plan } from "@/engine/pipeline/06_plan.ts";');
+	writeFileSync(join(engine, "pipeline/04_plan.ts"), "export type Plan = string;");
+	writeFileSync(join(engine, "contracts/example.ts"), 'import type { Plan } from "@/engine/pipeline/04_plan.ts";');
 	expect(layoutViolations(root)).toEqual([
-		"product/engine/contracts/example.ts: contract depends on runtime implementation: @/engine/pipeline/06_plan.ts",
+		"product/engine/contracts/example.ts: contract depends on runtime implementation: @/engine/pipeline/04_plan.ts",
 	]);
+});
+
+test("engine dependencies stay acyclic even through erased type imports", () => {
+	const root = workspace();
+	const folder = join(root, "product/engine/contracts");
+	mkdirSync(folder, { recursive: true });
+	writeFileSync(join(folder, "a.ts"), 'import type { B } from "@/engine/contracts/b.ts"; export interface A { b: B }');
+	writeFileSync(join(folder, "b.ts"), 'import type { A } from "@/engine/contracts/a.ts"; export interface B { a: A }');
+	const failures = layoutViolations(root);
+	expect(failures).toHaveLength(1);
+	expect(failures[0]).toContain("engine dependency cycle");
+	expect(failures[0]).toContain("contracts/a.ts");
+	expect(failures[0]).toContain("contracts/b.ts");
+});
+
+test("language independence includes erased type imports", () => {
+	const root = workspace();
+	for (const file of ["typescript/adapter.ts", "python/types.ts"]) {
+		const path = join(root, "product/engine/languages", file);
+		mkdirSync(resolve(path, ".."), { recursive: true });
+		writeFileSync(path, "export {};\n");
+	}
+	writeFileSync(join(root, "product/engine/languages/typescript/adapter.ts"), 'import type { View } from "@/engine/languages/python/types.ts";');
+	expect(layoutViolations(root)).toEqual(["product/engine/languages/typescript/adapter.ts: language depends on a sibling language: @/engine/languages/python/types.ts"]);
+});
+
+test.each([
+	'import { writeFileSync as save } from "node:fs"; save("target", "value");',
+	'import * as fs from "node:fs/promises"; fs.writeFile("target", "value");',
+	'await Bun.write("target", "value");',
+])("language adapters cannot directly write files: %s", source => {
+	const root = workspace();
+	const path = join(root, "product/engine/languages/json/adapter.ts");
+	mkdirSync(resolve(path, ".."), { recursive: true });
+	writeFileSync(path, source);
+	expect(layoutViolations(root).join("\n")).toContain("language implementation writes to the filesystem");
+});
+
+test("the pipeline rejects legacy and invented stages", () => {
+	const root = workspace();
+	const folder = join(root, "product/engine/pipeline");
+	mkdirSync(folder, { recursive: true });
+	for (const file of ["04_group.ts", "05_measure.ts", "09_apply.ts", "09_extra.ts"]) writeFileSync(join(folder, file), "export {};");
+	const failures = engineStructureViolations(root);
+	for (const file of ["04_group.ts", "05_measure.ts", "09_apply.ts", "09_extra.ts"]) expect(failures).toContain("unexpected engine path: pipeline/" + file);
+});
+
+test("every public language requires an adapter without requiring pass-through stage files", () => {
+	const root = workspace();
+	for (const language of PUBLIC_LANGUAGES) {
+		expect(engineStructureViolations(root)).toContain(`missing engine module: languages/${language}/adapter.ts`);
+		const folder = join(root, "product/engine/languages", language);
+		mkdirSync(folder, { recursive: true });
+		writeFileSync(join(folder, "adapter.ts"), "export const adapter = { parse() {}, detect() {}, plan() {}, verify() {} };\n");
+	}
+	expect(languageNamingViolations(root)).toEqual([]);
+	for (const language of PUBLIC_LANGUAGES) expect(engineStructureViolations(root)).not.toContain(`missing engine module: languages/${language}/adapter.ts`);
+});
+
+test("Python language implementations cannot write source files", () => {
+	const root = workspace();
+	const path = join(root, "product/engine/languages/python/02_parse/analyze.py");
+	mkdirSync(resolve(path, ".."), { recursive: true });
+	writeFileSync(path, 'with open("target.py", "w") as target: target.write("changed")\n');
+	expect(layoutViolations(root)).toEqual(["product/engine/languages/python/02_parse/analyze.py: language implementation writes to the filesystem"]);
 });

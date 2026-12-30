@@ -13,12 +13,12 @@ import      {
               writeFileSync ,
                               } from "node:fs"                                                     ;
 import      { join            } from "node:path"                                                   ;
-import      { compareParse    } from "@/engine/changes/preservation/parse-check.ts"                ;
+import      { compareParse    } from "@/engine/languages/python/02_parse/diagnostics.ts"                ;
 import      { changedLines    } from "@/engine/changes/preservation/preservation.ts"               ;
 import      { alignSource     } from "@/engine/inspection/planning/table-engine.ts"                ;
 import type { LineProfiler    } from "@/engine/inspection/planning/table-engine.ts"                ;
-import      { PYTHON_ALIGNER  } from "@/engine/languages/python/core/03_profile.ts"                ;
-import      { preservesTokens } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { PYTHON_ALIGNER  } from "@/engine/languages/python/04_plan/profile.ts"                ;
+import      { preservesTokens } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import      { mutate          } from "../../test/mutator.ts"                                       ;
 
 const ROOT     = join(import.meta.dir, "..", "..")                     ;
@@ -63,7 +63,7 @@ function typescriptEntry(title: string, file: string): Entry {
 	const before = readFileSync(join(ROOT, file), "utf8"    ) ;
 	mkdirSync(work, { recursive: true });
 	writeFileSync(target, before);
-	const run    = spawnSync("bun", [join(ROOT, "product/engine/languages/typescript/tools/07_align-tables.ts"), "--file", target.slice(ROOT.length + 1), "--write"], { cwd: ROOT, encoding: "utf8" }) ;
+	const run    = spawnSync("bun", [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", target.slice(ROOT.length + 1), "--write"], { cwd: ROOT, encoding: "utf8" }) ;
 	const after  = readFileSync(target, "utf8")                                                                                                                                                                   ;
 	const report = run.stdout ?? ""                                                                                                                                                                               ;
 	const checks = [

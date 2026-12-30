@@ -7,10 +7,10 @@ import      {
               writeFileSync
                                                 } from "node:fs"                                                     ;
 import      { join, relative, resolve           } from "node:path"                                                   ;
-import      { preservesTokens                   } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
+import      { preservesTokens                   } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 
 const root                 = resolve(import.meta.dir, "..");
-const script               = resolve(root, "product/engine/languages/typescript/tools/07_align-tables.ts");
+const script               = resolve(root, "product/engine/tools/typescript/07_align-tables.ts");
 const workspaces: string[] = [];
 mkdirSync(join(root, ".boxbox"), { recursive: true });
 

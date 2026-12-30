@@ -9,8 +9,8 @@
 import      { spawnSync                   } from "node:child_process"                                          ;
 import      { readFileSync, writeFileSync } from "node:fs"                                                     ;
 import      { join                        } from "node:path"                                                   ;
-import      { preservesTokens             } from "@/engine/languages/typescript/core/16_token-preservation.ts" ;
-import      { straySemicolonPaddings      } from "@/engine/pipeline/10_report.ts"                              ;
+import      { preservesTokens             } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
+import      { straySemicolonPaddings      } from "@/engine/results/inspection-report.ts"                              ;
 
 const ROOT = join(import.meta.dir, "..", "..");
 
@@ -23,8 +23,8 @@ export function stripSemicolonPadding(text: string): string {
 }
 
 function realign(file: string): void {
-	spawnSync(process.execPath, [join(ROOT, "product/engine/languages/typescript/tools/07_align-tables.ts"), "--file", file, "--write"], { cwd: ROOT, encoding: "utf8" });
-	spawnSync(process.execPath, [join(ROOT, "product/engine/languages/typescript/tools/00_normalize-imports.ts"), "--write", file], { cwd: ROOT, encoding: "utf8" });
+	spawnSync(process.execPath, [join(ROOT, "product/engine/tools/typescript/07_align-tables.ts"), "--file", file, "--write"], { cwd: ROOT, encoding: "utf8" });
+	spawnSync(process.execPath, [join(ROOT, "product/engine/tools/typescript/00_normalize-imports.ts"), "--write", file], { cwd: ROOT, encoding: "utf8" });
 }
 
 function main(): void {

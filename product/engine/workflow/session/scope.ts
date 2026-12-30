@@ -2,6 +2,7 @@ import { claudeLauncherArgs, isReadOnlyShell, literalShellParts, literalWords, t
 import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { isPublicLanguage } from "@/engine/contracts/language-metadata.ts";
 import { sessionExtensions } from "@/engine/inspection/context/session-extensions.ts";
 
 /** Resolve the physical parent of a not-yet-created file without walking any directory contents. */
@@ -89,7 +90,7 @@ export function authoringGuideScope(cwd: string, tool: string | undefined, toolI
 				const value = args[++index];
 				if (!value || value.startsWith("--")) return undefined;
 				if (flag === "--file") file = value;
-				else if (!["typescript", "python", "json", "yaml", "css"].includes(value)) return undefined;
+				else if (!isPublicLanguage(value)) return undefined;
 			} else if (!["--authoring", "--brief", "--json"].includes(flag)) return undefined;
 		}
 		if (!file || !seen.has("--authoring")) return undefined;

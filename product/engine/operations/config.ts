@@ -1,3 +1,8 @@
+import      { PUBLIC_LANGUAGES } from "@/engine/contracts/language.ts";
+import type { FormatterConfig, PublicLanguage } from "@/engine/contracts/language.ts";
+export      { PUBLIC_LANGUAGES };
+export type { FormatterConfig, PublicLanguage };
+
 import      { createHash                         } from "node:crypto" ;
 import      {
               existsSync                       ,
@@ -10,16 +15,6 @@ import      { homedir                            } from "node:os"     ;
 import      { dirname, isAbsolute, join, resolve } from "node:path"   ;
 
 export const PROJECT_CONFIG_SCHEMA_VERSION = 2;
-export const PUBLIC_LANGUAGES              = ["typescript", "python", "json", "yaml", "css"] as const;
-
-export type PublicLanguage = typeof PUBLIC_LANGUAGES[number];
-
-export interface FormatterConfig {
-	readonly command   : string            ;
-	readonly args      : readonly string[] ;
-	readonly timeoutMs : number            ;
-}
-
 /**
  * `refuse` (default) never places a column after Hangul, Han or Kana. `east-asian-width` measures them as two columns,
  * the convention of monospace CJK fonts and terminals, and still refuses characters whose width is ambiguous.

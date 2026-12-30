@@ -7,8 +7,8 @@ import      {
               pythonColumnSetGuide
                                      } from "@/engine/rules/registry/authoring-guide.ts"                              ;
 import      { resolveConfig          } from "@/engine/operations/config.ts"                                  ;
-import      { AXIS_NOTES, KIND_AXES  } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
-import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/languages/typescript/imports/declarations.ts" ;
+import      { AXIS_NOTES, KIND_AXES  } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
+import      { TYPE_SCRIPT_IMPORT_AXES } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
 import type { FileWorkflowRequest    } from "@/engine/workflow/file-request.ts"                              ;
 import      { CommandError           } from "@/engine/workflow/file-request.ts"                              ;
 import      { approvalContext        } from "@/engine/rules/approval/approval-context.ts"                             ;

@@ -54,10 +54,10 @@ An attempt to turn off any item in this list through configuration is not silent
 
 | # | Invariant | Enforced at |
 |---|---|---|
-| 1 | **Only whitespace changes.** Automatic fixes touch only spaces, tabs and line breaks. Non-whitespace tokens, strings and comments must be byte-identical | `changes/preservation/preservation.ts`, `languages/typescript/core/16_token-preservation.ts`, `test/mutation.test.ts` |
-| 2 | **Output is re-parsed.** A fix is written only when the language's official parser rereads it with the same diagnostics | `changes/preservation/parse-check.ts`, `languages/typescript/tools/07_align-tables.ts` |
+| 1 | **Only whitespace changes.** Automatic fixes touch only spaces, tabs and line breaks. Non-whitespace tokens, strings and comments must be byte-identical | `changes/preservation/preservation.ts`, `languages/typescript/06_verify/token-preservation.ts`, `test/mutation.test.ts` |
+| 2 | **Output is re-parsed.** A fix is written only when the language's official parser rereads it with the same diagnostics | `languages/python/02_parse/diagnostics.ts`, `tools/typescript/07_align-tables.ts` |
 | 3 | **When uncertain, do not touch.** `REFUSE` when it cannot be split losslessly, `UNCERTAIN` when classification is ambiguous. A missed fix is better than a wrong fix | `REFUSE`: across the engine · `UNCERTAIN`: not implemented |
-| 4 | **Automatic fixes only for 3+ rows.** Two-row pairs are only suggested. The only exceptions are user-approved `=` declaration tables and imports | `inspection/planning/table-engine.ts`, `languages/typescript/core/13_grid-kinds.ts` `minRows` |
+| 4 | **Automatic fixes only for 3+ rows.** Two-row pairs are only suggested. The only exceptions are user-approved `=` declaration tables and imports | `inspection/planning/table-engine.ts`, `languages/typescript/03_detect/grid-kinds.ts` `minRows` |
 | 5 | **Idempotent.** Running twice gives the same result | per-language alignment tests (`test/lang-harness.ts`) |
 | 6 | **Only relative placement is stored.** Width is always the minimum that table needs, and tables never share widths | `inspection/planning/table-engine.ts` |
 | 7 | **Deterministic.** The same input and config give the same result. There is no LLM and no similarity search on the check/fix path. An LLM is used only to read guidance or to pre-sort the review queue | design rule (no reproduction test) |

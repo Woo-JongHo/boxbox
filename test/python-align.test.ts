@@ -3,8 +3,8 @@ import      { fileURLToPath          } from "node:url"                          
 import      { readFileSync           } from "node:fs"                                              ;
 import      { alignSource            } from "@/engine/inspection/planning/table-engine.ts"         ;
 import      { maskSource             } from "@/engine/inspection/grouping/code-text.ts"            ;
-import      { PYTHON_ALIGNER         } from "@/engine/languages/python/core/03_profile.ts"         ;
-import      { PYTHON_ANALYSIS_SCRIPT } from "@/engine/languages/python/core/06_analysis-script.ts" ;
+import      { PYTHON_ALIGNER         } from "@/engine/languages/python/04_plan/profile.ts"         ;
+import      { PYTHON_ANALYSIS_SCRIPT } from "@/engine/languages/python/02_parse/script.ts" ;
 import      { defineLanguageSuite    } from "./lang-harness.ts"                                    ;
 
 /** These legacy cases isolate import/comma visibility; assignment census has its own regressions. */
@@ -55,7 +55,7 @@ test("bounded from-import rows and unsupported plain imports/comma rows remain v
 	const file   = fileURLToPath(new URL("./fixtures/python/coverage-gaps.py", import.meta.url)) ;
 	const before = readFileSync (file                                                          ) ;
 	for (const [entry, args] of [
-		["../product/engine/languages/python/tools/02_align-tables.ts", ["--file", file, "--json"]],
+		["../product/engine/tools/python/02_align-tables.ts", ["--file", file, "--json"]],
 		["../product/packages/cli/entry.ts", ["check", "--file", file, "--json"]],
 	] as const) {
 		const run = Bun.spawnSync([process.execPath, fileURLToPath(new URL(entry, import.meta.url)), ...args], { stdout: "pipe", stderr: "pipe" });

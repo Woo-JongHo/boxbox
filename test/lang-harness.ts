@@ -4,7 +4,7 @@
  */
 import      { readFileSync                  } from "node:fs"                                       ;
 import      { expect, test                  } from "bun:test"                                      ;
-import      { compareParse, parserAvailable } from "@/engine/changes/preservation/parse-check.ts"  ;
+import      { compareParse, parserAvailable } from "@/engine/languages/python/02_parse/diagnostics.ts"  ;
 import      { changedLines                  } from "@/engine/changes/preservation/preservation.ts" ;
 import      { alignSource                   } from "@/engine/inspection/planning/table-engine.ts"  ;
 import type { LineProfiler                  } from "@/engine/inspection/planning/table-engine.ts"  ;

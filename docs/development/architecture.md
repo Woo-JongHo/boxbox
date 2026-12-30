@@ -82,16 +82,29 @@ second pass to prove stability. Development tools keep their historical command 
 | 01 Load | Target containment and strict UTF-8 reads |
 | 02 Parse | Syntax diagnostics with explicit invalid and tool-error outcomes |
 | 03 Detect | Each language owns its read-only detection entry point |
-| 04 Group | Exact row ownership and overlap checks. Language code forms the groups |
-| 05 Measure | Column measurement contract and diagnostic output. Adapters compute widths while analyzing rows |
-| 06 Plan | Group edits in source order, reject overlaps and build the candidate in memory |
-| 07 Approve | Whole-file approval and proof requirements. Selective alignment evaluates each group separately |
-| 08 Verify | Preservation, approved bytes, fixed point and provenance |
-| 09 Apply | Exclusive lock, staged update, identity check and atomic replacement |
-| 10 Report | Diagnostic alarms and baseline comparison |
+| 04 Plan | Derive selectable edits from the detected groups and construct candidates in source order |
+| 05 Approve | Look up exact proof, require all eligible groups for Format and select individual groups for Align |
+| 06 Verify | Check source, preservation, approved bytes, fixed point and provenance at their respective boundaries |
+| 07 Apply | Lock, stage, check identity and atomically replace the target |
+| 08 Report | Project source coverage and verified write results into public responses |
+
+The numbers describe responsibilities. A write transaction starts before inspection and publishes only after
+verification. Source Check never enters a write transaction. A configured canonical Check additionally runs
+Format in preview mode. Line ownership and overlap tests live in `inspection/grouping/ownership.ts`.
+The measurement commands use `tools/measurement.ts`. Developer alarms and baseline comparisons live in
+`results/inspection-report.ts`.
+
+A [language adapter](../../product/engine/contracts/language.ts) parses and detects one input version.
+The returned analysis supplies the full findings and a separate plan for selectable edits. Python and the
+three document adapters use that same analysis to produce a full-file candidate after approval. TypeScript
+keeps its native AST behind a verifier and performs fresh reads in its multi-pass writer. No analysis is
+cached across commands or reused for a different working copy.
 
 Inspection modules cannot import writers or development tools. The layout check enforces this direct dependency rule.
-Language-specific steps share their pipeline number only where they need a separate implementation.
+[run.ts](../../product/engine/pipeline/run.ts) owns the write sequence. The registry binds each read-only
+adapter to its stage writer. Format requires whole-file approval and Align selects only approved groups.
+Both paths verify candidate bytes, repeat the operation, and commit once. The standalone developer commands
+reuse the stage writers and own a transaction only when invoked independently.
 The inspection pipeline tests compare detection and planning for all five languages, including a second pass.
 
 ## Data and invariants

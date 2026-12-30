@@ -58,13 +58,13 @@ test("a copied development skill resolves product aliases and both language tool
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");
 	expect(existsSync(join(skill, "engine/typescript"))).toBe(false);
-	const typescriptTool = Bun.spawnSync(["bun", join(skill, "engine/languages/typescript/tools/02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
+	const typescriptTool = Bun.spawnSync(["bun", join(skill, "engine/tools/typescript/02_group-regions.ts"), "--file", "sample.ts"], { cwd: project });
 	expect(typescriptTool.exitCode).toBe(0);
 	expect(typescriptTool.stdout.toString()).toContain("grid-regions file=sample.ts");
 
 	writeFileSync(join(project, "sample.py"), "alpha = 1\nbeta = 2\n");
 	expect(existsSync(join(skill, "engine/python"))).toBe(false);
-	const pythonTool = Bun.spawnSync(["bun", join(skill, "engine/languages/python/tools/00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
+	const pythonTool = Bun.spawnSync(["bun", join(skill, "engine/tools/python/00_group-regions.ts"), "--file", "sample.py"], { cwd: project });
 	expect(pythonTool.exitCode).toBe(0);
 	expect(pythonTool.stdout.toString()).toContain("group-regions file=sample.py");
 });

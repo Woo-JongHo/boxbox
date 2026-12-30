@@ -8,7 +8,7 @@ import      {
 import      { resolve         } from "node:path"                                         ;
 
 import      { SyntaxKind      } from "typescript/unstable/ast"                           ;
-import      { ROW_KINDS       } from "@/engine/languages/typescript/core/check-order.ts" ;
+import      { ROW_KINDS       } from "@/engine/languages/typescript/03_detect/check-order.ts" ;
 
 interface PythonNode {
 	readonly name                    : string                           ;

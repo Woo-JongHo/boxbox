@@ -80,13 +80,14 @@ export interface PreparedSource {
 	 * parameters) answers true, so a multiline argument or an unsupported row does not split its columns.
 	 */
 	sharesColumns?(region: string): boolean;
-	/** Whether an outer assignment row's value is a call, so consecutive call-valued rows share their `name =` columns. */
-	callValued?(index: number, code: string): boolean;
+	/** Whether this projection participates in shared leading columns. */
+	sharesLeadingColumns?(index: number, code: string): boolean;
 }
 
 export interface LineProfiler {
 	/** Prepare one source document; absent for legacy profilers. */
 	prepareSource?(source: string): PreparedSource;
+	planLeadingColumns?(tables: readonly AcceptedRow[][], projections: readonly AcceptedRow[], minimumRows: number): LeadingColumns;
 	readonly language: string;
 	readonly syntax: CodeSyntax;
 	/** Cells on these axes are right-padded to the column width (compared columns). */
@@ -208,7 +209,7 @@ function rebuildCode(aligner: LineProfiler, profile: RowProfile, widths: readonl
 	return parts.join("");
 }
 
-interface AcceptedRow {
+export interface AcceptedRow {
 	readonly index   : number        ;
 	readonly profile : RowProfile    ;
 	readonly comment : string | null ;
@@ -354,60 +355,13 @@ function regionMeasures(runs: readonly AcceptedRow[][], minRows: number, prepare
 	return measures;
 }
 
-interface CallEnvelope {
-	/** Extra `name =` rows each table in an envelope measures its leading columns with. */
+export interface LeadingColumns {
+	/** Extra rows for measuring shared leading columns. */
 	readonly measures : ReadonlyMap<readonly AcceptedRow[], readonly AcceptedRow[]> ;
 	/** Envelope rows outside every table, aligned on the outer projection, with the envelope's leading rows. */
 	readonly leftovers : readonly { readonly rows: readonly AcceptedRow[]; readonly lead: readonly AcceptedRow[] }[] ;
 	/** Rows an envelope owns, so their pair suggestions are not reported twice. */
 	readonly claimed  : ReadonlySet<number>                                         ;
-}
-
-/**
- * Consecutive call-valued assignments of one block share their `name =` columns although their callees differ
- * (readability contract, "Different callees"); rows calling the same callee keep their own inner argument table.
- * An envelope needs at least `minRows` rows and at least one table, and rows outside every table are aligned on the
- * outer projection. Leading columns only: callee and argument columns stay per table.
- */
-function callEnvelopes(runs: readonly AcceptedRow[][], projected: readonly AcceptedRow[], calls: ReadonlySet<number>, minRows: number, policy: AlignOptions["wideCharacters"]): CallEnvelope {
-	const tables = runs.filter(run => run.length >= minRows && !run.some(row => columnsFollowWideText(row, policy)));
-	const owner  = new Map(tables.flatMap(run => run.map(row => [row.index, run] as const)));
-
-	const lead = (row: AcceptedRow): AcceptedRow => ({ ...row, profile: { ...row.profile, slots: row.profile.slots.slice(0, 2) } });
-
-	const blocks: AcceptedRow[][] = [];
-	for (const row of projected.filter(entry => calls.has(entry.index) && entry.comment === null)) {
-		const previous = blocks.at(-1)?.at(-1);
-		const adjacent = previous !== undefined && row.index === previous.index + 1;
-		if (adjacent && row.region === previous.region && row.profile.indent === previous.profile.indent) blocks.at(-1)!.push(row);
-		else blocks.push([row]);
-	}
-
-	const measures  = new Map<readonly AcceptedRow[], readonly AcceptedRow[]>();
-	const leftovers = new Array<{ rows: readonly AcceptedRow[]; lead: readonly AcceptedRow[] }>();
-	const claimed   = new Set<number>();
-	for (const block of blocks) {
-		const lines   = new Set(block.map(row => row.index));
-		const owned   = [...new Set(block.flatMap(row => owner.has(row.index) ? [owner.get(row.index)!] : []))];
-		const rest    = block.filter(row => !owner.has(row.index));
-		const inside  = owned.every(run => run.every(row => lines.has(row.index)));
-		const leading = owned.every(opensWithNameEqual);
-		if (
-		        block.length < minRows
-		    ||  owned.length === 0
-		    ||  owned.length + rest.length < 2
-		    || !inside
-		    || !leading
-		) continue;
-		for (const run of owned) measures.set(run, block.map(lead));
-		if (rest.length > 0) leftovers.push({ rows: rest, lead: block.map(lead) });
-		for (const row of block) claimed.add(row.index);
-	}
-	return { measures, leftovers, claimed };
-}
-
-function opensWithNameEqual(run: readonly AcceptedRow[]): boolean {
-	return run[0]!.profile.slots[0]?.axis === "name" && run[0]!.profile.slots[1]?.axis === "equal";
 }
 
 /** Select one owner per row. A primary table remains reserved even if the preservation gate later refuses it. */
@@ -434,9 +388,21 @@ function tableRange(run: readonly AcceptedRow[]): Pick<DetectedTable, "startLine
 		: { startLine, endLine, rows, rowLines: run.map(row => row.index + 1) };
 }
 
-export function alignSource(source: string, aligner: LineProfiler, options: AlignOptions): AlignResult {
+/** Source-owned row membership, before widths, edit generation or preservation refusals. */
+interface DetectedRuns {
+	readonly source       : string                     ;
+	readonly lines        : readonly string[]          ;
+	readonly prepared     : PreparedSource | undefined ;
+	readonly minRows      : number                     ;
+	readonly terminalAxes : readonly string[]          ;
+	readonly runs         : readonly AcceptedRow[][]   ;
+	readonly linked       : readonly AcceptedRow[]     ;
+}
+
+/** Prepare and select rows exactly once; the planner consumes these same source-owned runs. */
+function detectSourceRows(source: string, aligner: LineProfiler, minimumRows: number): DetectedRuns {
 	const prepared    = aligner.prepareSource?.(source);
-	const minRows     = Math     .max  (3, options.minRows    );
+	const minRows     = Math     .max  (3, minimumRows        );
 	const mask        = maskSource     (source, aligner.syntax, prepared?.protectedRanges);
 	const lines       = source   .split("\n"                  );
 	const maskedLines = mask.text.split("\n"                  );
@@ -445,7 +411,7 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 	const accepted  : AcceptedRow[] = [];
 	const transparent               = new Map<number, string | null>();
 	const projected : AcceptedRow[] = [];
-	const calls                     = new Set<number>();
+	const linked    : AcceptedRow[] = [];
 
 	lines.forEach((raw, index) => {
 		// CRLF files carry \r at every line end; profiling strips it and the rebuilt line gets it back, so a
@@ -481,8 +447,9 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 			return profile ? { profile, region: null } : null;
 		})();
 		if (projection && losslessProfile(projection.profile, code)) {
-			projected.push({ index, profile: projection.profile, comment, region: projection.region });
-			if (prepared?.callValued?.(index, code)) calls.add(index);
+			const outer = { index, profile: projection.profile, comment, region: projection.region };
+			projected.push(outer);
+			if (prepared?.sharesLeadingColumns?.(index, code)) linked.push(outer);
 		}
 	});
 
@@ -491,13 +458,23 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 	const primary      = contiguousRuns(accepted, prefixRuns, terminalAxes, transparent);
 	const runs         = !prepared && projections === undefined ? primary : projectedRuns(primary, projected, minRows, prefixRuns, terminalAxes, transparent);
 
+	return { source, lines, prepared, minRows, terminalAxes, runs, linked };
+}
+
+/** Measure, reconstruct and verify the selected runs without reclassifying source rows. */
+function planSourceRuns(detected: DetectedRuns, aligner: LineProfiler, options: AlignOptions): AlignResult {
+	const { source, lines, prepared, minRows, terminalAxes, runs, linked } = detected;
+
 	const candidates   : DetectedTable[]                                                                                                   = [] ;
 	const wideRefused  : DetectedTable[]                                                                                                   = [] ;
 	const pairs        : PairGroup[]                                                                                                       = [] ;
 	const observations : { run: readonly AcceptedRow[]; table?: DetectedTable; alignedCodes: readonly string[] | null; reason?: string }[] = [] ;
 
 	const measures = regionMeasures(runs, minRows, prepared, options.wideCharacters        ) ;
-	const envelope = callEnvelopes (runs, projected, calls, minRows, options.wideCharacters) ;
+	const envelope = linked.length ? aligner.planLeadingColumns?.(
+		runs.filter(run => run.length >= minRows && !run.some(row => columnsFollowWideText(row, options.wideCharacters))),
+		linked, minRows,
+	) : undefined;
 
 	for (const run of runs) {
 		const signature   = signatureOf(longestProfile(run));
@@ -507,7 +484,7 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 			...(description?.sourceContext === undefined ? {} : { sourceContext: description.sourceContext }),
 		};
 		if (run.length < minRows) {
-			if (run.some(row => envelope.claimed.has(row.index))) continue;
+			if (run.some(row => envelope?.claimed.has(row.index))) continue;
 			pairs.push({ startLine: run[0].index + 1, endLine: run[run.length - 1].index + 1, rows: run.length, signature, ...display });
 			if (options.observe) observations.push({ run, alignedCodes: null, reason: "pair below minimum row count" });
 			continue;
@@ -525,7 +502,7 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 			});
 			continue;
 		}
-		const measure      = [...measures.get(run) ?? run, ...envelope.measures.get(run) ?? []];
+		const measure      = [...measures.get(run) ?? run, ...envelope?.measures.get(run) ?? []];
 		const widths       = columnWidths(aligner, measure                    );
 		const alignedCodes = alignRun    (aligner, run, terminalAxes, measure );
 		const commentRows  = run.map     (row => row.comment !== null);
@@ -557,7 +534,7 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 		if (options.observe) observations.push({ run, table, alignedCodes });
 	}
 
-	for (const rest of envelope.leftovers) {
+	for (const rest of envelope?.leftovers ?? []) {
 		const widths = columnWidths(aligner, [...rest.lead, ...rest.rows]);
 		const edits  = rest.rows.flatMap(row => {
 			const raw   = lines[row.index];
@@ -581,10 +558,7 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 		edits        : entry.table?.edits ?? []                                              ,
 		...(entry.reason || entry.table && !details.includes(entry.table) ? { reason: entry.reason ?? "preservation refused the group" } : {}),
 	})));
-	const editsByLine = new Map(details.flatMap(table => table.edits.map(edit => [edit.index, edit] as const)));
-	const output = options.apply
-		? lines.map((line, index) => editsByLine.get(index)?.after ?? line).join("\n")
-		: source;
+	const output      = options.apply ? materializeLines(lines, details) : source;
 	const misaligned  = new Set(details.flatMap(table => table.edits.map(edit => edit.index))).size;
 	const covered     = new Set(runs.flatMap(run => run.map(row => row.index)));
 	const unsupported = prepared?.unsupported?.(covered) ?? [];
@@ -602,6 +576,11 @@ export function alignSource(source: string, aligner: LineProfiler, options: Alig
 		...(prepared?.suggestions?.length ? { suggestions: prepared.suggestions } : {}),
 		...(coverage === undefined ? {} : { assignmentCoverage: coverage }),
 	};
+}
+
+/** Keep the public entry point while preserving the detection/planning boundary. */
+export function alignSource(source: string, aligner: LineProfiler, options: AlignOptions): AlignResult {
+	return planSourceRuns(detectSourceRows(source, aligner, options.minRows), aligner, options);
 }
 
 /**
@@ -624,4 +603,10 @@ function refuseUnsafeTables(source: string, lines: readonly string[], tables: re
 		kept = kept.filter(table => !drop.has(table));
 	}
 	return { details: kept, refused };
+}
+
+/** Rebuild only the edits that survived preservation checks. Keep line terminators intact. */
+export function materializeLines(lines: readonly string[], details: readonly DetectedTable[]): string {
+	const byLine = new Map(details.flatMap(table => table.edits.map(edit => [edit.index, edit.after] as const)));
+	return lines.map((line, index) => byLine.get(index) ?? line).join("\n");
 }

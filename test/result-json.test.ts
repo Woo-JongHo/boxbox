@@ -43,7 +43,7 @@ const LINE_ENGINE = [["python", "py"]] as const;
 
 describe("shared result JSON", () => {
 	test("TypeScript aligner emits a valid envelope", () => {
-		const value = run("product/engine/languages/typescript/tools/07_align-tables.ts", ["--file", "test/fixtures/table-kinds.ts"]);
+		const value = run("product/engine/tools/typescript/07_align-tables.ts", ["--file", "test/fixtures/table-kinds.ts"]);
 		expect(problems(value)                                                  ).toEqual([]          ) ;
 		expect(value.results[0]!.language                                       ).toBe   ("typescript") ;
 		expect(value.results[0]!.groups.some(group => group.state === "FIXABLE")).toBe   (true        ) ;
@@ -51,7 +51,7 @@ describe("shared result JSON", () => {
 
 	for (const [language, extension] of LINE_ENGINE) {
 		test(`${language} aligner emits a valid envelope`, () => {
-			const value = run(`product/engine/languages/${language}/tools/02_align-tables.ts`, ["--file", `test/fixtures/${language}/tables.${extension}`]);
+			const value = run(`product/engine/tools/${language}/02_align-tables.ts`, ["--file", `test/fixtures/${language}/tables.${extension}`]);
 			expect(problems(value)).toEqual([]);
 			expect(value.results[0]!.language).toBe(language);
 		});
@@ -62,7 +62,7 @@ describe("shared result JSON", () => {
 		const target    = join       (workspace, "tables.py"               ) ;
 		workspaces.push(workspace);
 		copyFileSync(resolve(root, "test/fixtures/python/tables.py"), target);
-		const value = run("product/engine/languages/python/tools/02_align-tables.ts", ["--file", relative(root, target), "--write"]);
+		const value = run("product/engine/tools/python/02_align-tables.ts", ["--file", relative(root, target), "--write"]);
 		expect(problems(value)       ).toEqual  ([]                            ) ;
 		expect(value.results[0]!.mode).toBe     ("write"                       ) ;
 		expect(["ok", "skipped"]     ).toContain(value.results[0]!.parse.status) ;

@@ -16,7 +16,7 @@ import      { join                       } from "node:path"                     
 import      { preparedPipelineContext    } from "@/engine/rules/approval/approval-context.ts" ;
 import      { APPROVAL_VERSIONS          } from "@/engine/rules/registry/registry.ts"         ;
 import      { contentHashOf, sectionHash } from "@/engine/rules/conventions/examples.ts"      ;
-import      { runFormatPipeline          } from "@/engine/changes/writing/apply.ts"           ;
+import      { runFormatPipeline          } from "@/engine/pipeline/run.ts"           ;
 
 const roots: string[] = []                                                             ;
 const SOURCE          = "a=1\nlonger=22\nmid=333\n"                                    ;

@@ -7,7 +7,7 @@ import      {
               evaluateApproval     ,
               loadApprovalRegistry
                                      } from "@/engine/rules/registry/registry.ts"           ;
-import      { PYTHON_ALIGNER         } from "@/engine/languages/python/core/03_profile.ts"  ;
+import      { PYTHON_ALIGNER         } from "@/engine/languages/python/04_plan/profile.ts"  ;
 import      { join                   } from "node:path"                                     ;
 
 const SOURCE = [

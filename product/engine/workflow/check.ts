@@ -1,3 +1,4 @@
+import { sourceReport } from "@/engine/pipeline/08_report.ts";
 import      { inspectFile                              } from "@/engine/pipeline/03_detect.ts"                        ;
 import      { sep                                      } from "node:path"                                             ;
 import      { evaluateDetected                         } from "@/engine/rules/registry/registry.ts"                   ;
@@ -7,19 +8,19 @@ import      {
               formatterConfigured                    ,
               formatterWarning
                                                        } from "@/engine/operations/formatter-detection.ts"            ;
-import      { runFormatPipeline                        } from "@/engine/changes/writing/apply.ts"                     ;
-import type { FormatPipelineResult                     } from "@/engine/changes/writing/apply.ts"                     ;
+import      { runFormatPipeline                        } from "@/engine/pipeline/run.ts"                     ;
+import type { FormatPipelineResult                     } from "@/engine/pipeline/run.ts"                     ;
 import      { runProjectCommand                        } from "@/engine/workflow/project-files.ts"                    ;
 import type { ProjectExitCode                          } from "@/engine/workflow/project-files.ts"                    ;
 import      { axisExpectation, baseAxis                } from "@/engine/inspection/measurement/axis-expectations.ts"  ;
 import      { validateSyntax                           } from "@/engine/pipeline/02_parse.ts"                         ;
-import type { SyntaxValidation                         } from "@/engine/pipeline/02_parse.ts"                         ;
+import type { SyntaxValidation                         } from "@/engine/contracts/language.ts"                         ;
 import      { resolveConfig                            } from "@/engine/operations/config.ts"                         ;
 import type { FileResult                               } from "@/engine/contracts/file-result.ts"                     ;
-import      { PYTHON_AXIS_NOTES                        } from "@/engine/languages/python/core/08_kind-vocabulary.ts"  ;
+import      { PYTHON_AXIS_NOTES                        } from "@/engine/languages/python/03_detect/vocabulary.ts"  ;
 import      { normalizeAxis                            } from "@/engine/inspection/grouping/signature.ts"             ;
-import      { TYPE_SCRIPT_IMPORT_AXES                  } from "@/engine/languages/typescript/imports/declarations.ts" ;
-import      { AXIS_NOTES                               } from "@/engine/languages/typescript/core/13_grid-kinds.ts"   ;
+import      { TYPE_SCRIPT_IMPORT_AXES                  } from "@/engine/languages/typescript/03_detect/imports/declarations.ts" ;
+import      { AXIS_NOTES                               } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"   ;
 import      {
               PipelineError                          ,
               approvalRecovery                       ,
@@ -140,12 +141,7 @@ async function inspectCheck(parsed: FileWorkflowRequest, root: string) {
 	const config = resolveConfig(root).effective;
 	if (!config.languages.includes(parsed.language)) throw new CommandError("LANGUAGE_DISABLED", `${parsed.language} is not enabled by the effective configuration`);
 	const { syntax, result: inspected } = await inspectFile(parsed, root);
-	const result = syntax.status === "valid"
-		? inspected
-		: { file: parsed.file, language: parsed.language, mode: "check" as const, summary: { groups: 0, misaligned: 0, edits: 0, refused: 0, suggested: 0 }, groups: [], parse: { status: "not-run" as const, tool: "" } };
-	const coverage = syntax.status !== "valid" ? "not-inspected"
-		: result.unsupported?.length ? "limited"
-		: result.groups.length ? "groups-detected" : "no-groups-detected";
+	const { result, coverage } = sourceReport(parsed, syntax, inspected);
 	const readiness                 = formatReadiness(parsed, root, result, syntax);
 	const vocabulary                = parsed.language === "typescript" ? { ...TYPE_SCRIPT_IMPORT_AXES, ...AXIS_NOTES } : parsed.language === "python" ? PYTHON_AXIS_NOTES : undefined;
 	const known                     = vocabulary ? new Set(Object.keys(vocabulary).map(baseAxis)) : undefined;

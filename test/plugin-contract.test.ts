@@ -6,7 +6,7 @@ import      {
 import      { readFileSync, statSync     } from "node:fs"                                                        ;
 import      { join, resolve              } from "node:path"                                                      ;
 import      { describe, expect, test     } from "bun:test"                                                       ;
-import      { AXIS_NOTES, KIND_AXES      } from "@/engine/languages/typescript/core/13_grid-kinds.ts" ;
+import      { AXIS_NOTES, KIND_AXES      } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 import      {
               pluginDrift              ,
               stampMarketplaceVersions
