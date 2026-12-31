@@ -6,7 +6,7 @@
 	"scripts": {
 		"test"               : "bun test --isolate --timeout 60000",
 		"test:issue-loop"    : "python3 -m unittest discover -s development/skills/boxbox-issue-loop/tests",
-		"check"              : "python3 docs/development/issue-library/validate.py && bun development/tools/pattern-catalog.ts check && bun development/tools/sync-product.ts --check && bun run check:layout && bun run test:issue-loop && bun test --isolate --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh",
+		"check"              : "python3 docs/development/issue-library/validate.py && bun development/tools/pattern-catalog.ts check && bun development/tools/sync-product.ts --check && bun run check:layout && bun run check:comments && bun run test:issue-loop && bun test --isolate --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh",
 		"build:cli"          : "bun run development/tools/build-cli-artifact.ts",
 		"pack:cli"           : "bun run build:cli && npm pack ./dist/cli --pack-destination ./dist --json",
 		"build:node-artifact": "bun run development/tools/build-node-artifact.ts",
@@ -17,6 +17,7 @@
 		"lint:changed"       : "bun development/harness/lint-changed.ts",
 		"sync:product"       : "bun development/tools/sync-product.ts --write && bun development/tools/sync-plugin.ts",
 		"pack:installer"     : "bun development/tools/build-installer-artifact.ts",
+		"check:comments"     : "bun development/tools/check-comments.ts",
 		"check:layout"       : "bun development/tools/check-layout.ts"
 	},
 	"dependencies": {

@@ -13,6 +13,37 @@ impact before changing JSON versions, exit codes or hook decisions.
 
 ## Process
 
+### Maintain source comments
+
+Use one policy across a managed module. The first scope covers the TypeScript implementation of the Java
+adapter and the checker itself. The list in [check-comments.ts](../../development/tools/check-comments.ts)
+selects the default files for `bun run check:comments` and CI through `bun run check`. Directories include new
+TypeScript files recursively. Supplying paths replaces the default selection for that invocation.
+
+```sh
+bun run check:comments
+bun run check:comments --json product/engine/languages/java/03_detect
+```
+
+- Begin each file with a separate `/** @file ... */` describing its responsibility.
+- Place a JSDoc summary immediately above every top-level function, type alias, interface, class, enum
+  and variable statement, including private helpers. Keep each binding in its own statement for individual
+  hover documentation. Document a default export expression directly unless it references a named declaration.
+- Explain what omission means on optional interface properties. Describe the caller's constraints,
+  the meaning of a result or the reason a candidate can be refused. Avoid repeating the identifier.
+- Keep local comments for non-obvious constraints, such as a parser ambiguity or an ordering requirement.
+  A nested helper needs no routine description. Keep comments in English and preserve existing directives.
+
+The checker reads TypeScript syntax trees. A line comment, a detached block, a tag alone or a placeholder
+cannot supply a summary. Findings name the file, line, symbol and rule. Exit codes are 0 for a clean scan,
+1 for findings and 2 for a failed scan. It never edits files. Reviewers check accuracy, usefulness, and
+whether local explanations still match the implementation. Verify editor-facing contracts with
+`product/engine/tools/typescript/06_inspect-hover.mjs`.
+
+To extend coverage, run the command with the proposed path, review the missing descriptions, then register
+the path in the default list. Keep the scope explicit so a new requirement does not silently affect every
+existing language. This development check has no authority to change user code or grant alignment approval.
+
 ### Diagnose and retain an issue
 
 Search the [issue library](issue-library/README.md) by symptom, syntax boundary or affected module before proposing

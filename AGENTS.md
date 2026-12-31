@@ -124,12 +124,19 @@ Spend it once per frozen candidate.
   diagnosis before another run. State a credit or turn budget at the start of an autonomous loop and report when it
   is reached instead of continuing.
 
+## Source comments
+
+Follow [Maintain source comments](docs/development/change-patterns.md#maintain-source-comments) in managed
+modules. Use the same documentation policy for peers. Review the meaning of each summary separately from
+the automated check for its presence.
+
 ## Commands
 
 ```bash
 bun install           # pins typescript@7 used by the TS scripts
 bun run test          # all suites (bun test --isolate --timeout 60000 — headroom for toolchain child-process integration tests)
-bun run check         # bun test --isolate --timeout 60000 && bunx tsc --noEmit && bash -n development/install.sh (same as CI)
+bun run check:comments # read-only documentation check for managed TypeScript sources
+bun run check          # repository checks, tests, TypeScript and installer syntax (same as CI)
 bun run pack:cli      # public CLI tarball → dist/ (isolated install tests need typescript@7.0.2 in the npm cache)
 bun run pack:node-artifact   # Node-only engine artifact tarball → dist/
 bun run pack:installer       # npm Codex installer candidate → dist/installer/
