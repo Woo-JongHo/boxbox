@@ -2,57 +2,101 @@
 
 [English](README.md) | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
-本文所链接的详细文档目前主要使用英语。
+**读取文件的函数来自哪个模块？**
 
-**纵向读代码，横向作比较。**
+BoxBox 可以在 Codex 和 Claude Code 中对齐代码。试着在以下四行导入语句中找到 `readFileSync`。这些代码来自 [BoxBox 更新程序](https://github.com/Woo-JongHo/boxbox/blob/v0.3.1/product/engine/operations/update.ts#L1-L5)。
 
-本项目将重复的代码视为电子表格：每条承担相同角色的语句是一行，对应的组成部分是列。它帮助编程智能体简化不一致的结构，再将剩余的语法元素对齐成紧凑、易读的网格。
+**对齐前 · 导入的名字越多，`from` 就越靠右。**
+
+```typescript
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { pathToFileURL } from "node:url";
+```
+
+**对齐后 · 模块名排成一列。**
+
+```typescript
+import      { spawnSync                } from "node:child_process" ;
+import      { existsSync, readFileSync } from "node:fs"            ;
+import      { homedir                  } from "node:os"            ;
+import      { pathToFileURL            } from "node:url"           ;
+```
+
+第二行显示，`readFileSync` 来自 `node:fs`。我们用 BoxBox 0.3.1 单独对齐了这四行，只调整了空格。
+
+**用自己的代码试试。** 在 Codex 或 Claude Code 中指定要检查的文件，然后这样问。
+
+> 用 BoxBox 预览这个文件里的 import 语句对齐后的效果，先不要修改文件。
+
+[安装与更新](#install-the-plugin) · [首次检查](docs/user/modes.md#first-check-and-alignment) · [设置进度说明](docs/user/modes.md#conversation-preferences) · [发行说明](CHANGELOG.md) · [文档目录](docs/README.md)
+
+<a id="install-the-plugin"></a>
+
+## 安装插件
+
+准备好 Node.js 22.22.3 或更高版本、npm 和 Codex 或 Claude Code CLI 后，在终端运行以下命令。
+
+```sh
+npx boxbox-plugin
+```
+
+安装器会为检测到的每个宿主安装插件和本地引擎。只想安装到其中一个时，在命令末尾加上 `--codex` 或 `--claude`。在 Windows PowerShell 中请使用 `npx.cmd`。
+
+重启宿主。请在 Codex 的 `/hooks` 或 Claude Code 的钩子设置中查看 BoxBox 命令，只允许你信任的命令运行。
+
+## 动手试试 · 只改空格，能看出差异吗？
+
+其中一个请求的超时时间是另外两个的十倍。`After` 是 BoxBox 的实际输出。
 
 ```typescript
 // Before
-const name = "deploy";
-const retries = 3;
-const timeoutMs = 1000;
+const loginTimeoutMs = 3000;
+const imageUploadTimeoutMs = 30000;
+const searchTimeoutMs = 3000;
 
 // After
-const name      = "deploy" ;
-const retries   = 3        ;
-const timeoutMs = 1000     ;
+const loginTimeoutMs       = 3000  ;
+const imageUploadTimeoutMs = 30000 ;
+const searchTimeoutMs      = 3000  ;
 ```
 
-上面的对齐示例是 TypeScript 引擎的实际输出，并由测试保证。默认预设依据 10 条已批准的规则自动对齐。其他模式只报告，不修改。名称、值和执行顺序保持不变；对应的语法元素变得更容易比较。
+在空文件夹中新建 `sample.ts`，只保存 `Before` 下的三行声明。**在 Codex 或 Claude Code 中打开该文件夹**，把下面的话粘贴到新对话中。
 
-产品名称是 **BoxBox**；核心 CLI、技能和插件的 ID 为 `boxbox`（于 2026-10-16 确认）。公开 npm 安装包是 [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin)，使用 `npx boxbox-plugin` 安装。请参阅 [Windows 插件安装指南](product/installer/README.md)。
+> 用 BoxBox 检查 `sample.ts`，让我看看三个超时时间对齐后的效果。先别改文件。
 
-| 关键事项 | BoxBox 0.3.0 |
+看看数字是否像 `After` 那样排成一列。满意后，再提出下面的请求。
+
+> 应用刚才的对齐方案，再检查一次。确认数字都没变。
+
+在这个例子中，剩余需要对齐的组数应为零。想先预览自己的代码？把第一句话中的文件名换成自己的即可。[首次检查指南](docs/user/modes.md#first-check-and-alignment)
+
+## 日常开发中怎么用？
+
+| 想做什么 | 可以这样问 |
 | --- | --- |
-| 确定性语言处理范围 | TypeScript、Python、严格 JSON、YAML 1.2 和 CSS |
-| 默认写入批准 | 10 条限定范围的规则 |
-| 引擎和钩子的模型调用 | **0 次** |
+| 审查代码 | “找出这个文件里不容易比较的设置项，先别修改。” |
+| 添加功能 | “为支付请求设置 5 秒超时，和现有设置对齐。” |
+| 理解修改 | “哪些行放在一起对齐了？为什么其他行没有参与？” |
 
-BoxBox 不是通用格式化工具，也不会让模型判断字节是否得到保留。引擎在本地完成测量、规划、解析和
-验证。只有真正需要判断的工作才使用智能体：Write、Refactor，以及可选的只读 inspector。
+也可以照常提出代码修改请求。默认 Auto 模式只对齐本次直接编辑涉及的已批准组，然后重新检查文件。检测到项目格式化工具时，Auto 只做检查。要关闭自动对齐，请告诉智能体“把这个项目的 BoxBox 切换到 Check 模式”。
 
-## 安装后试用
+**BoxBox 0.3.1 支持检查** TypeScript、Python、JSON、YAML 和 CSS。默认的 10 条对齐规则适用于 TypeScript 和 Python。JSON、YAML 和 CSS 对齐需要项目批准。Java 仅在开发版中提供。
 
-在可写的项目中，只将上面 `Before` 的三行声明保存为 `sample.ts`，然后依次向代理提出以下请求。
+<details>
+<summary>更新和排查安装问题</summary>
 
-1. “用 BoxBox 检查 `sample.ts`。哪些行可以对齐？”
-2. “预览对齐结果，不要修改文件。”
-3. “应用更改并再次检查。”结果应与上面的 `After` 一致，需要对齐的组应为零。
+[官方 npm 包](https://www.npmjs.com/package/boxbox-plugin)名为 `boxbox-plugin`。运行 `npx boxbox-plugin@latest` 更新后，重启宿主并审核有变化的钩子。检查 Python 需要 `python3`。
 
-BoxBox 可以检查 TypeScript、Python、JSON、YAML 和 CSS。默认预设可对齐部分 TypeScript 声明、具名导入、函数参数和 Python 简单赋值。自动对齐 JSON、YAML 和 CSS 需要项目批准。请参阅[首次使用指南](docs/user/modes.md#first-check-and-alignment)。
+- 编辑后没有反馈？[查看钩子运行情况](docs/user/modes.md#check-hook-activity)
+- 只安装了市场插件？[补齐本地引擎](product/installer/README.md#if-you-added-the-marketplace-first)
+- 保存后对齐消失了？[配合格式化工具使用](docs/user/modes.md#formatter-projects-and-multiple-files)
+- [Windows 安装与宿主选项](product/installer/README.md)
 
-## 为什么将代码组织成网格？
+详细指南主要使用英语。
 
-重复的代码往往以不同的数据表达相同的操作。按段落阅读时，每一行都需要单独理解。按表格阅读时，差异便一目了然。
-
-- 纵向比较标识符、类型、参数和值。
-- 根据实际内容，为每组代码确定各自的列宽。
-- 将不同职责分开，而不是强行放进同一张表。
-- 先简化过长的特殊行，避免它拉宽其他所有行。
-
-目标是形成一致的结构，帮助你自上而下理解程序。
+</details>
 
 ## 简化、对齐、验证
 
@@ -88,110 +132,44 @@ BoxBox 区分智能体工作流程与引擎修改范围。
 Check 和 Format 还支持重复的 `--file` 或有界递归 `--directory` 选择。配置格式化器后，Check 在工作副本上
 验证“格式化器之后再运行 BoxBox”的最终字节，并区分原始源码检查结果与 `canonical` 验证。批量格式化对每个
 文件分别原子执行；其他文件失败时，仍报告此前已完成的写入。Align 会应用可独立处理的已批准分组，并报告跳过的范围。
-会话钩子默认使用 `auto`。在 0.3.0 中，Auto 仅对齐本次直接编辑涉及的已批准组，然后重新检查文件。
+会话钩子默认使用 `auto`。在 0.3.1 中，Auto 仅对齐本次直接编辑涉及的已批准组，然后重新检查文件。
 Quiet 仅记录结果。用 `boxbox mode check` 仅检查，`boxbox mode off` 关闭检查，`boxbox mode align` 对齐整个文件的已批准组。
 参见[工作流程选择与验证限制](docs/user/modes.md)。
 
-BoxBox CLI 可以检查 TypeScript、Python、严格 JSON、YAML 1.2 和 CSS，并将语法状态报告为 valid、invalid 或
+开发版 CLI 可以检查 TypeScript、Python、Java、严格 JSON、YAML 1.2 和 CSS，并将语法状态报告为 valid、invalid 或
 parser error。JSON/YAML 对齐范围刻意限制为：
 同一层级中至少三个相邻的单行标量映射条目。引擎会单独报告不支持的行，并保持其原样。
 YAML 块标量、锚点、别名、标签、复杂键、流式集合、序列、指令和文档标记不在本次对齐范围内。
 结构化文档的 Align 引擎路径已经实现，但推荐预设仍只授权下述 TypeScript 和 Python 规则写入；
 JSON/YAML 写入需要完整的本地批准证据或未来单独批准的预设规则。
 
+开发版的 Java Check 使用 `java-parser` 将同一作用域内连续至少三行的同类代码分组。
+例如，方法参数、记录组件、带参数的枚举常量和 switch 规则都可以形成分组。
+Java Align 只调整[选定标记](docs/user/modes.md#java-declarations)前的空白。
+每种上下文都需单独获得项目批准。默认预设不含 Java 规则。
+
 CSS Check 检测同一块、相同缩进中至少三个相邻的单行声明。注释、空行、混合缩进、
 多行声明和嵌套节点会分隔候选组。自定义属性会被报告并保持不变；
 CSS-in-JS 和预处理器文件不属于 `.css` 发现范围。CSS Align 只改变声明冒号前的空白，并需要完整且适用的
 项目批准证据；默认没有 CSS 写入批准。
 
-## 安装插件
+## 如何调整进度说明？
 
-需要 Node.js 22.22.3 或更高版本、npm，以及 Codex 或 Claude Code CLI。公开安装器会为检测到的每个宿主安装插件和本地 Node 引擎。详情请参阅
-[安装指南](product/installer/README.md)。
-
-```sh
-npx boxbox-plugin
-```
-
-更新时，请运行 `npx boxbox-plugin@latest`。如需指定版本，请先使用 `npm view boxbox-plugin version` 确认当前发布版本。Windows PowerShell 用户请使用 `npx.cmd` 和 `npm.cmd`。更新后请重新审核有变化的钩子。
-
-重启宿主，审核并批准 BoxBox 钩子，然后在新会话中照常请求修改代码。默认 Auto 模式会自动检查匹配的编辑，无需手动调用技能。[首次检查与对齐](docs/user/modes.md#first-check-and-alignment)示例为可选步骤。
-
-如果编辑后 Codex 没有反馈，请让代理检查当前会话中的 BoxBox。`partial` 表示已检测到活动，但无法确认注册状态。请在 `/hooks` 中审核五个 BoxBox 钩子，只批准已检查且信任的命令，然后开启新会话。请保留现有沙箱设置。
-
-将本仓库添加为 Claude 或 Codex 市场时，只会安装插件而没有引擎：命令会显示设置提示并停止，检查也不会运行：钩子不会阻止操作，只有会话钩子会输出该提示。如果已经这样添加，请先运行你所用宿主对应的命令删除该注册，再运行安装器：
-
-移除市场前，请确认该市场由 BoxBox 独占且没有其他插件使用。注销后可能会保留各个版本的运行时和宿主缓存。请保留其他宿主或配置仍在引用的目录。
-
-```sh
-claude plugin uninstall boxbox@boxbox-plugins --scope user
-claude plugin marketplace remove boxbox-plugins
-codex plugin marketplace remove boxbox-plugins
-```
-
-**如果你的项目使用代码格式化工具：** Prettier、Black 和 Ruff 的格式化器会在其重写的文件中撤销 BoxBox 的对齐。为语言配置一个格式化器，再让编辑器、钩子和 CI 调用 BoxBox 的 `format` 和 `check`，而不是直接运行格式化器。它们支持重复的 `--file` 或 `--directory` 选择，并为每个文件保留整文件批准条件。之后直接运行格式化器仍可能撤销对齐。当项目根目录的配置显示存在格式化工具时，`doctor`、`init`、`align` 和 `format` 会发出警告。
-
-检出仓库只在构建时需要。安装后的插件使用其永久安装的 Node 引擎。
-公开安装器需要 Node.js 22.22.3 或更高版本以及 npm；Python 检查和格式化还需要可运行的 `python3`。
+启动 Codex 或 Claude Code 前设置 `BOXBOX_COMMUNICATION`。默认的 `normal` 会让智能体用你的语言说明下一步并总结已验证的结果。选择 `silent` 仅接收必要提醒，`brief` 简述开始和结果，`detailed` 加入已验证的示例，`learning` 进一步解释规则的原因。这项设置不会改变文件写入权限。
 
 ## BoxBox 重吗？
 
-简短回答：下载很小，安装后占用空间的主要部分是 TypeScript 工具链。
-
-以下数字来自公开的 `boxbox-plugin@0.2.8` 在干净、隔离的 macOS arm64 环境中的实测快照。
-不同平台的 npm 元数据和原生 TypeScript 包大小可能不同，因此这些数字不是跨平台保证。
-
-| 测量项目 | 大小 |
-| --- | ---: |
-| npm tarball | 384,104 B (375.1 KiB) |
-| npm 报告的解压包，42 个文件 | 607,186 B (0.58 MiB) |
-| Codex 永久安装 | 30,984,814 B (29.55 MiB) |
-| Claude 永久安装 | 30,986,310 B (29.55 MiB) |
-| 每个宿主新增的插件缓存 | 约 0.10 MiB |
-| 隔离安装使用的全新 npm 下载缓存 | 27.80 MiB |
-| 包含 npm 缓存的双宿主隔离测试目录总计 | 87.10 MiB |
-
-每个宿主永久安装中约 26.22 MiB 来自固定版本的原生 TypeScript 7 包。Codex 与 Claude 使用独立的
-永久运行时，因此修复或移除一个宿主时不会暗中改变另一个宿主。安装一个宿主永久占用约 29.55 MiB；
-两个宿主约 59.1 MiB，另加可复用的 npm 下载缓存。
-
-在同一台 Apple M1 工作站上，对一个三行 TypeScript 文件执行 10 次 warm process 检查耗时
-248–475 ms，中位数 266 ms，平均 298 ms。这是小文件的启动成本测量，不是大型项目基准。
-钩子成本会随实际检查的已修改文件数量增长。
+0.3.1 的 [npm 安装包](https://www.npmjs.com/package/boxbox-plugin/v/0.3.1) 为 670,783 字节。
+npm 显示解压后共有 48 个文件，占 939,972 字节。每个宿主还会安装包含 TypeScript 的本地运行时。
+在一台 macOS arm64 设备上，按版本安装目录下的普通文件合计，**每个宿主占 30.31 MiB**。
+此统计排除了符号链接、宿主缓存和 npm 缓存。其他平台可能有所不同。
 
 ## 会消耗多少 AI token？
 
-BoxBox 有两条成本性质完全不同的路径：
-
-- **引擎命令和 lifecycle 钩子：** `check`、`guide`、`align`、`format`、`doctor`、更新检查、状态输出
-  和会话 receipt 都不会调用模型，因此直接 AI token 成本为 **0**。
-- **智能体工作流：** Write 和 Refactor 使用宿主中已经运行的模型。用量取决于任务、仓库和宿主；
-  BoxBox 不宣称固定的 token 节省比例。
-- **可选 Claude inspector：** 只有在委派时才消费模型 token，是独立的只读 subagent。生成的定义指定 Sonnet 和 medium effort，但这仍是 `unevaluated-default`，不是经过证明的最优值。
-  发布的 Codex 插件不包含 inspector agent。
-
-0.2.8 安装后的 `SKILL.md` 为 16,644 字节。技能与全部四份参考文档合计 92,343 字节。按每 token
-约四个字符粗略换算，分别约为 4.2K 和 23K token；实际数量取决于宿主 tokenizer、实际打开的
-参考文档和 prompt cache 复用情况。这些是上下文大小估算，不是计费数据。
-
-一项使用单个 228 行 TypeScript 文件的六次 Claude pilot，对比了继承的 Opus 5.5 和
-Sonnet 5 inspector：
-
-| pilot 结果 | 继承的 Opus | Sonnet inspector |
-| --- | ---: | ---: |
-| 平均显示会话成本 | $0.7244 | $0.6107 |
-| 平均耗时 | 107 秒 | 177 秒 |
-| 平均 inspector turn | 4.3 | 8.7 |
-| 平均 inspector 输出 token | 8,070 | 12,230 |
-| 平均指向的可修复分组 | 6.7 / 8 | 7.7 / 8 |
-
-Sonnet 的平均显示成本比为 0.843，高于预先登记的 0.70 阈值，因此该 pilot **不能**证明 Sonnet
-是节省成本的选择。实验只使用一个文件，每种条件运行三次，也没有对建议质量评分。请参阅
-[协议、原始运行、勘误与限制](docs/development/reviews/2026-10-22-inspector-model-pilot/RESULTS.md)。
-与 [Ponytail](https://github.com/DietrichGebert/ponytail) 或
-[Caveman](https://github.com/JuliusBrussee/caveman) 这类覆盖面更广的优化插件不同，BoxBox
-不宣称总体 token 或总体成本必然下降。它们“展示收益、方法和不利结果”的 README 方式只是本文的
-表达参考；它们的基准结果不能直接套用于 BoxBox。
+引擎检查和钩子不调用模型。宿主模型读取钩子传入的上下文时仍可能消耗 token。
+Write 和 Refactor 使用宿主模型，Claude 的可选检查器会运行独立的只读智能体。
+费用取决于任务、读取的参考文档和提示缓存。[检查器试验](docs/development/reviews/2026-10-22-inspector-model-pilot/RESULTS.md)
+未能证明普遍的成本节省。请查看[会话用量报告](docs/user/modes.md#inspect-session-usage)了解实际用量。
 
 SessionStart 最多每 24 小时检查一次 GitHub release tag，并且不会发送源代码内容。可通过
 `BOXBOX_UPDATE_CHECK=0` 禁用该探测。Monitor 报告保留在本地，不包含 transcript、命令或源代码内容。
@@ -225,15 +203,16 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 | 范围 | 覆盖情况 |
 | --- | --- |
-| 已实现的检出版本 CLI Check/Align 引擎 | TypeScript、Python、严格 JSON、YAML 1.2（`.yaml`/`.yml`）和 CSS（`.css`） |
+| 已实现的检出版本 CLI Check/Align 引擎 | TypeScript、Python、Java（`.java`）、严格 JSON、YAML 1.2（`.yaml`/`.yml`）和 CSS（`.css`） |
 | 默认预设写入授权 | 9 条 TypeScript 规则和 1 条 Python 赋值规则 |
-| 开发版对齐引擎 | 与上述相同的五种语言（其他行引擎语言已于 2026-10-22 移除） |
+| 开发版对齐引擎 | 与上述相同的六种语言（其他行引擎语言已于 2026-10-22 移除） |
 | TypeScript 检测 | TypeScript 7 AST 工具和表格类型注册表 |
 | JSON/YAML 检测 | 同一层级中至少三个相邻的单行标量映射条目 |
 | Python 检测 | 按文档进行 CPython AST/令牌分析，再交给共享行引擎和有界行配置 |
+| Java 检测 | `java-parser` 检查支持的声明、注解参数、赋值语句、调用和 switch 规则，每组使用 `name`、`equals`、`open-paren` 或 `arrow` 中的一个轴 |
 | CSS 检测 | PostCSS 8.5.34；至少三个相邻单行声明，使用 `colon` 轴 |
 
-默认预设的写入授权仅覆盖 TypeScript 和 Python。JSON/YAML 和 CSS 写入需要完整且适用的批准证据。写入前的检查需要相应的解析器工具。各语言的具体边界请参阅[实现映射](docs/development/implementation.md)。
+默认预设的写入授权仅覆盖 TypeScript 和 Python。Java、JSON、YAML 和 CSS 写入需要完整且适用的批准证据。写入前的检查需要相应的解析器工具。各语言的具体边界请参阅[实现映射](docs/development/implementation.md)。
 
 ## 项目设置与规则
 
@@ -243,7 +222,7 @@ bun product/packages/cli/entry.ts check --file path/to/file.ts --json
 
 ## 开发状态
 
-安装器为每个宿主提供本地引擎。0.3.0-rc.8 在 Windows x64、Linux x64 和 macOS arm64 上使用 Codex CLI 0.180.0 和 Claude Code 2.1.331 进行了测试。测试使用了本地服务器提供的模型响应，未验证登录后的模型推理。
+[0.3.1 发行检查](https://github.com/Woo-JongHo/boxbox/actions/runs/52705939132)在 Linux x64、Windows x64 和 macOS arm64 上使用同一个安装包验证了引擎和启动器。更新后，请在自己的宿主中检查钩子的信任状态和运行记录。
 
 已验证的行为和剩余工作请参阅[发布准备状态](docs/development/status.md)、[发布契约](docs/development/release-contract.md)和[计划](docs/development/plan.md)。历史命名及迁移详情见[命名记录](docs/development/reviews/2026-10-16-boxbox-rename.md)。
 

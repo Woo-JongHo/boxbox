@@ -1,8 +1,9 @@
 # BoxBox maintainer documentation
 
-This is the entry point for understanding and changing BoxBox. Implementation facts in these documents were inspected against
-source baseline `07f568ccec77e70dd57da9aba63f8dc7ef7fcc5a` on 2026-10-21. Proposed work is explicitly labeled.
-Conversation is Korean; maintained repository documents are English.
+Start with the [user guide](../user/modes.md) for installed behavior or the [release record](status.md#published-031)
+for the exact npm archive. The **0.3.1** installer ships five languages. The working tree can contain features such
+as Java support that are still under development. For release-specific investigations, compare with
+[the tagged source](https://github.com/Woo-JongHo/boxbox/tree/v0.3.1).
 
 Keep current product and contributor contracts here. Personal task tracking and session handoffs belong outside the
 public checkout; their absence must not prevent a contributor from building or checking a change. This document owns
@@ -12,7 +13,9 @@ public documentation lifecycle and evidence-retention policy; [repository layout
 
 | Question | Owning document |
 | --- | --- |
-| What must pass for 0.3.0? | [Release acceptance plan](0.3.0.md) |
+| What did we ship and test? | [0.3.1 evidence](status.md#published-031) and [release notes](../../CHANGELOG.md) |
+| How do I change what the agent says? | [Conversation preferences](../user/modes.md#conversation-preferences) and [host events](agent-portability.md#current-distributable-plugin-boundary) |
+| How do I reproduce an earlier acceptance test? | [0.3.0 acceptance plan](0.3.0.md) |
 | What does the product do, and where should a change go? | [Architecture](architecture.md) |
 | How do I install the plugin? | [Installer README](../../product/installer/README.md) |
 | How do Write, Refactor, Align and Check differ? | [Workflow contract](../user/modes.md) |

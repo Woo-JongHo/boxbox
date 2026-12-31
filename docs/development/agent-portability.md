@@ -1,6 +1,7 @@
 # Agent Portability Map
 
-The reference for where the `boxbox` skill and the `readability-inspector` agent live in each coding agent and how they are installed. The content (SKILL.md body, rules, scripts) is agent-agnostic; only "where it goes" in the table below differs. The skill ships tabular alignment checkers for TypeScript (AST + LSP), Python (shared line engine) and JSON/YAML (structured adapter).
+Use the [installer guide](../../product/installer/README.md) to install BoxBox 0.3.1.
+This document maps host events to the evidence needed to verify an adapter.
 
 ## Current distributable plugin boundary
 
@@ -10,24 +11,23 @@ evidence, not an additional supported-host matrix. Studying Pi, OMP or another f
 Claude's payload includes the read-only inspector; Codex's shipped payload has no agent. The development Codex TOML
 definition is a separate local installation surface.
 
-Both adapters share SessionStart, PostToolUse and Stop. PostToolUse matches file-edit tools and `Bash`; Codex maps
-`exec_command` and a completed `write_stdin` to that hook name. Every matched call rechecks session changes, including
-when the shell call itself was read-only. Unmatched or specialized tools are not a complete enforcement boundary;
-Stop checks changes again. Default `check` and `refactor` modes inspect without writing source; `off` skips inspection.
-Only explicit `align` mode enables approved horizontal alignment during PostToolUse, followed by reinspection. Stop
-remains read-only. Read-only inspectors use `check --source`; default canonical Check can stage formatter output and
-needs working-copy write permission. See [Codex tool coverage](https://learn.chatgpt.com/docs/hooks#tool-coverage) and the
-[Claude event contract](https://code.claude.com/docs/en/hooks#posttooluse).
+Both adapters use the same five lifecycle events. The default `auto` mode can align approved groups touched
+by a direct edit and then recheck them. A detected formatter limits Auto to checks. Explicit `align` covers
+approved groups throughout the edited file. In `check` and `refactor` the hooks only inspect. `off` disables
+automatic inspection. See the [mode guide](../user/modes.md#session-modes-and-updates).
 
-Keep discovery, engine identity/execution, language-parser readiness under actual host permissions, hook trust/event delivery, host acceptance of feedback, and preservation of ordinary command results separate.
-A generated manifest, successful command or local receipt alone establishes neither effective permissions nor
-host-visible context/continuation. Native evidence is scoped to the exact host version and candidate artifact measured.
-
-| Event | Intended host effect | Acceptance observable |
+| Event | Purpose | What to verify |
 | --- | --- | --- |
-| SessionStart | Add the short inspection/receipt-location context | The real session receives the generated context; a model can return its previously unknown receipt directory |
-| PostToolUse | Inspect a matched completed tool; explicit align mode may apply approved horizontal alignment and recheck, then add feedback | A native matched tool produces a receipt and the host delivers feedback. `Bash` is advisory and preserves shell output/exit status; file-edit tools retain blocking feedback, which cannot undo a completed edit |
-| Stop | Request at most one continuation when changed code fails inspection | A native failing session continues once, then can terminate; an active/repeated Stop does not claim another block |
+| SessionStart | Register the session and deliver startup guidance | The host receives the mode and session context without scanning the launch tree. |
+| UserPromptSubmit | Provide task guidance or validate a pending approval reply | The host receives the selected [conversation level](../user/modes.md#conversation-preferences). Approval requires a matching request and digest. |
+| PreToolUse | Identify affected projects and capture the available before-state | A direct edit records its target in the correct project. A read-only probe leaves sources untouched. |
+| PostToolUse | Inspect changes from a matched tool and recheck approved alignment | Compare source bytes and receipts. Tool results are preserved. Repeated checks can be quiet. |
+| Stop | Inspect recorded session scopes without writing source | Check final receipts separately from what the host displayed. |
+
+Codex maps `exec_command` and completed `write_stdin` calls to `Bash`. Specialized or unmatched tools may
+fall outside coverage. A receipt confirms local execution. To verify delivery, check what the host actually
+received. See [Codex tool coverage](https://learn.chatgpt.com/docs/hooks#tool-coverage) and the
+[Claude event contract](https://code.claude.com/docs/en/hooks#posttooluse).
 
 Untrusted Codex hooks are a required negative control, not a healthy activated state. Tests may authorize only their
 reviewed temporary hook definitions for one invocation; installation never grants trust. Read-only native probes let
@@ -37,6 +37,8 @@ tool, operating system or hosted UI has been tested. Current source/canonical Ch
 writes still require their own frozen-candidate installed/native verification; the historical probes do not establish it.
 
 ## Install matrix
+
+Historical discovery paths from 2026-09-26 follow. Marketplace-only installation lacks the bundled engine.
 
 | Agent | Skill discovery location | Inspector agent | Install method | Verification status |
 |---|---|---|---|---|
@@ -55,7 +57,7 @@ Command examples in SKILL.md and the inspector definitions use the form `<SKILL>
 ## Dependencies
 
 - AST checkers (`00`–`08`, `grid-kinds.ts`, `grid-tokens.ts`, `load-source-file.ts`): the `bun` runtime + `typescript@7` from this repository's `node_modules` (uses the `typescript/unstable/*` subpaths).
-- Hover checker (`05_inspect-hover.mjs`): `node` + the **target project's** `node_modules/.bin/tsc --lsp` — the inspected project must have TypeScript installed.
+- Hover checker (`06_inspect-hover.mjs`): `node` + the **target project's** `node_modules/.bin/tsc --lsp` — the inspected project must have TypeScript installed.
 - `measure-layout.ts`: bun + `node:fs` only (no external dependencies).
 
 ## Prior art for multi-agent plugins

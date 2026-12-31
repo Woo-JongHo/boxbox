@@ -6,19 +6,23 @@ BoxBox detects consecutive rows that can be represented as a table, then aligns 
 minimum required widths. Its own rewrite stage preserves content and execution order. Human-approved rule data
 controls public formatting; inspection observations never approve a rule.
 
-The current unreleased checkout CLI can inspect TypeScript, Python, strict JSON, guarded YAML and CSS. TypeScript and Python have code-language engines; JSON and YAML use structured adapters, while CSS uses a PostCSS-backed declaration adapter. Parser/detector availability does not grant write authorization. The default public preset still approves only the existing TypeScript and Python rules; JSON/YAML and CSS candidates require applicable approval records before Align or Format may write them. The published installer remains `boxbox-plugin`; this checkout statement does not expand the capabilities of an already published version.
+The [0.3.1 installer](https://www.npmjs.com/package/boxbox-plugin/v/0.3.1) supports TypeScript,
+Python, strict JSON, YAML 1.2 and CSS. The recommended preset approves ten rules across TypeScript
+and Python. JSON, YAML and CSS writes require separate applicable approval.
+
+The development checkout also recognizes Java. Its `java-parser` adapter groups three or more consecutive
+rows of the same kind and owner. Each [Java context](../user/modes.md#java-declarations) identifies a single
+gap before a name, `=`, `(` or `->`. A write requires project approval for that context, kind and axis.
+Java is outside the published 0.3.1 package.
 
 ## Interface
 
-The public CLI entry is [packages/cli/entry.ts](../../product/packages/cli/entry.ts). Existing commands include `init`, `doctor`, `check`,
-`guide`, `align`, `format`, `db init`, `db status`, `run`, `status` and `hook`. Public file commands recognize
-TypeScript, Python, JSON, YAML (`.yaml` and `.yml`) and CSS (`.css`).
-
-The 0.2.4 source candidate adds pre-authoring guidance and an alignment-only safety gate. Write and Refactor are
-host-agent workflows; Align is a deterministic engine operation. All share approval data and Check, while behavior
-and performance verification remain separate. See [modes](../user/modes.md) and the
-[inspection process](inspection-process.md) for the exact boundary and preview contract.
-See [inspection-process.md](inspection-process.md) for exact distinctions between inspection, readiness and verified writes.
+The [CLI entry point](../../product/packages/cli/entry.ts) routes commands to the
+[command dispatcher](../../product/packages/cli/cli.ts). The [extension map](../../product/engine/contracts/language-metadata.ts)
+selects a language for each target. Check inspects source, Guide resolves writing guidance and Align
+applies approved horizontal spacing. Format can also run a configured formatter. Write and Refactor
+run in the host agent and need their own behavior checks. See [workflow selection](../user/modes.md)
+and [inspection and verification](inspection-process.md).
 
 Host adapters invoke an installed engine. Host installation/enabling, permission to run hooks, receipt production,
 and native acceptance of hook output are distinct observations. Hook inspection can apply approved horizontal
@@ -34,7 +38,7 @@ flowchart TD
     Host[Host hook] --> Hook[CLI hook adapter]
     Hook -->|SessionStart| Ready[Connection readiness]
     Ready --> Session[Workflow session state]
-    Hook -->|PostToolUse, Stop, approval reply| Session
+    Hook -->|UserPromptSubmit, PreToolUse, PostToolUse, Stop| Session
     CLI[CLI file command] --> Workflow[Target and operation selection]
     Session --> Workflow
     Workflow --> Inspect[Inspection and language adapters]
@@ -47,9 +51,17 @@ flowchart TD
     Results --> Receipt[Local session receipt]
 ```
 
-SessionStart opens the baseline once per session and returns the selected mode. A repeated start reuses the baseline.
-Project mode `off` returns startup feedback without opening a baseline. Follow-on events use the existing session
-state. Ordinary UserPromptSubmit payloads leave it alone. A BoxBox approval reply takes the existing approval path.
+The [dynamic hooks](../../product/engine/workflow/session/dynamic.ts) register the launch scope at
+SessionStart. PreToolUse captures the relevant baseline before a possible edit. PostToolUse checks the
+affected files and Stop rechecks session changes without writing. Read-only tools can skip capture.
+The [explicit session path](../../product/engine/workflow/session/baseline.ts) captures a baseline at
+startup unless the mode is off.
+
+On ordinary UserPromptSubmit events, BoxBox supplies task guidance in the host context.
+`BOXBOX_COMMUNICATION` selects the [conversation preference](../user/modes.md#conversation-preferences).
+The host writes the user-facing message. Approval replies follow a separate path that checks the pending
+request and digest. Changing the communication level leaves inspection and write permissions unchanged.
+
 Direct `check --source` inspects original source. Default `check` also verifies the canonical result when a formatter
 is configured. Align and Format share the guarded working-copy pipeline.
 
@@ -60,7 +72,7 @@ is configured. Align and Format share the guarded working-copy pipeline.
 | Workflow | Requests, targets, session changes, Check, Guide and approval replies | [workflow/](../../product/engine/workflow/) |
 | Pipeline | Numbered processing steps and the [language registry](../../product/engine/pipeline/languages.ts) | [pipeline/](../../product/engine/pipeline/) |
 | Contracts | Language adapter, file result, edit plan and parsed mapping types | [contracts/](../../product/engine/contracts/) |
-| Languages | Separate TypeScript, Python, JSON, YAML and CSS adapters | [languages/](../../product/engine/languages/) |
+| Languages | Separate TypeScript, Python, Java, JSON, YAML and CSS adapters | [languages/](../../product/engine/languages/) |
 | Inspection | Context, grouping, measurement and planning | [inspection/](../../product/engine/inspection/) |
 | Changes | Process locks, preservation checks and writing | [changes/](../../product/engine/changes/) |
 | Results | Summaries, changed-row feedback, recovery and receipts | [results/](../../product/engine/results/) |
@@ -96,16 +108,17 @@ The measurement commands use `tools/measurement.ts`. Developer alarms and baseli
 
 A [language adapter](../../product/engine/contracts/language.ts) parses and detects one input version.
 The returned analysis supplies the full findings and a separate plan for selectable edits. Python and the
-three document adapters use that same analysis to produce a full-file candidate after approval. TypeScript
+document adapters use that same analysis to produce a full-file candidate after approval. TypeScript
 keeps its native AST behind a verifier and performs fresh reads in its multi-pass writer. No analysis is
-cached across commands or reused for a different working copy.
+reused for a different working copy. The [hook result cache](inspection-process.md#recovery-and-incremental-hooks)
+can reuse completed inspections under separate identity and dependency checks.
 
 Inspection modules cannot import writers or development tools. The layout check enforces this direct dependency rule.
 [run.ts](../../product/engine/pipeline/run.ts) owns the write sequence. The registry binds each read-only
 adapter to its stage writer. Format requires whole-file approval and Align selects only approved groups.
 Both paths verify candidate bytes, repeat the operation, and commit once. The standalone developer commands
 reuse the stage writers and own a transaction only when invoked independently.
-The inspection pipeline tests compare detection and planning for all five languages, including a second pass.
+The inspection pipeline tests compare detection and planning across language adapters, including a second pass.
 
 ## Data and invariants
 
@@ -134,4 +147,4 @@ See [change-patterns.md](change-patterns.md) for a repeatable recipe.
 
 The current [package.json](../../package.json) `check` script runs product identity, layout, tests, TypeScript and shell syntax checks. Parser-dependent tests require
 installed toolchains; a skipped parser test is unverified. Native host behavior needs actual host evidence separately.
-The current audit and bounded test runs are recorded in [the review](reviews/2026-10-21-maintainer-docs.md).
+See [the release contract](release-contract.md) for package verification and the [October 2026 review](reviews/2026-10-21-maintainer-docs.md) for the earlier documentation audit.

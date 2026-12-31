@@ -2,41 +2,22 @@
 
 For a structured entry point and maintenance recipes, start with the [maintainer index](README.md). The [inspection contract](inspection-process.md) distinguishes current check, format and raw engine behavior; the [storage contract](storage.md) records current validation gaps and proposed hardening.
 
-> Snapshot: 2026-10-04 · base commit `8338798` · including the then-uncommitted `development/tools/eval.ts` in the working tree. The 2026-10-07 plugin structure (`plugin/`, lifecycle hooks) is noted where it changes a statement.
-
-> Current-state addendum (2026-10-21): later READINESS1 work added public Check inspection for TypeScript, Python,
-> strict JSON and guarded YAML, with a separate top-level syntax result (`valid`, `invalid` or `error`). The
-> `FileResult.parse` field remains write-gate evidence and is `not-run` in read-only Check. All four adapters enter
-> the common inspection/approval lifecycle, while AST, line-profile and structured-document candidate extraction
-> remain separate. JSON/YAML engine support does not authorize writes: the default public preset still contains only
-> the two existing TypeScript/Python rules, evaluated through the effective layered registry and exposed as
-> `approvalFacts`. YAML uses strict 1.2 core parsing and only aligns runs of at least three adjacent, same-parent,
-> same-indent single-line scalar mappings; directives, markers, complex keys, flow/sequence forms, anchors, aliases,
-> tags, block scalars and multiline/non-scalar values are unsupported.
->
-> READINESS1 also added complete runtime shape validation for convention, example and decision-reference/receipt
-> records, a versioned TypeScript
-> layout-policy slice, and a nine-family/45-case advisory pattern catalog. Its SQLite index is rebuildable development
-> output under `.boxbox/cache/`; runtime selection and approval continue to use canonical records. All 169
-> engine-internal module specifiers now use the engine-root `@/` alias. Copied-skill TypeScript/JSON/YAML execution,
-> isolated Node bundle resolution, public and installer artifacts, Windows-safe path containment and the final
-> repository check passed with 632 passes, five pre-existing parser-toolchain skips and zero failures. Three
-> pre-existing non-whitespace alignment refusals in the Kotlin, Rust and Swift profiles remain unchanged. GLM final
-> source audit and supplementary closure passed; authenticated native host acceptance remains pending.
-
-This document describes the code that runs today, not the target design. The target state and roadmap follow
-[`design.md`](design.md), and the work order and completion verdicts follow [`plan.md`](plan.md).
-Only behavior confirmed in the repository's scripts, tests and manifests counts as implemented here.
-
 ## 1. Current product
 
-`boxbox` is an agent skill plugin that finds consecutive same-role rows in one file and aligns them into minimum-width
-columns. The product and display names are `boxbox` / `BoxBox`, confirmed on 2026-10-16, and
-[`package.json`](../../package.json) is `private: true`, version `0.2.1`.
+The public [npm installer](https://www.npmjs.com/package/boxbox-plugin/v/0.3.1) delivers BoxBox 0.3.1
+for Codex and Claude Code. The [repository package](../../package.json) and bundled engine stay private.
+The released engine checks TypeScript, Python, strict JSON, YAML 1.2 and CSS. The default preset approves
+selected TypeScript and Python rules. CSS exposes only the `css-declaration` group's `colon` axis.
+JSON, YAML and CSS require complete applicable project approval for writes.
 
-The usable development surfaces include TypeScript 7 AST tools, Python AST-backed source analysis on the shared line engine, strict JSON/YAML adapters, a PostCSS 8.5.34 declaration adapter, version 1 Result JSON, TypeScript and Python reports, Claude Code observation hooks, corpus verdict and fixture promotion tools, and an install script for the skill and inspector on Claude Code, ZCode, Codex and Pi. Public language support is TypeScript, Python, JSON, YAML and CSS. CSS exposes only the `css-declaration` shape's `colon` axis; write authorization requires complete applicable project proof.
+The development checkout uses `java-parser` 3.0.1 to inspect supported Java declarations, annotation
+arguments, assignments, calls and switch rules. The [Java pattern table](../user/modes.md#java-declarations)
+lists the context, kind and single alignment axis for each shape. Only the project-approved gap before
+that token can change. Java is outside 0.3.1.
+Use the [architecture map](architecture.md#reading-the-engine) to trace the shared pipeline or the
+[language matrix](inspection-process.md#language-matrix) to check parser and write limits.
 
-A public CLI foundation and the config, approval and formatter cores were added. `init`, `doctor` and `check` in [packages/cli/cli.ts](../../product/packages/cli/cli.ts)
+`init`, `doctor` and `check` in [packages/cli/cli.ts](../../product/packages/cli/cli.ts)
 were verified on a Node-only isolated install. Config is Base → recommended Preset → User → Project, and
 schema 1 is interpreted as schema 2 without changing the original. Optional formatter commands are given explicitly per language; absence selects standalone approved alignment.
 
@@ -46,18 +27,18 @@ path, existence, non-empty line count and byte size, without record contents.
 Both commands use only `XDG_CONFIG_HOME/boxbox` (when absolute) or `~/.config/boxbox`. They never copy the preset or
 send data anywhere, and they keep or refuse existing files, symlinks and path components that are not directories.
 
-`rules/registry.ts` checks not only a rule's status but also the human approval information, examples and counterexamples,
+[The registry](../../product/engine/rules/registry/registry.ts) checks a rule's status, human approval information, examples and counterexamples,
 versions and document hash of the linked decision. It checks path escapes of per-layer document roots and registry files.
-`changes/apply.ts` applies optional formatter → parser → approval gate → BoxBox to a working copy, then
+[The write pipeline](../../product/engine/pipeline/run.ts) applies optional formatter → parser → approval gate → BoxBox to a working copy, then
 runs the whole process again to confirm a byte fixed point. Only a successful result is replaced, once, and dry-run keeps the original.
-The public CLI's `guide` returns only verified after-better examples, and `format` calls the pipeline above.
-`doctor` exits by whether the environment is runnable and reports `formatConfigured` and the undecided `releaseReady` separately.
+The CLI's `guide` returns verified examples for matching rules. Use `doctor` to inspect runtime and formatter
+readiness. Its `releaseReady` field is fixed at `false`. Check the [release contract](release-contract.md)
+for distribution evidence.
 
-These surfaces are not complete yet.
-
-- A closed learning path that loads corpus verdicts into the convention/example/decision DB and feeds GUIDE
-- Real host acceptance of hook output end to end, and an integrated LEARN / GUIDE / REVIEW interface
-- Running the release plugin (`plugin/`, 2026-10-07) against the published engine: it installs in Claude Code and Codex, and its hooks use a local-engine shim that, without a configured engine, exits 2 for commands and exits 0 for hooks so the host is not blocked. Checks do not run in that state. It refuses to run without an explicit `BOXBOX_CLI` (2026-10-16 safety update)
+The npm installer includes a local engine. The standalone [marketplace shim](../../plugin/scripts/boxbox)
+requires an explicit `BOXBOX_CLI`. Without one it exits 2 for commands and 0 for hooks so the host can
+continue. No checks run in that state. See the [installer guide](../../product/installer/README.md)
+for the supported setup and [release contract](release-contract.md) for verification scope.
 
 ## 2. Module map and execution flow
 
@@ -65,29 +46,21 @@ These surfaces are not complete yet.
 |---|---|---|
 | Host adapters | discovering the skill and the read-only inspector | [`plugin/`](../../plugin/README.md) (release, Claude Code and Codex), [`agents/`](../../development/agents/readability-inspector.md), [`codex/`](../../development/codex/readability-inspector.toml) (development) |
 | Skill contract | work order, per-language commands, rules for human judgment | [`SKILL.md`](../../development/skills/boxbox/SKILL.md), [`references/`](../../product/rules/references/readability-contract.md) |
-| TypeScript engine | AST sibling groups, per-kind axes, token gate, TS re-parse | [`tools/typescript/07_align-tables.ts`](../../product/engine/tools/typescript/07_align-tables.ts), [`13_grid-kinds.ts`](../../product/engine/languages/typescript/03_detect/grid-kinds.ts) |
+| TypeScript engine | AST sibling groups, per-kind axes, token gate, TS re-parse | [`tools/typescript/07_align-tables.ts`](../../product/engine/tools/typescript/07_align-tables.ts), [`grid-kinds.ts`](../../product/engine/languages/typescript/03_detect/grid-kinds.ts) |
 | Line engine | masking, row decomposition, consecutive runs, minimum-width alignment | [`inspection/planning/table-engine.ts`](../../product/engine/inspection/planning/table-engine.ts), [`inspection/grouping/code-text.ts`](../../product/engine/inspection/grouping/code-text.ts) |
-| Language profiles | the small patterns and slots each language allows | [`python/layout/profile.ts`](../../product/engine/languages/python/04_plan/profile.ts) and the supported structured adapters |
-| Safety boundary | code/string/comment preservation and external parser diagnostic comparison | [`preservation.ts`](../../product/engine/changes/preservation/preservation.ts), [`parse-check.ts`](../../product/engine/languages/python/02_parse/diagnostics.ts) |
+| Language profiles | the small patterns and slots each language allows | [`python/04_plan/profile.ts`](../../product/engine/languages/python/04_plan/profile.ts) and the supported structured adapters |
+| Safety boundary | code/string/comment preservation and external parser diagnostic comparison | [`preservation.ts`](../../product/engine/changes/preservation/preservation.ts), [`diagnostics.ts`](../../product/engine/languages/python/02_parse/diagnostics.ts) |
 | Result contract | shared Result JSON schema and summary | [`file-result.ts`](../../product/engine/contracts/file-result.ts) |
-| Report and DB | S1–S4, alarms, exact pattern lookup | [`01_report.ts`](../../product/engine/01_report.ts), [`rules/conventions.ts`](../../product/engine/rules/conventions/conventions.ts) |
+| Report and DB | S1–S4, alarms, exact pattern lookup | [`01_report.ts`](../../product/engine/01_report.ts), [`conventions.ts`](../../product/engine/rules/conventions/conventions.ts) |
 | Observation hooks | pre-edit baseline, new alarms after the edit, usage records | [`02_hook.ts`](../../product/engine/02_hook.ts), [`hooks.json`](../../development/hooks/hooks.json); release: [`packages/cli/hooks.ts`](../../product/packages/cli/hooks.ts), [`plugin/hooks/hooks.json`](../../plugin/hooks/hooks.json) |
 | Learning tools | verdicts and regression fixtures from the public corpus | [`development/tools/corpus-signatures.ts`](../../development/tools/corpus-signatures.ts), [`development/tools/corpus-promote.ts`](../../development/tools/corpus-promote.ts) |
 
-The two alignment paths merge into the same Result JSON, but detection and safety checks are separate implementations.
-
-```mermaid
-flowchart LR
-  F[target file] --> K{language}
-  K -->|TypeScript| G[collect consecutive rows via AST or profile]
-  K -->|other 9| G
-  G --> T[minimum-width edits + preservation check]
-  T -->|check| J[Result JSON]
-  T -->|write with edits| P[compare parser diagnostics before/after]
-  T -->|refused candidate table| J
-  P --> J
-  J --> Q[TS/Python report + DB lookup]
-```
+The [adapter registry](../../product/engine/pipeline/languages.ts) pairs read-only language analysis
+with a staging strategy. The [pipeline](../../product/engine/pipeline/run.ts) selects approved edits,
+verifies the staged bytes and repeats the operation before it can replace the original file.
+Source Check ends after inspection and approval reporting. A configured canonical Check runs the Format
+preview, including the formatter. See [inspection process](inspection-process.md#current-public-write-path)
+for the exact sequence and failure conditions.
 
 ### Shared line engine
 
@@ -107,21 +80,22 @@ A table becomes `REFUSE` only when the edits of a collected candidate table fail
 
 ### Python AST source analysis
 
-`python/05_analysis.ts` invokes one `python3` child per prepared source. The embedded script parses the document with `ast.parse`, tokenizes the original text, and returns validated AST-owner rows, token ranges, formatted-string ranges and the detected Python version. The TypeScript side validates the child protocol, owner kinds, UTF-16 source bounds, ordering and source length before the planner sees any row. Original source slices remain authoritative for spelling and comments. Syntax errors are reported separately from child/protocol errors; unsupported source encodings and line endings fail closed.
+[The Python analyzer](../../product/engine/languages/python/02_parse/analyzer.ts) invokes one `python3` child per prepared source. The embedded script parses the document with `ast.parse`, tokenizes the original text, and returns validated AST-owner rows, token ranges, formatted-string ranges and the detected Python version. The TypeScript side validates the child protocol, owner kinds, UTF-16 source bounds, ordering and source length before the planner sees any row. Original source slices remain authoritative for spelling and comments. Syntax errors are reported separately from child/protocol errors; unsupported source encodings and line endings fail closed.
 
 The implemented AST row owners are statement bodies, function parameters, call keywords, dictionary entries and list/tuple bundles. The Python profile uses those owners to constrain its existing assignment, annotation, bundle, dictionary and call slot shapes; the common line planner still owns adjacency, widths, comments and edits. Candidate rows without a unique AST owner are not admitted. The separate write-path AST comparison remains in place. This analysis supports the existing Python profile and does not claim support for arbitrary Python syntax or add public approval.
 
 ### TypeScript AST engine
 
-The TypeScript path opens the TypeScript 7 API server through [`15_load-source-file.ts`](../../product/engine/languages/typescript/02_parse/load-source-file.ts)
+The TypeScript path opens the TypeScript 7 API server through [`load-source-file.ts`](../../product/engine/languages/typescript/02_parse/load-source-file.ts)
 and applies the category detectors in [`check-order.ts`](../../product/engine/languages/typescript/03_detect/check-order.ts).
-Shared grouping and axes live in [`13_grid-kinds.ts`](../../product/engine/languages/typescript/03_detect/grid-kinds.ts).
+Shared grouping and axes live in [`grid-kinds.ts`](../../product/engine/languages/typescript/03_detect/grid-kinds.ts).
 The file must be a regular file inside the current working folder, and symlinks resolving outside the repository and unsupported
 extensions are refused.
 
-Ordinary tables are fixed from 3 rows. The real two-row exception is `declaration-equals` where every row has an `equals`
-axis. Import alignment is not a kind of this engine but the responsibility of the separate
-[`00_normalize-imports.ts`](../../product/engine/tools/typescript/00_normalize-imports.ts).
+The default minimum is three rows. Specific declaration and named import groups support two rows.
+The engine detects [named import groups](../../product/engine/languages/typescript/03_detect/imports/declarations.ts)
+for spacing checks. The development tool [00_normalize-imports.ts](../../product/engine/tools/typescript/00_normalize-imports.ts)
+also supports structural changes outside public Align.
 Compressed interface members need structural changes, so they are reported as `SUGGEST` and not fixed automatically.
 
 Ordinary edits require identical scanner tokens and comments. Only when declarations with the same call have a long argument
@@ -129,7 +103,7 @@ outlier made vertical is adding line breaks allowed, while preserving tokens and
 Write checks overlapping edits, the token stream and TS syntactic diagnostics in a temporary working copy in the same directory.
 After finishing up to 5 passes and the convergence check, it rechecks the original file's identity and bytes and
 renames exactly once. Failed intermediate passes never reach the original.
-The real engine is [`12_align.ts`](../../product/engine/languages/typescript/04_plan/align.ts); the existing `07_align-tables.ts` is a run shim.
+The real engine is [`align.ts`](../../product/engine/languages/typescript/04_plan/align.ts); the existing `07_align-tables.ts` is a run shim.
 
 ### Engine file IDs and tool roles
 
@@ -152,7 +126,7 @@ Language adapters retain per-folder numeric IDs for navigation. The table lists 
 | Python | Measurement | Measure Python rows and target columns through the shared planner, read-only | [`01_measure-columns.ts`](../../product/engine/tools/python/01_measure-columns.ts) |
 | Python | Alignment | Align the existing AST-owned Python row/profile shapes | [`02_align-tables.ts`](../../product/engine/tools/python/02_align-tables.ts) |
 
-Measurement returns `MATCH`, `MISMATCH`, `UNMEASURABLE`, `NO_GROUPS` or `ERROR`; JSON mode uses the same result model and exits. `NO_GROUPS` means no registered measurable groups were emitted, not that the source has no unsupported candidates or has passed a coverage check. Measurement is read-only. Python prepares one AST/token analysis per source operation; syntax validation and the final write-path AST comparison remain separate gates. These tools do not change the public result schema, row floors, approvals or CLI support. Final candidate verification is pending.
+Measurement returns `MATCH`, `MISMATCH`, `UNMEASURABLE`, `NO_GROUPS` or `ERROR`; JSON mode uses the same result model and exits. `NO_GROUPS` means no registered measurable groups were emitted, not that the source has no unsupported candidates or has passed a coverage check. Measurement is read-only. Python prepares one AST/token analysis per source operation; syntax validation and the final write-path AST comparison remain separate gates. These tools do not change the public result schema, row floors, approvals or CLI support. See [verification and limits](inspection-process.md#verification-and-limits) for focused checks.
 
 ## 3. Per-language engines and CLIs
 
@@ -161,10 +135,11 @@ Measurement returns `MATCH`, `MISMATCH`, `UNMEASURABLE`, `NO_GROUPS` or `ERROR`;
 | TypeScript | AST kind registry: declarations, type/interface/class/enum, case, assignment, call, guard, object, registration | bundled TypeScript 7 | [`tools/typescript/07_align-tables.ts`](../../product/engine/tools/typescript/07_align-tables.ts) |
 | Python | annotation/plain assignment, dataclass field, quoted dict row, bundle, assigned call | `python3` | [`tools/python/02_align-tables.ts`](../../product/engine/tools/python/02_align-tables.ts) |
 
-A line profile is not a language parser. Nested expressions, closures, compound calls, continuations and control statements
-not in the support table are mostly excluded from candidates. The real allowed scope is set by each language's
-[`profile.ts`](../../product/engine/languages/python/04_plan/profile.ts) `profile` function and `columnAxes`. Line-engine profiles for
-Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22 to match the four public languages.
+These two raw development tools have their own exit codes and bypass public approval selection.
+Use the [public command matrix](inspection-process.md#interface) for the released installer.
+Python candidate shapes come from its [profile](../../product/engine/languages/python/04_plan/profile.ts).
+The older line profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on
+2026-10-22. The checkout's Java implementation uses a separate parser.
 
 Read-only examples:
 
@@ -192,9 +167,9 @@ The groups and summary of a write result are also pre-fix detection results, so 
 TypeScript groups get `context` and `depth` when known. The parse status is `ok`, `changed`, `skipped` or `not-run`,
 and it is `not-run` in check mode and for writes without edits.
 
-Exit meanings differ per implementation.
+The following exit codes apply to the raw development tools.
 
-- Shared CLI: 2 without `--file`, 1 for a safe pending edit in check or `parse=changed` in write,
+- Python line CLI: 2 without `--file`, 1 for a safe pending edit in check or `parse=changed` in write,
   otherwise 0. It can be 0 with only `REFUSE` and no pending edit.
 - TypeScript: 1 for pending edits in check, compressed members, gate/parse/convergence and argument errors.
   A successful write ends with 0 even if the JSON contains the pre-fix `FIXABLE` groups.
@@ -220,7 +195,7 @@ the CI required-parser contract. The TypeScript parser is a dependency and uses 
 
 The version probe is limited to 5 s, parsing to 60 s by default and at most, and output to 1 MiB per stream.
 Failures are passed on as exceptions and non-zero exits for now; normalizing the Result envelope for `--json` failures is follow-up work.
-TS and the shared line engine replace atomically after working-copy verification through [`09_apply.ts`](../../product/engine/pipeline/07_apply.ts).
+TS and the shared line engine replace atomically after working-copy verification through [`07_apply.ts`](../../product/engine/pipeline/07_apply.ts).
 They keep the mode, write only single-link regular files, and refuse when an external edit is detected right before commit.
 The lock only coordinates writers using this helper and does not mean a full kernel CAS.
 Symlinks in ancestor directories, preserving ACLs and extended attributes, and recovery from power loss were not verified.
@@ -242,9 +217,15 @@ These tools do not share the same safety gate.
   items to fill to standard output and writes no file. `--write` applies the alignment of an existing
   function-map comment table to the file.
 
-Each of these tools needs its own narrow tests and follow-up verification, and cannot cite `06`'s safety results instead.
+Each of these tools needs its own narrow tests and follow-up verification, and cannot inherit the alignment writer’s safety results.
 
 ## 5. Report, pattern DB and hooks
+
+The [release hooks](../../plugin/hooks/hooks.json) register sessions, supply guidance on user prompts,
+capture pre-edit scope, check edits and inspect session changes at Stop. The host receives the selected
+[conversation preference](../user/modes.md#conversation-preferences) on ordinary requests.
+The separate development report and hooks below have a narrower scope.
+
 
 [`product/engine/01_report.ts`](../../product/engine/01_report.ts) runs the matching aligner on one TypeScript or Python file
 and builds S1–S4 and alarms. After `--write` it runs check once more to see idempotence.
@@ -301,7 +282,7 @@ The current corpus path is connected through these steps.
    and checks alignment-result drift as a gate.
 
 This promotion does not write the preset convention/example/decision JSONL. The approved-example schema and checks are in
-[`rules/examples.ts`](../../product/engine/rules/conventions/examples.ts), but there is no execution path yet that automatically loads corpus
+[`examples.ts`](../../product/engine/rules/conventions/examples.ts), but there is no execution path yet that automatically loads corpus
 verdicts into the approval DB or feeds them to the GUIDE hook. The separate public `guide` command serves verified DB examples. So the learning loop
 from verdicts to pattern approval and the automatic-fix policy is not closed.
 
@@ -347,6 +328,10 @@ DB are not modified. Python function observation, SQLite and automatic promotion
 
 ## 7. Installation and storage locations
 
+For regular use, follow the [npm installer guide](../../product/installer/README.md).
+The following shell script installs development files directly from a checkout.
+
+
 [`development/install.sh`](../../development/install.sh) symlinks by default and copies only with `--copy`. Pi is no
 exception: its default destination is the current project's `.pi/skills/boxbox`, but the default action is still a symlink.
 
@@ -374,7 +359,7 @@ native Windows execution and installs without the prepared dependency inputs rem
 | Function structure evidence | `<project>/.boxbox/cache/shape.jsonl` and the previous comparison copy |
 | Development hook baseline | `<project>/.boxbox/cache/baseline/` |
 | Development hook timing | `<project>/.boxbox/cache/hook-timing.jsonl` |
-| Release plugin hook records | `${CLAUDE_PLUGIN_DATA}/hooks/` (host plugin data folder) |
+| Release plugin hook records | `${CLAUDE_PLUGIN_DATA}/hooks/` or `${PLUGIN_DATA}/hooks/` |
 | Preset DB | `product/rules/presets/recommended/*.jsonl` |
 | Human corpus verdicts | `development/corpus/verdicts.jsonl` |
 | Regression fixtures | `test/fixtures/<language>/` |
@@ -397,18 +382,41 @@ The release preset is maker-owned read-only data, separate from the user DB and 
 outputs, in [`development/tools/build-cli-artifact.ts`](../../development/tools/build-cli-artifact.ts), only records that pass the policy checks of
 [`public-preset.ts`](../../development/tools/public-preset.ts). JSONL is reserialized from the validated objects, dropping hidden values of duplicate keys,
 and only the document section hashed by an approved decision is extracted to `docs/public/decisions/<id>.md`. Release decision refs also point
-at the extract, and sibling sections are not copied. Since the human approval on 2026-10-21, the preset contains two
-conventions, four synthetic examples (CC0-1.0 for those examples only) and two decisions. TypeScript resource declarations
+at the extract, and sibling sections are not copied. The 0.3.1 recommended preset contains ten
+conventions, twenty synthetic examples and ten decisions. TypeScript resource declarations
 and awaited/constructor initializers use a separate kind; Python dotted assignment targets use a separate axis, preventing
 inheritance of the narrower approved keys. Internal evidence stays in
 `~/.cache/boxbox/corpus/` and is not in the CLI package allowlist. Numbers and privacy limits follow
 [`corpus-data.md`](corpus-data.md).
-This boundary protects only research data. The current npm package includes the unminified 143,179 B CLI bundle,
-so it does not keep the executable code confidential.
+The distributed bundle contains executable code. Excluding private corpus data does not make the code confidential.
 
 ## 8. Development verification state
 
-At the snapshot, `bun run check` exited 0 with **403 pass / 5 skip / 0 fail** of 408 tests in 45 files.
+### Historical measurements
+
+> Snapshot: 2026-10-04 · base commit `8338798` · including the then-uncommitted `development/tools/eval.ts` in the working tree. The 2026-10-07 plugin structure (`plugin/`, lifecycle hooks) is noted where it changes a statement.
+
+> Historical addendum (2026-10-21): later READINESS1 work added public Check inspection for TypeScript, Python,
+> strict JSON and guarded YAML, with a separate top-level syntax result (`valid`, `invalid` or `error`). The
+> `FileResult.parse` field remains write-gate evidence and is `not-run` in read-only Check. All four adapters enter
+> the common inspection/approval lifecycle, while AST, line-profile and structured-document candidate extraction
+> remain separate. JSON/YAML engine support does not authorize writes: the default public preset still contains only
+> the two existing TypeScript/Python rules, evaluated through the effective layered registry and exposed as
+> `approvalFacts`. YAML uses strict 1.2 core parsing and only aligns runs of at least three adjacent, same-parent,
+> same-indent single-line scalar mappings; directives, markers, complex keys, flow/sequence forms, anchors, aliases,
+> tags, block scalars and multiline/non-scalar values are unsupported.
+>
+> READINESS1 also added complete runtime shape validation for convention, example and decision-reference/receipt
+> records, a versioned TypeScript
+> layout-policy slice, and a nine-family/45-case advisory pattern catalog. Its SQLite index is rebuildable development
+> output under `.boxbox/cache/`; runtime selection and approval continue to use canonical records. All 169
+> engine-internal module specifiers now use the engine-root `@/` alias. Copied-skill TypeScript/JSON/YAML execution,
+> isolated Node bundle resolution, public and installer artifacts, Windows-safe path containment and the final
+> repository check passed with 632 passes, five pre-existing parser-toolchain skips and zero failures. Three
+> pre-existing non-whitespace alignment refusals in the Kotlin, Rust and Swift profiles remain unchanged. GLM final
+> source audit and supplementary closure passed; authenticated native host acceptance remains pending.
+
+At the October 4 snapshot, `bun run check` exited 0 with **403 pass / 5 skip / 0 fail** of 408 tests in 45 files.
 `tsc --noEmit` and `bash -n development/install.sh` passed too. The skips are the existing 3 Rust and 2 Kotlin tests.
 The items from Sol's read-only cross-review of the public preset boundary were fixed, and a narrow re-review found no remaining findings.
 A final audit of the whole repository is a separate step. `bun run pack:cli` produced a 35,415 B tarball with 6 files, and
@@ -421,7 +429,7 @@ Of 1,027 recognized tables, 127 files had misaligned 0. The existing research fi
 207 edits left and was not changed in that work. These numbers do not mean whole-code lint, import checks or a check rate for
 structures the engine does not recognize.
 
-Read-only fixture measurements show the current CLI semantics.
+These fixture measurements describe the October 4 CLI.
 
 - TypeScript check: 10 groups, 10 misaligned, 52 edits, `parse=not-run`, exit 1
 - Aligned Python check: 11 groups, 0 misaligned, 2 suggested, `parse=not-run`, exit 0
@@ -432,16 +440,17 @@ So check mode's `ok` or a full test pass must never be read as "every safety che
 Parsers and idempotence are checked on the write path, and writes are refused when the needed parser is missing. Optional
 parser verification in tests can be skipped depending on the environment, and patterns outside the profile may not be observed.
 
-Development verification commands:
+### Current verification commands
 
 ```bash
 bun install
 bun run check
 ```
 
-`check`, the same as CI, is the sequence `bun test`, `tsc --noEmit` and
-`bash -n development/install.sh` defined in [`package.json`](../../package.json). The current `tsconfig.json` includes only `skills/**/*.ts` and `test/**/*.ts`,
-so research scripts such as the root `development/tools/eval.ts` are not in this type check.
+The [check script](../../package.json) validates issue records, the pattern catalog, product identity and
+module layout, then runs issue-loop tests, isolated Bun tests, TypeScript and shell syntax checks.
+The [type check](../../tsconfig.json) includes product code, tests, the development harness and development
+tools, excluding test fixtures. CI also checks changed files against a pinned engine. See [CI/CD](cicd.md).
 
 The result contract is checked by [`result-json.test.ts`](../../test/result-json.test.ts), the report and DB by
 [`report.test.ts`](../../test/report.test.ts) and [`conventions.test.ts`](../../test/conventions.test.ts),
@@ -449,20 +458,16 @@ and hooks and install by [`hook.test.ts`](../../test/hook.test.ts) and
 [`install-lifecycle.test.ts`](../../test/install-lifecycle.test.ts).
 This is unit and CLI verification scope and does not replace host acceptance verification.
 
-The document was compared against sources and its commands measured, but the independent Claude Sonnet 5 review and the final Opus audit
+In the October 4 review the document was compared against sources and its commands measured, but the independent Claude Sonnet 5 review and the final Opus audit
 did not run due to the weekly usage limit. Later, at the user's direction, a separate audit was skipped for this session and
 not treated as a blocker. It is not treated as passing an audit, and no substitute audit is called. Details are in the [document verification record](reviews/2026-10-04-implementation-docs-review.md).
 
 ## 9. Target design and how to read this
 
-The Base → Preset → User → Project layering, LEARN / GUIDE / REVIEW modes,
-formatter integration and the policy of FIXing only approved patterns in [`design.md`](design.md) are targets. The current code has
-part of that — the Base profile, preset/project exact lookup, the report and corpus tools — but has not connected all of it into execution policy.
-
-When judging current behavior, prefer this document and the running code; when designing future interfaces, use
-`design.md` and `plan.md`. In particular, "proven safe", "approved rule" and "installed in the host" are different
-claims. Each needs separate evidence: `06`'s gate results, whether the convention lookup actually controls writes, and whether a real host
-accepted the wiring.
+The configuration layers, optional formatter and verified approval gate are implemented.
+The integrated LEARN / GUIDE / REVIEW model and automatic promotion of corpus verdicts into approved
+rules remain design topics. Read [design.md](design.md) for proposals and [plan.md](plan.md)
+for milestone history. Check parser safety, rule approval and actual host delivery separately.
 
 ## Terminal HUD — removed after 0.2.4
 

@@ -129,8 +129,9 @@ mean candidate acceptance: the entire workflow, including every smoke matrix ent
 `.github/workflows/release.yml` runs when a `v*` tag is pushed. A maintainer decides to cut a release; the workflow
 never creates the tag itself.
 
-1. Rename `[Unreleased]` in `CHANGELOG.md` to the version being released (for example `## [0.2.5] - 2026-10-22`) and
-   merge that change to `main` through a pull request.
+1. Update the root `package.json` version, run `bun run sync:plugin` and add a dated version section
+   to `CHANGELOG.md` below `[Unreleased]`. Review the source commit and follow the
+   [checker pin procedure](#changed-file-readability-gate) before merging to `main`.
 2. Tag that `main` commit as `v<version>` and push the tag.
 3. The `guard` job requires the tag to equal `v` plus the `package.json` version, requires the tagged commit to be
    reachable from `main`, and requires a non-empty matching `CHANGELOG.md` section
@@ -140,9 +141,10 @@ never creates the tag itself.
    `gh release create --draft --prerelease --verify-tag` with the archive, `SHA256SUMS`, `candidate.json` and the changelog section.
    Only this job has `contents: write`.
 
-A maintainer reviews the draft and publishes it by hand. The workflow uses no npm token and does not publish to npm;
-registry publication, package ownership and licensing metadata remain separate decisions. Deleting a draft and
-re-pushing the same tag is the way to retry.
+Review the draft and its assets before publishing. GitHub and npm publication are separate actions.
+For a runner allocation failure, rerun the failed jobs against the same tag. Confirm the successful run
+and attempt in `candidate.json` and each smoke report. If an upload or publication request times out,
+check the existing draft and registry version before retrying. Preserve the tag and verified archive.
 
 ## Native archive smoke
 
@@ -169,21 +171,23 @@ separate real-host evidence. A green candidate is not a public release readiness
 
 ## GitHub installation and later publication
 
-The local `origin` points to the self-hosted repository; the separate `github` remote points to the public repository with `main` as default branch. [PR #2](https://github.com/Woo-JongHo/boxbox/pull/2) is merged. Its first hosted run exposed the Rust parse probe and an absent optional Python corpus directory; version 0.2.2 fixes both. [Final PR verification](https://github.com/Woo-JongHo/boxbox/actions/runs/39543306308) passed all 496 tests with zero skips on Ubuntu and macOS. Issue forms and manual workflow dispatch are available on the default branch. The integration PR preserves GitHub main ancestry, its MIT LICENSE, and contribution/rule-proposal intake while migrating active code into the current layout. Adding these files does not itself publish a release.
+The verification workflow exposes `plugin-contract (ubuntu-latest)` and `plugin-contract (macos-latest)`.
+Check the current branch rules in the target repository. A push alone does not establish that either job
+passed. The [original integration](https://github.com/Woo-JongHo/boxbox/pull/2) records the initial setup.
 
-The first real PR run exposes `plugin-contract (ubuntu-latest)` and `plugin-contract (macos-latest)` as its check names. Configure those exact checks as required in the repository's
-branch protection/ruleset, require the intended review policy, and disable direct pushes if desired. Check the exact
-status name in the first run before making it required; a guessed required name can block every merge. These are
-GitHub repository settings, separate from the checked-in workflow. A read-only API check on 2026-11-02 confirmed
-that both checks are required on `main` and force pushes are disabled. Required PR reviews and administrator
-enforcement are not enabled. The earlier HTTP 403 result applied to the repository's former private visibility;
-it does not describe the current public repository. An implementation-branch push alone does not trigger this
-workflow; use a pull request to obtain hosted verification for that source.
+For an authorized npm release, compare the tag, source commit, clean checkout flag and SHA-256 of the
+downloaded archive with the build metadata and all three smoke reports. Publish that exact archive.
+The workflow does not require an npm token. After npm accepts the request, verify the public tag and
+download the package using a fresh cache. Run this in an empty directory with `version` set to the release.
 
-Publishing remains separate because release-package license metadata, package ownership, public channel, and explicit
-publication authorization are unresolved. A later publishing job should use a protected environment and consume the
-same tested archive after verifying its recorded digest, without rebuilding. No npm token or publishing secret is
-needed for the current candidate pipeline.
+```bash
+npm view boxbox-plugin dist-tags --json
+npm pack "boxbox-plugin@$version" --ignore-scripts --cache "$PWD/npm-cache"
+shasum -a 256 "boxbox-plugin-$version.tgz"
+```
+
+Compare the digest with the verified archive before recording delivery in the [release record](status.md).
+Registry processing and cache propagation can delay the first successful download.
 
 ## Primary references
 

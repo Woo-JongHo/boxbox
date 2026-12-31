@@ -1,10 +1,34 @@
 # Release readiness
 
-**Active: READINESS1 completion loop.** The user authorized plan, implementation and verification of the accumulated
+## Published 0.3.1
+
+On 2026-12-31, npm served [boxbox-plugin@0.3.1](https://www.npmjs.com/package/boxbox-plugin/v/0.3.1)
+as `latest`. A download with an empty npm cache matched the tagged installer byte for byte.
+
+| Evidence | Result |
+| --- | --- |
+| Source | [v0.3.1](https://github.com/Woo-JongHo/boxbox/tree/v0.3.1) at `492b895975f17e60b3eb65779a7e2910c1b936ef` |
+| Installer | `boxbox-plugin-0.3.1.tgz`, 670,783 bytes |
+| SHA-256 | `55e785ef0309892fbe6b494e8d8c22cd32c2e4185c9e7388357db04156c0b16f` |
+| [Source checks](https://github.com/Woo-JongHo/boxbox/actions/runs/52705920834) | Ubuntu and macOS passed |
+| [Tag build and smoke tests](https://github.com/Woo-JongHo/boxbox/actions/runs/52705939132) | Linux x64, Windows x64 and macOS arm64 each passed 23 checks on the same archive |
+
+The initial macOS jobs could not acquire a runner. The retry kept the same tag. The smoke tests exercised
+the engine and installed launcher in isolated workspaces. They did not establish host registration, persistent
+hook trust or authenticated model behavior. Follow the [host verification steps](../../product/installer/README.md#codex-hook-approval-recovery)
+after installation. See [the changelog](../../CHANGELOG.md) for the changes and [release contract](release-contract.md)
+for the scope of the five published languages.
+
+## Historical checkpoints through 0.3.0
+
+The [0.3.0 acceptance plan](0.3.0.md) and dated snapshots below preserve earlier measurements.
+Version numbers and open items in those snapshots apply to the recorded candidates.
+
+**Historical READINESS1 completion loop.** The user authorized plan, implementation and verification of the accumulated
 requirements without per-step confirmation. See the [phase table and acceptance gate](plan.md#completion-loop--readiness1-2026-10-21).
 Earlier sections below preserve their scoped results; they are not a final release verdict.
 
-Latest publication checkpoint (2026-11-10): npm accepted the public installer
+Publication checkpoint (2026-11-10): npm accepted the public installer
 [`boxbox-plugin@0.2.8`](https://www.npmjs.com/package/boxbox-plugin) from source
 `76eaaefa5454cd31902120a43768a454200aeec5`. The published tarball has npm SHA-1
 `971014250417dcbb0fd7165e6e15e338e885d0ea`, local SHA-256
@@ -14,7 +38,7 @@ reported 0.2.8 and detected a TypeScript alignment group. Native Windows also in
 Claude exec-form hooks and preserved 12 quoted update arguments. Claude's model request still ended before inference
 with an external `api_error`.
 
-Latest engineering checkpoint (2026-10-22): the Claude stale-version transition was corrected with pre-copy
+Engineering checkpoint (2026-10-22): the Claude stale-version transition was corrected with pre-copy
 ownership checks, exact scoped update, post-install identity verification and recoverable partial-state retention.
 Independent source review and GLM review closed all mandatory findings. The full local check passed **672 tests,
 five existing parser skips, zero failures**; clean CI source verification passed **677 tests, zero failures** on both
@@ -133,7 +157,7 @@ its scoped closure; GLM final source audit also passed. The rebuilt 0.2.4 candid
 and the later 2026-10-22 continuation verified Claude statusLine and Codex companion ready/error/recovery transitions.
 Authenticated direct Codex workflows also ran; the later `2b43d24…` candidate reached the authenticated upper prompt,
 and separately passed current macOS Codex hook delivery/control-flow verification. Claude/current Windows hook acceptance remains open. See the
-[HUD record](reviews/2026-10-21-terminal-hud.md) and [user instructions](../user/hud.md).
+[HUD record](reviews/2026-10-21-terminal-hud.md) and the [HUD removal instructions](../../product/installer/README.md).
 
 ## Documentation and consistency audit — DOC1
 

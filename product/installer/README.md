@@ -1,8 +1,25 @@
 # BoxBox plugin installer for Codex and Claude Code
 
-The public command is **`npx boxbox-plugin`**. The npm package is [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin);
-its single executable is `boxbox`, and plugin/skill identifiers remain `boxbox`. The package is licensed under MIT
-and ships its `LICENSE`. The unrelated npm package `boxbox` is not this installer.
+BoxBox lines up repeated code so you can compare settings at a glance. Try it in a chat with a preview
+that leaves your file untouched.
+
+With Node.js 22.22.3 or later, npm and the Codex or Claude Code CLI, run the following command to install
+the plugin and its local engine for every detected host. Append `--codex` or `--claude` to choose one.
+
+```sh
+npx boxbox-plugin
+```
+
+Restart the host, review the hooks and open a new chat. Replace `settings.ts` with a file in your project.
+
+> Use BoxBox to preview how my settings in `settings.ts` would line up. Leave the file unchanged.
+
+You can also [try the three-timeout example](https://github.com/Woo-JongHo/boxbox/blob/main/docs/user/modes.md#first-check-and-alignment)
+or [check an existing installation](#update-or-repair-an-existing-installation).
+
+The [official npm installer](https://www.npmjs.com/package/boxbox-plugin) is `boxbox-plugin`.
+Its executable and plugin ID are `boxbox`. The npm package named `boxbox` is unrelated.
+The installer includes its MIT license.
 
 ## Windows PowerShell prerequisites
 
@@ -117,10 +134,17 @@ For automatic checks, review the current hook definitions in your host. In Codex
 trust the definitions you want to enable. Claude Code uses its own hook/settings review workflow.
 Start a fresh session after enabling hooks. A successful CLI check does not establish hook delivery.
 
-BoxBox 0.3.0 queries only the BoxBox marketplace and checks the installed version and source.
+BoxBox queries only the BoxBox marketplace and checks the installed version and source.
 It leaves disabled registrations untouched and refuses to replace foreign or shared registrations.
 For troubleshooting, run the installed launcher with `doctor --codex --json` from the target project.
 This reads hook registration and trust. Confirm delivery separately using a fresh session and actual edit receipts.
+
+### Choose progress messages
+
+Set `BOXBOX_COMMUNICATION` in the host environment before starting a session. Choose `silent`, `brief`,
+`normal` (default), `detailed` or `learning`. The installed launcher reports this preference in
+`mode --json` under `communication`. It does not change file permissions or enable hooks.
+See [conversation examples](https://github.com/Woo-JongHo/boxbox/blob/main/docs/user/modes.md#conversation-preferences).
 
 ### Codex hook approval recovery
 
@@ -151,7 +175,7 @@ first response.
 
 Codex hooks use the documented Windows PowerShell override. Claude hooks use direct `command` plus `args` execution,
 including variable expansion of `${CLAUDE_PLUGIN_ROOT}`, avoiding Windows shell parsing. Both adapters store receipts in host plugin data and refuse a hook when the host omits its data directory.
-In 0.3.0 Auto, direct edits can align changed, approved groups and trigger reinspection. Competing formatters,
+In Auto mode, direct edits can align changed, approved groups and trigger reinspection. Competing formatters,
 uncertain scope and unmatched events do not authorize automatic writes.
 An explicit `boxbox mode align` enables only approved horizontal alignment after matched PostToolUse calls, followed
 by reinspection; `check` and `refactor` keep hooks read-only, `off` skips inspection, and Stop never writes source.

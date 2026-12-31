@@ -2,58 +2,97 @@
 
 [English](README.md) | [한국어](README.ko.md) | [简体中文](README.zh-CN.md)
 
-The linked detailed documentation is primarily in English.
+**Which module exports `readFileSync`?**
 
-**Read code down. Compare it across.**
+BoxBox lines up code in Codex and Claude Code. Try finding the module in these four imports from the [BoxBox updater](https://github.com/Woo-JongHo/boxbox/blob/v0.3.1/product/engine/operations/update.ts#L1-L5).
 
-This project treats repeated code like a spreadsheet: each same-role statement is a row, and its corresponding parts are columns. It helps coding agents simplify uneven structures, then aligns the remaining syntax into a compact, readable grid.
+**Before · The longer the list of names, the farther you scan for `from`.**
+
+```typescript
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { pathToFileURL } from "node:url";
+```
+
+**After · The module names line up in one column.**
+
+```typescript
+import      { spawnSync                } from "node:child_process" ;
+import      { existsSync, readFileSync } from "node:fs"            ;
+import      { homedir                  } from "node:os"            ;
+import      { pathToFileURL            } from "node:url"           ;
+```
+
+The second row shows that `readFileSync` comes from `node:fs`. We ran BoxBox 0.3.1 on these four lines in isolation. Only spacing changed.
+
+**Try it on your code.** Select a file in Codex or Claude Code and ask for a preview.
+
+> Use BoxBox to preview how the imports in this file would line up. Leave the file unchanged.
+
+[Install or update](#install-the-plugin) · [Try a first check](docs/user/modes.md#first-check-and-alignment) · [Choose progress messages](docs/user/modes.md#conversation-preferences) · [Release notes](CHANGELOG.md) · [All guides](docs/README.md)
+
+## Install the plugin
+
+With Node.js 22.22.3 or later, npm and the Codex or Claude Code CLI installed, run this in your terminal.
+
+```sh
+npx boxbox-plugin
+```
+
+The installer adds the plugin and a local engine to each host it finds. Append `--codex` or `--claude` to choose just one. In Windows PowerShell, use `npx.cmd`.
+
+Restart the host. Review BoxBox commands in `/hooks` for Codex or the hook settings in Claude Code. Allow only commands you trust.
+
+## Try it yourself · Can spacing alone reveal a difference?
+
+One request gets ten times as long as the others. The `After` block shows actual BoxBox output.
 
 ```typescript
 // Before
-const name = "deploy";
-const retries = 3;
-const timeoutMs = 1000;
+const loginTimeoutMs = 3000;
+const imageUploadTimeoutMs = 30000;
+const searchTimeoutMs = 3000;
 
 // After
-const name      = "deploy" ;
-const retries   = 3        ;
-const timeoutMs = 1000     ;
+const loginTimeoutMs       = 3000  ;
+const imageUploadTimeoutMs = 30000 ;
+const searchTimeoutMs      = 3000  ;
 ```
 
-The aligned example above is actual TypeScript engine output, and a test keeps it that way. The default preset allows automatic changes under ten approved rules. BoxBox reports uncovered patterns without changing them. Names, values and execution order stay the same; corresponding syntax becomes easier to compare.
+Create `sample.ts` in an empty folder and save just the three declarations under `Before`. **Open that folder in Codex or Claude Code** and paste this into a new chat.
 
-The product is **BoxBox**; core CLI, skill and plugin IDs are `boxbox` (confirmed on 2026-10-16). The public npm installer is [`boxbox-plugin`](https://www.npmjs.com/package/boxbox-plugin), installed with `npx boxbox-plugin`. See the [Windows plugin installation guide](product/installer/README.md).
+> Use BoxBox to check `sample.ts` and show me how the three timeouts would look lined up. Leave the file unchanged.
 
-| What matters | BoxBox 0.3.0 |
+Look for the column of numbers in `After`. If you like the preview, follow up with this request.
+
+> Apply that alignment and check the file again. Confirm that the numbers stayed the same.
+
+For this example, expect zero groups left to align. To preview your own code first, swap the filename in the first request. [Walk through the first check](docs/user/modes.md#first-check-and-alignment)
+
+## Put it to work
+
+| When you want to… | Ask your agent |
 | --- | --- |
-| Deterministic language surfaces | TypeScript, Python, strict JSON, YAML 1.2 and CSS |
-| Default write approvals | 10 scoped rules |
-| Model calls from the engine and hooks | **0** |
+| Review a change | “Find settings in this file that are hard to compare. Leave the file untouched.” |
+| Add a feature | “Give payment requests a five-second timeout. Line it up with the other settings.” |
+| Understand an edit | “Which lines did you align together, and why did you leave the others out?” |
 
-BoxBox is not a general formatter and does not ask a model to decide whether bytes are preserved. The engine measures,
-plans, parses and verifies locally. The agent is used only for the work that actually needs judgment: Write, Refactor,
-and the optional read-only inspector.
+You can keep asking for code changes as usual. Default Auto mode aligns only approved groups touched by the direct edit, then checks the file again. When it detects a project formatter, Auto only checks. To turn off automatic alignment, ask “Switch BoxBox to Check mode for this project.”
 
-## Try BoxBox after installation
+**BoxBox 0.3.1 checks** TypeScript, Python, JSON, YAML and CSS. The ten default alignment rules cover TypeScript and Python. JSON, YAML and CSS need project approval for alignment. Java is available only in the development checkout.
 
-Save just the three `Before` declarations above as `sample.ts` in a writable project. Ask your agent in order:
+<details>
+<summary>Updates and troubleshooting</summary>
 
-1. “Check `sample.ts` with BoxBox. Which rows can be aligned?”
-2. “Preview the alignment without changing the file.”
-3. “Apply it and check again.” Expect the `After` result above and zero remaining misaligned groups.
+The [official npm package](https://www.npmjs.com/package/boxbox-plugin) is `boxbox-plugin`. Update with `npx boxbox-plugin@latest`, restart the host and review changed hooks. Python checks require `python3`.
 
-BoxBox checks TypeScript, Python, JSON, YAML and CSS. The default preset aligns selected TypeScript declarations, named imports and function parameters, plus simple Python assignments. JSON, YAML and CSS need project approval for automatic alignment. [See the first-run guide](docs/user/modes.md#first-check-and-alignment).
+- No feedback after an edit? [Check hook activity](docs/user/modes.md#check-hook-activity)
+- Installed only the marketplace plugin? [Add the engine](product/installer/README.md#if-you-added-the-marketplace-first)
+- Alignment disappears on save? [Work with a formatter](docs/user/modes.md#formatter-projects-and-multiple-files)
+- [Windows installation and host options](product/installer/README.md)
 
-## Why a code grid?
-
-Repeated code often expresses the same operation with different data. Reading it as a paragraph makes each line a separate thing to decode. Reading it as a table makes the differences visible.
-
-- Compare identifiers, types, arguments and values vertically.
-- Give each group its own widths, based on its actual contents.
-- Separate different responsibilities instead of stretching them into one table.
-- Simplify a long exceptional row before letting it widen every other row.
-
-The aim is a consistent shape that helps you follow the program from top to bottom.
+</details>
 
 ## Simplify. Align. Verify.
 
@@ -90,11 +129,11 @@ Check and Format also accept repeated `--file` or bounded recursive `--directory
 formatter, Check verifies the final formatter-then-BoxBox bytes on working copies and keeps original-source findings
 separate from `canonical` verification. Batch formats are atomic per file and report completed writes if another file
 fails. Explicit Align applies approved independent groups and reports skipped ranges. Session hooks default to
-`auto`. In 0.3.0, Auto aligns approved groups touched by the current direct edit and rechecks the file.
+`auto`. In 0.3.1, Auto aligns approved groups touched by the current direct edit and rechecks the file.
 Quiet records silently. Use `boxbox mode check` for inspection only, `boxbox mode off` to disable it or `boxbox mode align` for file-wide approved alignment.
 See [workflow selection and verification limits](docs/user/modes.md).
 
-BoxBox checks TypeScript, Python, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
+The checkout CLI checks TypeScript, Python, Java, strict JSON, YAML 1.2 and CSS, reporting syntax as valid, invalid or parser error.
 JSON and YAML alignment is deliberately narrow:
 three or more adjacent, same-level, single-line scalar mapping entries. It reports unsupported rows separately and
 leaves them unchanged. YAML block scalars, anchors, aliases, tags, complex keys, flow collections, sequences,
@@ -102,103 +141,35 @@ directives and document markers are outside this alignment slice. The engine pat
 the recommended preset still authorizes writes for only the TypeScript and Python rules below; JSON/YAML writes need
 their own complete local or future preset approval proof.
 
+In the development checkout, Java Check uses `java-parser` to group at least three consecutive rows of the
+same kind in one scope. Examples include method parameters, record components, enum constants with arguments
+and switch rules. Java Align changes only spacing before the [selected token](docs/user/modes.md#java-declarations).
+Each context needs project approval. The default preset has no Java rule.
+
 CSS Check detects at least three adjacent, single-line declarations in one block at the
 same indentation. Comments, blank lines, mixed indentation, multiline declarations and nested nodes break candidate
 groups. Custom properties are reported and unchanged; CSS-in-JS and
 preprocessor files are outside `.css` discovery. CSS Align changes only whitespace before declaration colons and
 requires a complete applicable project approval proof; there is no default CSS write approval.
 
-## Install the plugin
+## How much should BoxBox say?
 
-Node.js 22.22.3 or later, npm, and the Codex or Claude Code CLI are required. The public installer installs the plugin and a local Node engine for every host it detects. See the
-[installation guide](product/installer/README.md) for details.
-
-```sh
-npx boxbox-plugin
-```
-
-To update, rerun the installer with `npx boxbox-plugin@latest`. For a specific npm release, confirm the version with `npm view boxbox-plugin version` before installing. On Windows PowerShell use `npx.cmd` and `npm.cmd`. Review changed hooks after updates.
-
-Restart the host, review the BoxBox hooks and start a fresh session. Request a code change as usual. Default Auto checks matched edits without a skill command. The [first check and alignment](docs/user/modes.md#first-check-and-alignment) walkthrough is optional.
-
-If Codex stays quiet after an edit, ask the agent to check BoxBox in this session. A `partial` result means BoxBox observed activity but could not confirm registration. Review the five BoxBox hooks in `/hooks`, trust only the commands you have checked and start a fresh session. Keep your sandbox settings intact.
-
-Adding this repository as a Claude or Codex marketplace installs only the plugin, without the engine: commands stop with a setup message, and checks do not run: hooks do not block, and only the session hook prints that message. If you already did that, remove that registration first, using the lines for your host, then run the installer:
-
-Before removing a marketplace, confirm it belongs to BoxBox and no other plugins use it. Uninstalling can leave versioned runtimes and host caches. Keep directories referenced by another host or profile.
-
-```sh
-claude plugin uninstall boxbox@boxbox-plugins --scope user
-claude plugin marketplace remove boxbox-plugins
-codex plugin marketplace remove boxbox-plugins
-```
-
-**If your project runs a code formatter:** Prettier, Black and Ruff's formatter revert BoxBox's alignment in the files they rewrite. Configure one formatter for the language, then have your editor, hooks and CI call BoxBox's `format` and `check` instead of the formatter directly. They accept repeated `--file` or `--directory` selections, with the whole-file approval gate retained for each file. A later direct formatter run can still undo alignment. `doctor`, `init`, `align` and `format` warn when a project-root configuration shows a formatter.
-
-The checkout is needed only for building. The installed plugin uses its permanent Node engine.
-The public installer needs Node.js 22.22.3 or later and npm; Python inspection and formatting additionally need a runnable `python3`.
+Set `BOXBOX_COMMUNICATION` before starting Codex or Claude Code. The default `normal` asks the agent to explain its next step and summarize verified results in your language. Use `silent` for essential interruptions, `brief` for a short start and finish, `detailed` for a verified example, or `learning` for the reasoning behind it. These preferences leave write permissions unchanged.
 
 ## Is BoxBox heavy?
 
-The short answer is: the download is small; the installed TypeScript toolchain is the part that takes space.
-
-These numbers were measured from a clean isolated macOS arm64 installation of the published
-`boxbox-plugin@0.2.8`. They are a footprint snapshot, not a cross-platform promise: npm metadata and native
-TypeScript package sizes can differ by platform.
-
-| Measured item | Size |
-| --- | ---: |
-| npm tarball | 384,104 B (375.1 KiB) |
-| npm-reported unpacked package, 42 files | 607,186 B (0.58 MiB) |
-| Permanent Codex installation | 30,984,814 B (29.55 MiB) |
-| Permanent Claude installation | 30,986,310 B (29.55 MiB) |
-| Plugin cache added by each host | about 0.10 MiB |
-| Fresh npm download cache used during the isolated install | 27.80 MiB |
-| Entire two-host isolated test directory, including npm cache | 87.10 MiB |
-
-About 26.22 MiB of each permanent host installation is the pinned native TypeScript 7 package. Codex and Claude
-receive separate permanent runtimes intentionally, so one host can be repaired or removed without silently changing
-the other. Installing one host therefore costs about 29.55 MiB permanently; installing both costs about 59.1 MiB,
-before npm's reusable download cache.
-
-On the same Apple M1 workstation, ten warm process runs checking one three-line TypeScript file took 248–475 ms,
-with a 266 ms median and 298 ms mean. This is a small-file startup measurement, not a large-project benchmark.
-Hook cost grows with the changed files that are actually inspected.
+The 0.3.1 [npm archive](https://www.npmjs.com/package/boxbox-plugin/v/0.3.1) is 670,783 bytes.
+npm reports 48 files and 939,972 bytes unpacked. Each host also installs a local runtime with TypeScript.
+On one macOS arm64 machine the regular files under each versioned install totaled **30.31 MiB per host**.
+This excludes symlinks, host caches and npm caches. Other platforms can differ.
 
 ## How many AI tokens does it use?
 
-BoxBox has two very different cost paths:
-
-- **Engine commands and lifecycle hooks:** `check`, `guide`, `align`, `format`, `doctor`, update checks, status output
-  and session receipts make **no model call**, so their direct AI-token cost is zero.
-- **Agent workflows:** Write and Refactor use the model already running in the host. Their usage depends on the task,
-  repository and host; BoxBox does not claim a fixed token saving.
-- **Optional Claude inspector:** this is a separate read-only subagent and does consume model tokens when delegated.
-  The generated definition names Sonnet with medium effort, but that remains an
-  `unevaluated-default`, not a proven optimum. Codex's shipped plugin has no inspector agent.
-
-In the 0.2.8 installation, `SKILL.md` was 16,644 bytes. The skill plus all four reference documents totaled 92,343 bytes. A rough
-four-characters-per-token conversion is about 4.2K and 23K tokens respectively, but actual counts depend on the
-host tokenizer, which references are opened and prompt-cache reuse; these are context-size estimates, not billing
-measurements.
-
-A six-run Claude pilot on one 228-line TypeScript file compared inherited Opus 5.5 with a Sonnet 5 inspector:
-
-| Pilot result | Inherited Opus | Sonnet inspector |
-| --- | ---: | ---: |
-| Mean printed session cost | $0.7244 | $0.6107 |
-| Mean wall time | 107 s | 177 s |
-| Mean inspector turns | 4.3 | 8.7 |
-| Mean inspector output tokens | 8,070 | 12,230 |
-| Mean fixable groups pointed at | 6.7 / 8 | 7.7 / 8 |
-
-Sonnet's mean printed-cost ratio was 0.843, missing the pre-registered 0.70 threshold, so the pilot did **not**
-justify Sonnet as a cost-saving selection. It was one file with three runs per condition, and advice quality was not
-graded. See the [protocol, raw runs, errata and limits](docs/development/reviews/2026-10-22-inspector-model-pilot/RESULTS.md).
-Unlike broader optimization plugins such as [Ponytail](https://github.com/DietrichGebert/ponytail) or
-[Caveman](https://github.com/JuliusBrussee/caveman), BoxBox therefore makes no headline claim that it reduces total
-tokens or total cost. Their README discipline—show the benefit, the method and the red rows—was a presentation
-reference; their benchmark results do not transfer to BoxBox.
+Engine checks and hooks make no model calls. Context sent to the host can still consume tokens.
+Write and Refactor use the host model, and the optional Claude inspector runs a separate read-only agent.
+The cost depends on the task, opened references and prompt caching. The [inspector pilot](docs/development/reviews/2026-10-22-inspector-model-pilot/RESULTS.md)
+did not establish a general cost saving. See [usage reports](docs/user/modes.md#inspect-session-usage)
+to check your own sessions.
 
 SessionStart checks GitHub release tags at most once per 24 hours and sends no source content; set
 `BOXBOX_UPDATE_CHECK=0` to disable that probe. Monitor reports stay local and contain no transcript text, commands or
@@ -235,15 +206,16 @@ sources; `--copy` creates a managed copy. Development authoring hooks require se
 
 | Surface | Coverage |
 | --- | --- |
-| Implemented checkout CLI Check/Align engines | TypeScript, Python, strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`) |
+| Implemented checkout CLI Check/Align engines | TypeScript, Python, Java (`.java`), strict JSON, YAML 1.2 (`.yaml`/`.yml`) and CSS (`.css`) |
 | Default preset write authorization | Nine TypeScript rules and one Python assignment rule |
-| Development alignment engines | The same five languages; other line-engine languages were removed on 2026-10-22 |
+| Development alignment engines | The same six languages; other line-engine languages were removed on 2026-10-22 |
 | TypeScript detection | TypeScript 7 AST tools and a table-kind registry |
 | JSON/YAML detection | Adjacent same-level runs of 3+ single-line scalar mapping entries |
 | Python detection | Document-local CPython AST/token analysis feeding the shared line engine and bounded row profiles |
+| Java detection | `java-parser` checks supported declarations, annotation arguments, assignments, calls and switch rules on a single `name`, `equals`, `open-paren` or `arrow` axis per group |
 | CSS detection | PostCSS 8.5.34; adjacent runs of 3+ single-line declarations with a `colon` axis |
 
-Only TypeScript and Python have default write approvals. JSON/YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
+Only TypeScript and Python have default write approvals. Java, JSON, YAML and CSS writes require complete applicable approval proof. Write checks require the relevant parser tools. See the [implementation map](docs/development/implementation.md) for language-specific boundaries.
 
 ## Project settings and rules
 
@@ -253,7 +225,7 @@ The recommended preset contains 10 approved rules, 20 synthetic examples and 10 
 
 ## Development status
 
-The installer includes a local engine for each host. BoxBox 0.3.0-rc.8 was tested on Windows x64, Linux x64 and macOS arm64 with Codex CLI 0.180.0 and Claude Code 2.1.331. These tests used local model responses. They do not verify authenticated inference.
+The [0.3.1 release checks](https://github.com/Woo-JongHo/boxbox/actions/runs/52705939132) exercised the same installer archive on Linux x64, Windows x64 and macOS arm64. These checks cover the bundled engine and launcher. Review hook trust and delivery in your own host after updating.
 
 For verified behavior and remaining work, read [release readiness](docs/development/status.md), the [release contract](docs/development/release-contract.md) and the [plan](docs/development/plan.md). Historical naming and migration details are in the [naming record](docs/development/reviews/2026-10-16-boxbox-rename.md).
 

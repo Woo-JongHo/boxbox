@@ -1,6 +1,6 @@
 # Authoring flow design — writing new code and modifying code
 
-Status: Codex cross-review applied (M1.8 S3.5–S3.6) · Date: 2026-09-30 · Review record: `docs/reviews/2026-09-30-codex-authoring-flow-review.md`
+Historical design from 2026-09-30. See the [review record](reviews/2026-09-30-codex-authoring-flow-review.md) and the [current authoring workflow](../user/modes.md#guidance-before-writing).
 
 ## 1. The main axis: NEW and MODIFY
 

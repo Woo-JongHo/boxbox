@@ -15,7 +15,7 @@ the installer does not make a source file, test or development tool unnecessary 
 | `product/engine/workflow/` | Requests, approvals, session baseline, event policy, target selection and file commands | Public CLI dependencies |
 | `product/engine/pipeline/` | Numbered processing steps shared by file commands | Public CLI and development tools |
 | `product/engine/contracts/` | Shared file results, edits, mapping rows and adapter interfaces | Independent of runtime implementations |
-| `product/engine/languages/` | Five read-only language adapters | Public CLI dependencies |
+| `product/engine/languages/` | Read-only language adapters for detection and planning | Public CLI dependencies |
 | `product/engine/tools/` | Numbered TypeScript and Python command entry points | Development use |
 | `product/engine/inspection/` | Context, grouping, measurement and planning | Public CLI dependencies |
 | `product/engine/results/` | Inspection summaries, feedback, recovery and receipts | Public CLI dependencies |
@@ -86,7 +86,7 @@ Development link installs use product sources from the checkout. Copy installs r
 `@/` imports from an isolated copy with pinned dependencies. Development tools run with Bun and public installs
 use the Node CLI. Keep both paths working when moving a module or changing an asset lookup.
 
-Each language has an `adapter.ts` for inspection and planning. The pipeline binds the five adapters to
+Each language has an `adapter.ts` for inspection and planning. The pipeline binds registered adapters to
 working-copy writers in [languages.ts](../../product/engine/pipeline/languages.ts). Language and inspection modules
 cannot import the pipeline, writers or development commands. The layout check also rejects dependency cycles
 including type-only edges. Shared data contracts belong in `engine/contracts/`.
@@ -105,6 +105,10 @@ Language implementations follow the stage numbers in [the engine map](architectu
 Look in `02_parse` for parsing, `03_detect` for candidate ownership, `04_plan` for edits and `06_verify`
 for language-specific preservation. An adapter can bind a shared implementation directly.
 TypeScript detectors live under `typescript/03_detect/` and share its `rows.ts` contracts.
+The [Java adapter](../../product/engine/languages/java/adapter.ts) binds the stages under
+`product/engine/languages/java/`. Its `types.ts` holds shared contracts. `02_parse/` reads Java syntax,
+`03_detect/` identifies rows and their owners, `04_plan/` computes column widths and edits, and
+`06_verify/` checks preservation across the proposed changes.
 Python separates the CPython parser, analysis protocol, syntax and layout. Edit
 [`analyze.py`](../../product/engine/languages/python/02_parse/analyze.py) directly. Both Node builds embed the file,
 while Bun and Node running from source read the same file. JSON and YAML keep separate `02_parse.ts` modules

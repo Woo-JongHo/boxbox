@@ -1,6 +1,8 @@
 # BoxBox CLI development candidate
 
-This private package is a Node-only CLI development candidate that checks TypeScript, Python, strict JSON, YAML 1.2 and CSS projects and runs
+This guide describes the development checkout. The published `boxbox-plugin@0.3.1` installer covers TypeScript, Python, JSON, YAML and CSS. Java is available only in the development checkout.
+
+This private package is a Node-only CLI development candidate that checks TypeScript, Python, Java, strict JSON, YAML 1.2 and CSS projects and runs
 initial setup and environment diagnostics. `format` aligns approved tables directly. An external formatter is optional;
 when configured, it runs before BoxBox in both format and dry-run, and failures stop the operation. Exact human approval proof, parsing, preservation
 and a two-run byte fixed point must all pass before the original file is replaced.
@@ -16,6 +18,14 @@ Write and Refactor are agent skill workflows, not CLI generation commands. Struc
 `.yaml` and `.yml`; its alignment engine handles only runs of at least three adjacent, same-level, single-line scalar
 mapping entries. YAML multiline values, block scalars, anchors, aliases, tags, complex keys, flow collections,
 sequences, directives and document markers are unsupported for alignment and stay unchanged.
+
+Java Check uses `java-parser` 3.0.1 to group three or more consecutive standalone rows with the same owner,
+context and indentation. Comments break groups. The prefix after indentation and before the gap must be
+printable ASCII. Initialized fields and locals, named annotation arguments and simple assignments align on
+`=`. Method and constructor parameters, record components and simple method declarations align on the name.
+Enum constants with arguments, call statements and fluent chain steps align on `(`. Switch rules align on `->`.
+Only the horizontal gap before the token may change, with a minimum of zero spaces before `(` and one elsewhere.
+Each context needs complete applicable project approval. The default preset contains no Java rule.
 
 CSS Check uses PostCSS 8.5.34 and recognizes at least three adjacent, single-line declarations in one block at the
 same indentation. It reports the `css-declaration` shape with a `colon` axis. Blank lines, comments, mixed indentation,
@@ -50,7 +60,7 @@ boxbox status --root /absolute/project --json
 ```
 
 `run` uses the same public check engine. After confirming doctor's runtimeUsable, it stores the code SHAs,
-runs the child command in that root, and checks only the TypeScript, Python, JSON, YAML and CSS files that changed. It never fixes anything automatically.
+runs the child command in that root, and checks only the TypeScript, Python, Java, JSON, YAML and CSS files that changed. It never fixes anything automatically.
 Command arguments, environment variables and stdout/stderr are not stored as evidence. A normal run passes the terminal straight to the child. With `--json` the child's output goes to stderr, so
 stdout under `--json` carries only the final result object.
 
@@ -68,8 +78,8 @@ as completed. These records are local observations, not a security audit ledger 
 
 The scope is below the root, excluding `.git`, `.boxbox`, `node_modules`, `.venv`, `venv`, `__pycache__`, `dist` and `build`.
 Runtime and scratchpad folders are not excluded. Directory symlinks are not followed. For file symlinks the
-target hash is observed, but a changed symlink is never approved. Only `.ts/.tsx/.mts/.cts/.py/.json/.yaml/.yml/.css` are supported by the public check;
-changes to JS, Java, Go, Rust, C/C++, Swift, Kotlin or shell are recorded as UNSUPPORTED.
+target hash is observed, but a changed symlink is never approved. Only `.ts/.tsx/.mts/.cts/.py/.json/.yaml/.yml/.css/.java` are supported by the public check;
+changes to JS, Go, Rust, C/C++, Swift, Kotlin or shell are recorded as UNSUPPORTED.
 Documents, binaries and files with other extensions are not code-check targets.
 
 This runner is an **explicit invocation path**. The host's native hook registration, trust and output acceptance, and the agent's skill invocation,

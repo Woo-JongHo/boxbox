@@ -2,23 +2,27 @@
 
 ## Purpose and scope
 
-This document describes the current inspection and write paths, then proposes a consistent maintenance contract.
-The shared contract is tool responsibility and result meaning; parsing and row decomposition remain language-specific.
-Source baseline: `07f568c`, inspected 2026-10-21. The [audit](reviews/2026-10-21-maintainer-docs.md) records that
-historical execution evidence. Current-state additions below describe the later READINESS1 source and are outside
-that earlier audit's coverage.
+The [0.3.1 release](https://github.com/Woo-JongHo/boxbox/tree/v0.3.1) uses one
+[pipeline](architecture.md#reading-the-engine) for TypeScript, Python, JSON, YAML and CSS.
+Each adapter owns parsing, detection and preservation. Shared stages handle scope, approval, staging
+and reporting. The development checkout adds a Java adapter, listed separately below.
+
+Use `check --source` to inspect the original file. To see the effect of an approved alignment, use
+`align --dry-run`. To include the project's configured formatter, use `format --dry-run`.
+The command examples below use `boxbox` for the [engine launcher](../user/modes.md).
+The [October 2026 audit](reviews/2026-10-21-maintainer-docs.md) covers the earlier source baseline.
 
 ## Interface
 
 | Existing entry | Supported scope | What it proves | What it does not prove |
 | --- | --- | --- | --- |
-| `boxbox check --source --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Original-source syntax/findings and approval facts without a formatter or working copy | Formatter canonical verification, whole-file coverage or write authorization |
-| `boxbox check --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Source syntax/findings and approval facts; configured formatter canonical verification | Whole-file style coverage or authorization to write |
-| `boxbox guide --file <file> --json` | Public TypeScript/Python/JSON/YAML/CSS | Guidance from applicable approved records after syntax acceptance | That the input passed the write pipeline |
-| `boxbox guide --file <file> --authoring --json` | Public TypeScript/Python/JSON/YAML/CSS, including missing/empty targets | Scoped approval proof, contract and examples | Write authorization or verification of target contents |
-| `boxbox align --file <file> [--dry-run] --json` | Five-language engine; writes only approved exact keys | Approved horizontal whitespace changes, parser and fixed point; preview includes actual line edits | Approval for currently unapproved JSON/YAML/CSS rules, structural improvement, behavioral equivalence or performance |
-| `boxbox format --file <file> --dry-run --json` | Five-language engine; candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
-| `boxbox format --file <file> --json` | Five-language engine; candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
+| `boxbox check --source --file <file> --json` | All five released languages | Original-source syntax/findings and approval facts without a formatter or working copy | Formatter canonical verification, whole-file coverage or write authorization |
+| `boxbox check --file <file> --json` | All five released languages | Source syntax/findings and approval facts; configured formatter canonical verification | Whole-file style coverage or authorization to write |
+| `boxbox guide --file <file> --json` | All five released languages | Guidance from applicable approved records after syntax acceptance | That the input passed the write pipeline |
+| `boxbox guide --file <file> --authoring --json` | All five released languages, including missing/empty targets | Scoped approval proof, contract and examples | Write authorization or verification of target contents |
+| `boxbox align --file <file> [--dry-run] --json` | Approved exact keys | Approved horizontal whitespace changes, parser and fixed point; preview includes actual line edits | Approval for currently unapproved JSON/YAML/CSS rules, structural improvement, behavioral equivalence or performance |
+| `boxbox format --file <file> --dry-run --json` | All candidates require exact approval | Full working-copy pipeline and fixed point for that invocation | A target write; it preserves original bytes |
+| `boxbox format --file <file> --json` | All candidates require exact approval | Verified pipeline and whether a replacement occurred | Future file/config stability or approval beyond the effective registry |
 | `boxbox check` / `format` with repeated `--file` or `--directory` | Bounded multiple-file selection across supported languages | Per-file results and aggregate exit status; format is atomic per file | A project-wide transaction or per-group approval |
 | TypeScript `product/engine/tools/typescript/07_align-tables.ts` and Python `product/engine/tools/python/02_align-tables.ts` | TypeScript and Python development wrappers | Raw check or engine write safety | Public approval policy; raw writers are excluded from the public CLI artifact |
 
@@ -32,7 +36,7 @@ also requires at least one `PASS`/`FIXABLE` group and verified approval for ever
 
 ### Current read path
 
-Public `check` parses arguments, selects TypeScript, Python, JSON, YAML or CSS, validates syntax, resolves configuration,
+Public `check` parses arguments, selects the registered language, validates syntax, resolves configuration,
 runs the applicable adapter, then attaches `approvalFacts` from the effective layered registry. With no configured
 formatter, it stops there. Explicit `check --source` always stops at those source observations, with no formatter,
 formatting working copy or write attempt; it supports the same file/directory selection and expected-axis output.
@@ -87,7 +91,7 @@ parsing, candidate extraction and preservation logic. They emit
 
 ### Current public write path
 
-[runFormatPipeline](../../product/engine/pipeline/run.ts) performs the following sequence:
+For Format, [runFormatPipeline](../../product/engine/pipeline/run.ts) performs the following sequence.
 
 1. Resolve the real root and target; validate formatter settings; snapshot configuration/approval provenance.
 2. Enter [updateFileAtomically](../../product/engine/pipeline/07_apply.ts), which creates a working copy and checks target identity.
@@ -97,9 +101,9 @@ parsing, candidate extraction and preservation logic. They emit
 5. Inspect candidate groups and verify approval proof for every `PASS`/`FIXABLE` group; refuse if any group is
    `REFUSE`, none is a candidate, or any candidate lacks verified approval. `SUGGEST` groups are not approval-evaluated
    and do not themselves block formatting.
-6. Confirm the working bytes still match the inspection. Materialize the approved Python table edits
-   or reuse the analyzed document output. For Python, compare diagnostics and AST structure independently
-   before staging changed text. TypeScript retains its own bounded passes, parser and layout checks.
+6. Confirm the working bytes still match the inspection. For Python, reuse the analysis from this cycle
+   to plan edits and independently compare diagnostics and AST structure before staging changed text.
+   Document adapters verify their planned output. TypeScript keeps its own bounded passes and parser checks.
 7. Repeat the entire formatter/parse/approval/alignment cycle; require byte equality with the first output.
 8. Recheck provenance. For dry-run, restore initial bytes in the copy. Otherwise recheck the candidate and original.
    Publish a separate same-directory copy of the verified bytes to keep open formatter descriptors off the target.
@@ -108,10 +112,9 @@ parsing, candidate extraction and preservation logic. They emit
 9. Return formatter changes, BoxBox changes, the final original-versus-canonical difference, approvals, fixed-point status and whether a write occurred.
 
 Repeated `--file` selections and `--directory` traversal use the same per-file pipeline. Selection is resolved before
-execution, and results retain completed writes and later errors. There is no project-wide rollback or new per-group
-writer. The atomic replacement helper does not make all databases transactional. See [storage.md](storage.md).
+execution, and results retain completed writes and later errors. Each successful replacement stands if a later file fails. The atomic replacement helper does not make all databases transactional. See [storage.md](storage.md).
 
-`align` uses this pipeline with `alignmentOnly: true` and no formatter. The pipeline rejects a supplied formatter
+`align` uses this pipeline with `alignmentOnly: true` and no formatter. It selects independently approved groups and reports the other ranges in `skippedGroups`. The pipeline rejects a supplied formatter
 before execution. After the first cycle, [06_verify.ts](../../product/engine/pipeline/06_verify.ts) compares
 the original and proposed bytes: UTF-8 round-trip, physical line separators, BOM, indentation, trailing whitespace,
 non-whitespace content and language-specific token/protected-text preservation. A broader proposal is refused.
@@ -149,7 +152,13 @@ inspection time. The receipt's checked-file count includes reused results.
 | YAML | Guarded structured adapter, YAML 1.2 core | `yaml@2.9.1` strict parse | Engine support; no default approved write rule |
 | CSS | PostCSS declaration adapter | PostCSS syntax diagnostics and horizontal gap preservation | Engine support; project approval required |
 
-Exact commands and diagnostic normalization are owned by [diagnostics.ts](../../product/engine/languages/python/02_parse/diagnostics.ts).
+The development checkout also routes `.java` through `product/engine/languages/java/adapter.ts`.
+It uses `java-parser` to group three or more adjacent [Java rows](../user/modes.md#java-declarations)
+with the same owner and role. Only the detected gap before a name, `=`, `(` or `->` is eligible.
+Writes require project approval for the exact context and axis. The five rows above
+describe the published package.
+
+Python diagnostic comparison is owned by [diagnostics.ts](../../product/engine/languages/python/02_parse/diagnostics.ts).
 Python syntax and diagnostic comparison send source over stdin to isolated CPython rather than creating temporary
 source files. This keeps Python source inspection (`check --source`) usable in a read-only host sandbox. Configured
 canonical Check and the format pipeline still stage candidates in temporary files and need working-copy write permission.
@@ -170,9 +179,8 @@ The existing shared result has `schemaVersion: 1`, `tool`, `results`, file/langu
 parse status. Group states are `PASS`, `FIXABLE`, `SUGGEST`, `REFUSE`; `UNCERTAIN` appears in design intent but is not
 an emitted state in this contract. Command-specific public envelopes add their own fields.
 
-`FIXABLE` describes an alignment candidate, not human authorization. The approved TypeScript declaration rule has
-a two-row exception; the shared line engine has a three-row floor. Uniform process must preserve these policies.
-The grammar prose's three-row default must be read with the explicit approved exception, not generalized silently.
+`FIXABLE` describes an alignment candidate, not human authorization. TypeScript declaration and named import rules
+have specific two-row exceptions. Python line tables retain a three-row floor. Keep the minimum bound to the rule.
 An empty result or zero detected groups is not a `PASS`: it may mean that no supported table was found, and it does
 not establish row coverage. A `PASS` applies only to groups the current detector emitted; it is not a completeness
 claim or a substitute for checking the minimum-width behavior of the relevant syntax boundaries. `syntax.status` establishes syntax acceptance only. Public language support is TypeScript, Python, JSON, YAML and CSS, while
@@ -256,6 +264,7 @@ block scalars and multiline or non-scalar values are unsupported rather than nor
 Existing focused commands (run from the repository root):
 
 ```bash
+bun test --isolate --timeout 60000 test/language-contract.test.ts test/python-format-reuse.test.ts test/transaction-safety.test.ts
 bun test --timeout 60000 test/parse-check.test.ts test/parser-fault.test.ts test/line-write-safety.test.ts test/typescript-write-safety.test.ts test/format-pipeline.test.ts test/result-json.test.ts
 bun test --timeout 60000 test/surface.test.ts test/recommended-preset.test.ts
 ```

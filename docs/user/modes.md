@@ -1,9 +1,52 @@
 # Write, Refactor, Align and Check
 
-BoxBox helps an agent compose code as comparable rows and columns, then checks the result. Choose a workflow by the
-change you want to permit. The public engine checks and has alignment implementations for TypeScript, Python, strict
-JSON, YAML 1.2 and CSS. Write authorization remains rule-specific; the default preset contains nine TypeScript rules and one
-Python rule. CSS writes require complete applicable project approval proof.
+[Install BoxBox](../../product/installer/README.md) · [Try a first check](#first-check-and-alignment) ·
+[Choose a workflow](#choose-a-workflow) · [Set conversation preferences](#conversation-preferences) ·
+[Check hook activity](#check-hook-activity) · [Change modes](#session-modes-and-updates) ·
+[Verify results](#understand-verification)
+
+## First check and alignment
+
+The [README example](../../README.md) lines up module names. Here you’ll use the same spacing-only operation
+to compare three timeouts.
+
+One of these requests gets ten times as long as the others. Try lining up the values to see which one.
+
+Save these lines as `sample.ts` in an empty folder so project rules do not affect this timeout exercise.
+After installation, restart Codex or Claude Code, review the BoxBox hooks and start a new chat in that folder.
+
+```typescript
+const loginTimeoutMs = 3000;
+const imageUploadTimeoutMs = 30000;
+const searchTimeoutMs = 3000;
+```
+
+**Start with a preview.** Copy this into your chat.
+
+> Use BoxBox to check `sample.ts` and show me how the three timeouts would look lined up. Leave the file unchanged.
+
+The default rules recognize one group. The preview should show 30,000 milliseconds for image uploads
+and 3,000 each for login and search. The file still contains your original three lines.
+
+**Apply it when you're ready.**
+
+> Apply that alignment and check the file again. Confirm that the numbers stayed the same.
+
+Review any approval prompt from the host. After the edit, expect the README's `After` block and zero
+remaining misaligned groups. That result tells you the columns line up. You still decide whether a
+30-second upload timeout is right for your application.
+
+A preview needs permission to create a temporary lock beside the file. In a read-only directory, ask for
+a source check alone. If you see no feedback, [check hook activity](#check-hook-activity).
+
+## Choose a workflow
+
+BoxBox 0.3.1 checks TypeScript, Python, strict JSON, YAML 1.2 and CSS. Its default preset approves nine
+TypeScript rules and one Python rule. JSON, YAML and CSS alignment requires an applicable project approval.
+[Java declarations](#java-declarations) are available only in the development checkout.
+
+In the command examples, `boxbox` stands for the installed engine launcher. Ask the agent to run it from the
+target project. The npm command `npx boxbox-plugin` installs the plugin and engine without adding a global command.
 
 | Workflow | Use it for | Who changes the file? |
 |---|---|---|
@@ -28,6 +71,35 @@ In Check mode, the host agent can still implement requested changes using its no
 BoxBox inspects those edits without directing authoring or rewriting source. An explicit request
 to check readability alone is read-only.
 
+## Conversation preferences
+
+Set `BOXBOX_COMMUNICATION` in the environment of the process that starts Codex or Claude Code. It changes
+how the host agent explains its work in your language. Checks, permissions and explicit reports stay the same.
+The host chooses the wording.
+
+| Value | What to expect |
+|---|---|
+| `silent` | Blocking errors, material gaps in verification and decisions that need your input |
+| `brief` | A short opening sentence and the verified outcome |
+| `normal` (default) | The goal and next step before editing, then verified results with agent and engine changes distinguished |
+| `detailed` | The normal update plus one verified example when available and an explanation of the finding |
+| `learning` | The detailed update plus why the rule helps and when it applies |
+
+For example, start a Codex CLI session with explanations of the rules.
+
+```sh
+BOXBOX_COMMUNICATION=learning codex
+```
+
+In PowerShell, set `$env:BOXBOX_COMMUNICATION = "learning"` and then run `codex`. For Claude Code, start
+`claude` instead. In that session, ask the agent to run the BoxBox launcher with `mode --json`. Look for
+`"communication":"learning"`. Unset, empty or unknown values use `normal`.
+
+In Check mode an agent might say, “I'll update the settings and use BoxBox to inspect the changed lines.”
+The agent makes the requested edit. BoxBox only inspects it. Routine checks stay quiet, and the agent is
+asked to give the plan once per task, including when the task spans several files. You can always request a
+specific report. Use [session modes](#session-modes-and-updates) to change what hooks do.
+
 ## Dynamic host inspection scope
 
 The installed host hooks register a session without walking the launch directory. The pre-tool hook captures the
@@ -35,6 +107,14 @@ before-state of explicit file targets, including new files and files in other re
 invocation selects Write for the target's auto mode without requiring the agent to write private host receipt data.
 The post-tool hook checks changed files and Stop rechecks the watched projects. Project settings and approval requests
 remain scoped to their actual projects, even when the host starts in a parent workspace.
+
+Auto supplies writing guidance and checks matched edits without requiring a skill invocation or a mode command.
+It aligns approved groups touched by the current direct Write, Edit, MultiEdit or
+`apply_patch` call, then rechecks the file. This can change horizontal spacing on other rows of the same group.
+An unrelated group in the same file stays unchanged. Automatic alignment needs external host data, matching
+pre/post tool events and a new row fingerprint. Moved or duplicate rows, deletions alone, ambiguous scopes,
+shell edits, missing before-state and detected competing formatters receive inspection only. Fingerprint capture
+is bounded to 1 MiB and 20,000 rows per file and 40,000 rows per call. Existing mode choices are preserved.
 
 Recognized read-only commands do not create source baselines. Literal read batches may use separate lines.
 On Unix, common queries such as `find . -name file.ts`, `nl -ba file.ts`, `wc -l file.ts` and `shasum -a 256 file.ts` qualify.
@@ -52,18 +132,7 @@ snapshots. For example, `{"schemaVersion":2,"dynamicExclusions":[".www/evidence"
 those directories during project scans. Use project-relative paths with forward slashes. Direct file checks
 and explicit edit targets still use the project's inspection rules.
 
-## First check and alignment
-
-After installation, ask “Which rows can BoxBox align in this file?” for a read-only check. Ask “Preview the spacing changes” to see a diff. A preview needs permission to create a temporary lock beside the file. If the directory is read-only, use the source check alone. For a repeatable exercise, use the three-step walkthrough below.
-
-Once the host accepts the hooks, start a fresh session and request an ordinary code change.
-Auto supplies writing guidance and checks matched edits without requiring a skill invocation or a mode command.
-In 0.3.0, Auto aligns approved groups touched by the current direct Write, Edit, MultiEdit or
-apply_patch call, then rechecks the file. This can change horizontal spacing on other rows of the same group.
-An unrelated group in the same file stays unchanged. When a finding repeats, the hook can stay quiet. Check the session receipts to verify activity. Automatic alignment needs external host data, matching
-pre/post tool events and a new row fingerprint. Moved or duplicate rows, deletions alone, ambiguous scopes,
-shell edits, missing before-state and detected competing formatters receive inspection only. Fingerprint capture
-is bounded to 1 MiB and 20,000 rows per file and 40,000 rows per call. Existing mode choices are preserved.
+## Check hook activity
 
 Ask “Is BoxBox working in this Codex session?” to run `boxbox doctor --codex` in the project. Interpret the signals separately.
 
@@ -101,19 +170,6 @@ directories. It checks again after assent and before publication. Multiple roots
 unavailable sockets and unsupported hosts fall back to inspection. Never substitute a path or retry
 a failed roots lookup through another channel. This compatibility path was exercised with Codex 0.180.0.
 It trusts the local account, its private Codex daemon and host-supplied thread metadata.
-
-For an optional manual walkthrough, select the BoxBox skill. In a project folder, save the `Before` lines from the
-[README example](../../README.md) as `sample.ts`. Try these requests in order.
-
-1. “Use BoxBox to check `sample.ts` and tell me which rows can be aligned.” Expect one misaligned group with a preset
-   rule available for all three declarations.
-2. “Preview BoxBox alignment for `sample.ts`.” The original stays intact while you review the proposed whitespace changes.
-3. “Apply the preview and check the file again.” Follow any approval prompt the host shows. After a successful apply,
-   the declarations match the README's `After` example and the detected group has zero remaining alignment findings.
-
-The current skill shows the outcome in an overview card. It shows each changed range separately with `-` for the
-original lines and `+` for the proposed or applied lines. A Check with missing approval reports the affected range
-and reason. If the launcher cannot start, ask the agent to run BoxBox `doctor` and report the setup issue.
 
 ## Start with an existing file
 
@@ -286,6 +342,63 @@ alignment. Multiline mapping values and non-scalar mapping values are also unsup
 engine coverage, not default permission: the recommended preset has no approved JSON or YAML rule, so ordinary
 structured Align remains ineligible until a complete applicable approval proof is supplied.
 
+### Java declarations
+
+**Development checkout only.** The npm release `boxbox-plugin@0.3.1` does not include Java support.
+
+Use `boxbox check --source --file Settings.java --json` to inspect a Java source file. Check uses `java-parser`
+to find syntax boundaries. It does not compile the project or resolve types.
+
+A group needs at least three consecutive rows in the same enclosing construct, with the same context and
+indentation. Each row occupies its own line. Comments, blank lines and changes of owner break the group.
+The prefix between the indentation and the alignment gap must be printable ASCII and cannot contain `@`.
+A named annotation argument can still qualify when it occupies a separate line inside the annotation.
+Files with Unicode escape sequences or standalone carriage returns are outside parser coverage.
+The bundled parser can also reject valid hexadecimal floating-point literals with digit separators,
+such as `0x1.00000_ffff_ffffp500`. A parser diagnostic blocks alignment. Confirm these cases with
+the project's Java compiler before treating the diagnostic as a source error.
+
+Each group has one axis. The context distinguishes rules even when their kind and axis match.
+
+| Eligible rows | Context | Kind | Axis | Align before |
+| --- | --- | --- | --- | --- |
+| Simple initialized fields | `field` | `java-declaration` | `equals` | `=` |
+| Simple initialized local variables | `local` | `java-declaration` | `equals` | `=` |
+| Method parameters | `method` | `java-parameter` | `name` | Parameter name |
+| Constructor parameters | `constructor` | `java-parameter` | `name` | Parameter name |
+| Record components | `record` | `java-component` | `name` | Component name |
+| Named annotation arguments | `annotation` | `java-annotation` | `equals` | `=` |
+| Enum constants with arguments | `enum` | `java-enum` | `open-paren` | `(` |
+| Simple method call statements | `statement` | `java-call` | `open-paren` | `(` |
+| Fluent call chain steps | `chain` | `java-call` | `open-paren` | `(` |
+| Switch rules | `switch` | `java-switch` | `arrow` | `->` |
+| Simple assignments | `assignment` | `java-assignment` | `equals` | `=` |
+| Simple single-line method declarations | `signature` | `java-method` | `name` | Method name |
+
+Call statements must share a receiver. Assignments to bare names group separately from assignments to
+`this` members. Method declarations with and without bodies form separate groups, as do static and instance
+methods. An enum constant with its own class body is excluded.
+
+Align changes only horizontal whitespace before the indicated token. The widest prefix sets the column,
+with a minimum gap of zero spaces before `(` and one space for the other axes. For example, the following
+record components share a name column, while the fields share an equals column.
+
+```java
+record Settings(
+    int     min,
+    String  label,
+    boolean enabled
+) {
+    static final int MIN          = 1;
+    static final int DEFAULT_SIZE = 8;
+    static final int MAX          = 32;
+}
+```
+
+Use `boxbox align --file Settings.java --dry-run --json` to see which groups have complete project approval.
+The default preset has no Java rule. Approving `v1|java|field|java-declaration|equals` covers only fields.
+Local variables and record components require their own rules.
+
 ### CSS declarations
 
 For `.css`, Check uses PostCSS 8.5.34 and detects at least three adjacent, single-line declarations in one block at
@@ -351,7 +464,6 @@ boxbox mode
 boxbox mode off
 boxbox mode auto --global
 boxbox update --check
-boxbox update --source /absolute/path/to/boxbox --host codex
 boxbox statusline --install-shim
 ```
 
@@ -383,10 +495,14 @@ content. Set `BOXBOX_UPDATE_CHECK=0` in the host environment to disable the auto
 and explicitly selected modes live under `$XDG_CONFIG_HOME/boxbox/state` (default `~/.config/boxbox/state`);
 hook baselines and receipts remain in host plugin data.
 
-An update notice does not install anything. Run an update only when requested; before registry publication it needs
-an absolute BoxBox checkout with its build prerequisites. Public releases use `npx boxbox-plugin`; `--source` is a
-development-only override, and a standalone source update must select its host explicitly. The updater verifies the selected host's installed engine
-version before reporting success, then requests a host restart. `statusline` is an optional one-row Claude segment;
+An update notice does not install anything. To update from npm, run `npx boxbox-plugin@latest` or
+`npx.cmd boxbox-plugin@latest` in Windows PowerShell. Restart the host, review any changed hooks and
+start a fresh session. For a development build, run
+`boxbox update --source /absolute/path/to/boxbox --host codex` from a checkout with its build prerequisites.
+A standalone source update requires an explicit host. The updater verifies the
+installed engine version before requesting a restart.
+
+`statusline` is an optional one-row Claude segment.
 `--install-shim` prints a version-independent command for the host setting. `NO_COLOR` or `BOXBOX_COLOR=0` disables
 update/status-line color. These commands do not establish native acceptance on every host or operating system. The
 Claude command shim and the Codex native provider are independent opt-in integrations and preserve each host's
