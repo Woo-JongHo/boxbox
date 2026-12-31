@@ -11,6 +11,7 @@ export const LANGUAGE_METADATA: Readonly<Record<PublicLanguage, LanguageMetadata
 	json       : { extensions: [".json"]                       } ,
 	yaml       : { extensions: [".yaml", ".yml"]               } ,
 	css        : { extensions: [".css"]                        } ,
+	java       : { extensions: [".java"]                       } ,
 };
 
 /** Reject ambiguous discovery ownership, including duplicate declarations by one language. */

@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, JSON, YAML, and CSS files one at a time against tabular readability rules.
+description: Use when structurally simplifying long exceptional elements and then inspecting, fixing and verifying TypeScript, Python, Java, JSON, YAML, and CSS files one at a time against tabular readability rules.
 ---
 
 # BoxBox Code Readability
@@ -231,6 +231,20 @@ node <SKILL>/engine/tools/typescript/06_inspect-hover.mjs \
 ```
 
 `06_inspect-hover.mjs` finds the actual declaration from the TypeScript LSP document symbols, then requests a hover. It can check JSDoc on properties such as `resumeThreadId`, not just types. When two or more declarations share a name, an ambiguous request fails, so select by source order as in `resumeThreadId#1`. Without JSDoc the check fails even when a function signature was shown.
+
+## Check Java declarations and statements
+
+Use `boxbox check --source --file <target.java> --json` to inspect syntax and consecutive runs of three or more
+rows with the same owner, context and indentation. Each row occupies one line. Comments break groups. Starting
+after indentation, the prefix before the gap must be printable ASCII.
+
+Read the detected context and axis. Initialized declarations, annotation arguments and assignments use `equals`.
+Parameters, record components and simple method signatures use `name`. Enum constants with arguments, call
+statements and fluent chain steps use `open-paren`. Switch rules use `arrow`. Only the horizontal gap before
+that token may change. Its minimum is zero spaces before `(` and one elsewhere.
+
+Inspect `boxbox align --file <target.java> --dry-run --json` for the exact applicable project rule. No Java
+approval ships in the preset. Verify authorized changes with a second check and the project build.
 
 ## Check native CSS declarations
 

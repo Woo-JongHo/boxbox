@@ -1,6 +1,6 @@
 ---
 name: boxbox
-description: Check TypeScript, Python, JSON, YAML and CSS for tabular readability. Write or refactor TypeScript and Python, preview or apply approved spacing, diagnose BoxBox status and report session usage.
+description: Check TypeScript, Python, Java, JSON, YAML and CSS for tabular readability. Write or refactor TypeScript and Python, preview or apply approved spacing, diagnose BoxBox status and report session usage.
 ---
 
 # BoxBox Code Readability
@@ -21,7 +21,7 @@ Resolve `<PLUGIN_ROOT>` from this skill location (`../..`). Run the bundled laun
   Stop here for status-only requests. Do not run Monitor, edit source or change settings.
 - “What can I align?” Run read-only source Check on the clear target. Ask for a path only when needed.
   Name the eligible rows and explain any exclusions. Default alignment covers selected TypeScript declarations,
-  single-line named imports, one-per-line function parameters and simple Python assignments. JSON, YAML and CSS need project proof. Never offer unsupported rule registration.
+  single-line named imports, one-per-line function parameters and simple Python assignments. Java, JSON, YAML and CSS need project proof. Never offer unsupported rule registration.
 - “Show me first” means preview only. If a temporary lock cannot be created, report source Check findings instead.
   Do not create demonstration files unless requested.
 - For routine work, merge verified changes and unresolved issues into the task summary. Suppress duplicate
@@ -93,11 +93,11 @@ Append the arguments for the selected operation to this launcher:
   For an authorized formatter/editor/CI canonical check, use `check` without `--source`; the default still verifies the
   configured formatter-then-BoxBox output and requires working-copy write permission.
 - If `doctor`, `align` or `format` reports a formatter warning, relay it to the user with its conditions intact: a warning saying a formatter "may be in use" does not establish that it runs.
-- The public commands support TypeScript, Python, strict JSON, YAML 1.2 and CSS. Check and Format accept repeated `--file`
+- The public commands support TypeScript, Python, Java, strict JSON, YAML 1.2 and CSS. Check and Format accept repeated `--file`
   or bounded recursive `--directory`; each batch format is atomic per file and reports earlier writes if another file
   fails. Align and Guide accept one file. Python inspection and formatting require a runnable `python3`.
 - Engine support is separate from write authorization. The recommended preset contains nine TypeScript
-  rules and one Python rule. JSON/YAML and CSS Align must refuse until a complete applicable project approval proof exists.
+  rules and one Python rule. Java, JSON, YAML and CSS Align must refuse until a complete applicable project approval proof exists.
 - `guide --authoring` reads approved guidance for the target language and scope, including a new or empty file.
   Its examples guide composition; they do not prove that a proposed file is approved or safe to write.
 - `align` runs without an external formatter and changes horizontal layout only. It preserves non-whitespace tokens,

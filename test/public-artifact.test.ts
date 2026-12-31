@@ -98,11 +98,25 @@ describe("public CLI local package artifact", () => {
 		expect(manifest.exports     ).toBeUndefined()               ;
 		expect(existsSync(join(installed, "dist/internal-runner.js"))).toBe(false);
 		const notices = readFileSync(join(installed, "THIRD_PARTY_NOTICES"), "utf8");
-		for (const identity of ["yaml 2.9.1 (ISC)", "postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)"]) {
+		for (const identity of [
+			"yaml 2.9.1 (ISC)", "postcss 8.5.34 (MIT)", "nanoid 3.3.20 (MIT)", "picocolors 1.1.1 (ISC)", "source-map-js 1.3.0 (BSD-3-Clause)",
+			"java-parser 3.0.1 (Apache-2.0)",
+			"chevrotain 11.0.3 (Apache-2.0)",
+			"@chevrotain/cst-dts-gen 11.0.3 (Apache-2.0)",
+			"@chevrotain/gast 11.0.3 (Apache-2.0)",
+			"@chevrotain/regexp-to-ast 11.0.3 (Apache-2.0)",
+			"@chevrotain/types 11.0.3 (Apache-2.0)",
+			"@chevrotain/utils 11.0.3 (Apache-2.0)",
+			"chevrotain-allstar 0.3.1 (MIT)",
+			"lodash 4.17.21 (MIT)",
+			"lodash-es 4.17.21 (MIT)",
+			"lodash-es 4.18.1 (MIT)",
+		]) {
 			expect(notices).toContain(identity);
 		}
 		expect(existsSync(join(installed, "node_modules/yaml"))).toBe(false);
 		expect(existsSync(join(installed, "node_modules/postcss"))).toBe(false);
+		expect(existsSync(join(installed, "node_modules/java-parser"))).toBe(false);
 		for (const [name, rows] of [["conventions.jsonl", 10], ["examples.jsonl", 20], ["decisions.jsonl", 10]] as const) {
 			const records = readFileSync(join(installed, "rules/presets/recommended", name), "utf8").trim().split("\n").map(line => JSON.parse(line));
 			expect(records).toHaveLength(rows);
@@ -223,20 +237,40 @@ describe("public CLI local package artifact", () => {
 		expectStatus(invalidYaml, 2);
 		expect(JSON.parse(invalidYaml.stdout)).toMatchObject({ syntax: { status: "invalid", tool: "yaml@2.9.1" }, formatReadiness: { approvalEligible: false } });
 
-		const cssTarget = join(project, "card.css");
-		const cssSource = ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n";
-		writeFileSync(cssTarget, cssSource);
-		const cssCheck = run(executable, ["check", "--file", "card.css", "--json"], { cwd: project, env: runtimeEnv });
-		expectStatus(cssCheck, 1);
-		expect(JSON.parse(cssCheck.stdout)).toMatchObject({ syntax: { status: "valid", tool: "postcss@8.5.34" }, formatReadiness: { approvalEligible: false }, results: [{ language: "css", summary: { misaligned: 1 } }] });
-		const cssAlign = run(executable, ["align", "--file", "card.css", "--dry-run", "--json"], { cwd: project, env: runtimeEnv });
-		expectStatus(cssAlign, 2);
-		expect(JSON.parse(cssAlign.stdout)).toMatchObject({ ok: false, error: { code: "ALIGN_NOT_ELIGIBLE" } });
-		expect(readFileSync(cssTarget, "utf8")).toBe(cssSource);
-		writeFileSync(join(project, "invalid.css"), ".card {\n  color: red;\n");
-		const invalidCss = run(executable, ["check", "--file", "invalid.css", "--json"], { cwd: project, env: runtimeEnv });
-		expectStatus(invalidCss, 2);
-		expect(JSON.parse(invalidCss.stdout)).toMatchObject({ syntax: { status: "invalid", tool: "postcss@8.5.34" }, formatReadiness: { approvalEligible: false } });
+		for (const sample of [
+			{
+				file: "card.css", language: "css", tool: "postcss@8.5.34", misaligned: 1,
+				source: ".card {\n  color:red;\n  background-color : blue;\n  margin  : 0;\n}\n",
+				invalidFile: "invalid.css", invalid: ".card {\n  color: red;\n",
+			},
+			{
+				file: "Example.java", language: "java", tool: "java-parser@3.0.1", misaligned: 12,
+				source: readFileSync(new URL("fixtures/java/before/Example.java", import.meta.url), "utf8"),
+				invalidFile: "Invalid.java", invalid: "class Invalid { int n = ; }",
+			},
+		]) {
+			const path = join(project, sample.file);
+			writeFileSync(path, sample.source);
+
+			const checked = run(executable, ["check", "--file", sample.file, "--json"], { cwd: project, env: runtimeEnv });
+			expectStatus(checked, 1);
+			expect(JSON.parse(checked.stdout)).toMatchObject({
+				syntax          : { status: "valid", tool: sample.tool }                        ,
+				formatReadiness : { approvalEligible: false }                                  ,
+				results         : [{ language: sample.language, summary: { misaligned: sample.misaligned } }] ,
+			});
+
+			const refused = run(executable, ["align", "--file", sample.file, "--dry-run", "--json"], { cwd: project, env: runtimeEnv });
+			expectStatus(refused, 2);
+			expect(JSON.parse(refused.stdout)).toMatchObject({ ok: false, error: { code: "ALIGN_NOT_ELIGIBLE" } });
+			expect(readFileSync(path, "utf8")).toBe(sample.source);
+
+			writeFileSync(join(project, sample.invalidFile), sample.invalid);
+
+			const invalid = run(executable, ["check", "--file", sample.invalidFile, "--json"], { cwd: project, env: runtimeEnv });
+			expectStatus(invalid, 2);
+			expect(JSON.parse(invalid.stdout)).toMatchObject({ syntax: { status: "invalid", tool: sample.tool }, formatReadiness: { approvalEligible: false } });
+		}
 
 		const target = join(project, "sample.ts");
 		writeFileSync(target, "const a = make(1);\nconst muchLonger = make(22);\nconst mid = make(333);\n");
@@ -272,9 +306,8 @@ describe("public CLI local package artifact", () => {
 		expect(readFileSync(target).equals(standaloneOutput)).toBe(true);
 		writeFileSync(target, original);
 
-		const firstBlock = /^```(\w*)\n(.*?)^```/msu.exec(readFileSync(join(root, "README.md"), "utf8"));
-		expect(firstBlock?.[1]).toBe("typescript");
-		const readme = /^\/\/ Before\n(.*)\n\/\/ After\n(.*)$/su.exec(firstBlock![2]!);
+		const markdown = readFileSync(join(root, "README.md"), "utf8");
+		const readme   = /^```typescript\n\/\/ Before\n(.*?)\n\/\/ After\n(.*?)^```/msu.exec(markdown);
 		expect(readme).not.toBeNull();
 		const [readmeBefore, readmeAfter] = [readme![1]!, readme![2]!]              ;
 		const firstExample                = join(project, "readme-first-example.ts") ;

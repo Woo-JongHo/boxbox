@@ -1,3 +1,4 @@
+import { isPublicLanguage } from "@/engine/contracts/language-metadata.ts";
 import      { assertSimpleFlags, database, doctor, monitor } from "./diagnostics.ts"                                  ;
 import      {
               emitJson                    ,
@@ -69,12 +70,12 @@ export const CLI_VERSION = "0.3.1";
 const HELP = `Usage: boxbox <command> [options]
 
 Commands:
-  check   (--file <path> | --directory <path>)... [--source [--authoring]] [--language typescript|python|json|yaml|css] [--expect-axis <axis>]... [--json]
-  align   --file <path> [--language typescript|python|json|yaml|css] [--dry-run] [--json]
-  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css] [--dry-run] [--json]
-  guide   --file <path> [--language typescript|python|json|yaml|css] [--authoring [--brief]] [--json]
+  check   (--file <path> | --directory <path>)... [--source [--authoring]] [--language typescript|python|json|yaml|css|java] [--expect-axis <axis>]... [--json]
+  align   --file <path> [--language typescript|python|json|yaml|css|java] [--dry-run] [--json]
+  format  (--file <path> | --directory <path>)... [--language typescript|python|json|yaml|css|java] [--dry-run] [--json]
+  guide   --file <path> [--language typescript|python|json|yaml|css|java] [--authoring [--brief]] [--json]
   approve --file <path> --key <exact-rule-key> (request in the BoxBox host conversation; CLI does not approve)
-  approval-preview --file <path> --key <exact-rule-key> [--session <session-key>] [--language typescript|python|json|yaml|css] [--json]
+  approval-preview --file <path> --key <exact-rule-key> [--session <session-key>] [--language typescript|python|json|yaml|css|java] [--json]
   init    [--json]
   doctor  [--codex] [--json]
   mode [auto|off|check|align|refactor] [--global] [--json]
@@ -93,7 +94,7 @@ Options:
   --help       Show this help
   --version    Show the development metadata version
 
-align and guide accept exactly one TypeScript, Python, JSON, YAML or CSS file. check and format also accept
+align and guide accept exactly one TypeScript, Python, Java, JSON, YAML or CSS file. check and format also accept
 repeated --file selections and bounded --directory traversal. Batch formats are atomic per file, and
 report completed writes when another file fails. format writes only when
 complete human-approval proof passes the fixed-point safety pipeline. An optional configured
@@ -292,14 +293,7 @@ function parseFileCommand(args: readonly string[], allowDryRun: boolean, root: s
 				file = value;
 			} else {
 				if (language !== undefined) throw new CommandError("DUPLICATE_OPTION", "--language may be provided only once");
-				if (
-					   value !== "typescript"
-					&& value !== "python"
-					&& value !== "json"
-					&& value !== "yaml"
-					&& value !== "css"
-				)
-					throw new CommandError("UNSUPPORTED_LANGUAGE", `unsupported language: ${value}`);
+				if (!isPublicLanguage(value)) throw new CommandError("UNSUPPORTED_LANGUAGE", `unsupported language: ${value}`);
 				language = value;
 			}
 			continue;

@@ -16,7 +16,7 @@ before release (M1.8 S8, done on 2026-10-07).
 - Recorded evidence (`development/harness/evidence/`, `docs/development/reviews/*-evidence/`) is machine output kept as recorded and is not rewritten.
 - Outside the localized root README set, keep new repository prose in English; preserve CJK fixture data and recorded evidence.
 
-`test/plugin-contract.test.ts` pins the discovery text `TypeScript, Python, JSON, YAML, and CSS`. Change it together with the manifests and the `SKILL.md` frontmatter.
+`test/plugin-contract.test.ts` pins the discovery text `TypeScript, Python, Java, JSON, YAML, and CSS`. Change it together with the manifests and the `SKILL.md` frontmatter.
 
 ## Product name
 
@@ -45,7 +45,8 @@ The core value is conservatism: a row whose structure cannot be decomposed lossl
 Supported languages:
 
 - **TypeScript** — AST + LSP tooling (TypeScript 7), ordered table checks in `03_detect/check-order.ts`.
-- **Python** — CPython `ast`/`tokenize` source analysis feeds the shared line engine and Python profile (string/comment masking + row-slot rules). The grouping, measurement and alignment tools use the same Python analysis and planner. Line-engine profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22; the public scope remains TypeScript, Python, JSON, YAML and CSS.
+- **Python** — CPython `ast`/`tokenize` source analysis feeds the shared line engine and Python profile (string/comment masking + row-slot rules). The grouping, measurement and alignment tools use the same Python analysis and planner. Line-engine profiles for Java, Go, Rust, JavaScript, C, C++, Swift and Kotlin were removed on 2026-10-22.
+- **Java** — `java-parser` feeds the stages in `product/engine/languages/java/`. Keep the [Java pattern table](docs/user/modes.md#java-declarations) in sync with detection and Guide. Group three or more adjacent standalone rows with the same owner, context and indentation. Change only the horizontal gap before the selected token. Each context requires complete applicable project approval. The default preset has no Java rule.
 - **JSON and YAML** — strict document validation and bounded scalar-mapping candidates in `product/engine/languages/json` and `product/engine/languages/yaml`; source ranges, unsupported reasons and horizontal-only preservation feed the same public approval/write pipeline. Public preset approval is separate from adapter support.
 - **CSS** — PostCSS parsing feeds bounded declaration groups in `product/engine/languages/css`; ordinary properties and descriptors are candidates, while comments, blank lines, mixed indentation, multiline declarations and nested nodes split groups. Custom properties stay unchanged and are reported as unsupported; CSS-in-JS and preprocessor files are outside `.css` discovery. CSS write approval requires a complete applicable project rule.
 
@@ -56,7 +57,7 @@ product/                         canonical product sources
   engine/                        runtime roles and development tool entry points
     contracts/                   shared language, file result, mapping and plan contracts
     pipeline/                    eight stages from 01_load to 08_report and the adapter registry
-    languages/                   read-only adapters for TypeScript, Python, JSON, YAML and CSS
+    languages/                   read-only adapters for TypeScript, Python, Java, JSON, YAML and CSS
     tools/                       numbered TypeScript and Python development entry points
     workflow/                    requests, session state and events, target selection and file commands
     inspection/                  context, grouping, measurement and planning

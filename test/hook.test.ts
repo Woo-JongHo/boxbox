@@ -25,6 +25,7 @@ describe("hook — target decision", () => {
 		expect(target("Edit"     , "/p/a.py" )).toBe("python"     ) ;
 		expect(target("MultiEdit", "/p/a.mts")).toBe("typescript" ) ;
 		expect(target("Write"    , "/p/a.css")).toBe("css"        ) ;
+		expect(target("Write"    , "/p/A.java")).toBe("java"       ) ;
 		expect(target("Read"     , "/p/a.ts"        )).toBeUndefined()    ;
 		expect(target("Write"    , "/p/a.d.ts"      )).toBeUndefined()    ;
 		expect(target("Write"    , "/p/.boxbox/cache/a.ts")).toBeUndefined() ;

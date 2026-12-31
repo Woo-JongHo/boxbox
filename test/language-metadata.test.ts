@@ -57,5 +57,5 @@ test("session authoring accepts public IDs and retains the automatic-check subse
 		if (previousRoot === undefined) delete process.env.PLUGIN_ROOT;
 		else process.env.PLUGIN_ROOT = previousRoot;
 	}
-	expect([...sessionExtensions]).toEqual([".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml"]);
+	expect([...sessionExtensions]).toEqual([".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml", ".java"]);
 });

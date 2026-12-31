@@ -1,3 +1,4 @@
+import { languageForExtension } from "@/engine/contracts/language-metadata.ts";
 import      { existsSync, lstatSync, realpathSync } from "node:fs"                            ;
 import      {
               dirname                           ,
@@ -95,27 +96,11 @@ export function insideRoot(root: string, file: string, allowMissing = false): st
 	return absolute;
 }
 
-function inferredLanguage(file: string): PublicLanguage | undefined {
-	const extension = extname(file).toLowerCase();
-	if (
-		   extension === ".ts"
-		|| extension === ".tsx"
-		|| extension === ".mts"
-		|| extension === ".cts"
-	)
-		return "typescript";
-	if (extension === ".py"                          ) return "python";
-	if (extension === ".json"                        ) return "json";
-	if (extension === ".yaml" || extension === ".yml") return "yaml";
-	if (extension === ".css"                         ) return "css";
-	return undefined;
-}
-
 export function resolveFileTarget(root: string, file: string, language?: PublicLanguage, allowMissing = false) {
 	if (file === "" || file.startsWith("--")) throw new CommandError("MISSING_VALUE", "--file requires a value");
 	if (sep === "/" && file.includes("\\")) throw new CommandError("UNSUPPORTED_FILE_PATH", `POSIX paths containing literal backslashes are unsupported: ${file}`);
 	const absolute = insideRoot      (root, file, allowMissing) ;
-	const inferred = inferredLanguage(absolute                ) ;
+	const inferred = languageForExtension(extname(absolute)) ;
 	if (!inferred) throw new CommandError("UNSUPPORTED_LANGUAGE", `cannot infer a supported language from: ${file}`);
 	if (language && language !== inferred) throw new CommandError("LANGUAGE_MISMATCH", `--language ${language} does not match ${file}`);
 	return { file: relative(root, absolute), language: language ?? inferred };

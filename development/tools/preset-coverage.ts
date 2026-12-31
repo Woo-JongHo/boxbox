@@ -33,7 +33,7 @@ function copySources(source: string, target: string, folder: string, files: stri
 		if (entry.isSymbolicLink()) throw new Error("Unexpected link: " + file);
 		if (entry.isDirectory()) {
 			if (![".git", ".boxbox", "dist", "node_modules"].includes(entry.name)) copySources(source, target, file, files);
-		} else if (entry.isFile() && /\.(?:[mc]?ts|tsx|py|json|ya?ml|css)$/u.test(file)) {
+		} else if (entry.isFile() && /\.(?:[mc]?ts|tsx|py|json|ya?ml|css|java)$/u.test(file)) {
 			mkdirSync(dirname(join(target, file)), { recursive: true });
 			copyFileSync(join(source, file), join(target, file));
 			files.push(file);

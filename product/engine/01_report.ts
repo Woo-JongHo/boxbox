@@ -17,11 +17,13 @@ import      { buildReport, compareAlarms, renderReport } from "@/engine/results/
 import      { loadConventions                          } from "@/engine/rules/conventions/conventions.ts" ;
 import type { FileResult, ResultEnvelope               } from "@/engine/contracts/file-result.ts"         ;
 import      { analyzeCss                               } from "@/engine/languages/css/04_plan.ts"         ;
+import      { analyzeJava                              } from "@/engine/languages/java/adapter.ts"        ;
 
 const LANGUAGES: readonly (readonly [RegExp, string])[] = [
 	[/\.[cm]?ts$/u, "typescript"],
 	[/\.py$/u     , "python"    ],
 	[/\.css$/u    , "css"       ],
+	[/\.java$/u   , "java"      ],
 ];
 
 function languageOf(file: string): string {
@@ -33,13 +35,17 @@ function languageOf(file: string): string {
 
 function sourceText(language: string, file: string): string {
 	const bytes = readFileSync(file);
-	if (language !== "css") return bytes.toString("utf8");
+	if (language !== "css" && language !== "java") return bytes.toString("utf8");
 	try { return new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
-	catch { throw new Error(`CSS source is not valid UTF-8: ${file}`); }
+	catch { throw new Error(`${language === "css" ? "CSS" : "Java"} source is not valid UTF-8: ${file}`); }
 }
 
 /** Runs the aligner with --json to get one file result. The aligner exits 1 when edits are pending, so the exit code is ignored. */
 function runAligner(language: string, file: string, write: boolean): FileResult {
+	if (language === "java") {
+		if (write) throw new Error("Java report writes are disabled; use `boxbox align --file <file>` for the approval-gated workflow");
+		return analyzeJava(sourceText(language, file), file).result;
+	}
 	if (language === "css") {
 		if (write) throw new Error("CSS report writes are disabled; use `boxbox align --file <file>` for the approval-gated workflow");
 		return analyzeCss(sourceText(language, file), file).result;

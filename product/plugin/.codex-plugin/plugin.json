@@ -1,7 +1,7 @@
 {
 	"name"       : "boxbox",
 	"version"    : "@BOXBOX_VERSION@",
-	"description": "Check TypeScript, Python, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
+	"description": "Check TypeScript, Python, Java, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
 	"author": {
 		"name": "Woo-JongHo"
 	},
@@ -9,6 +9,7 @@
 		"readability",
 		"typescript",
 		"python",
+		"java",
 		"code-style",
 		"align",
 		"json",
@@ -19,7 +20,7 @@
 	"interface": {
 		"displayName"     : "BoxBox",
 		"shortDescription": "Check code and preview approved column alignment",
-		"longDescription" : "Ask “Which rows can BoxBox align in this file?” or “Is BoxBox working here?” Preview spacing changes before applying them. JSON, YAML and CSS alignment requires project approval. Unsupported structures stay unchanged.",
+		"longDescription" : "Ask “Which rows can BoxBox align in this file?” or “Is BoxBox working here?” Preview spacing changes before applying them. Java, JSON, YAML and CSS alignment requires project approval. Unsupported structures stay unchanged.",
 		"developerName"   : "Woo-JongHo",
 		"category"        : "Coding",
 		"capabilities": [

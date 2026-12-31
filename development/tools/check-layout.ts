@@ -8,7 +8,7 @@ const ROOT               = resolve(import.meta.dir, "../..");
 const RUNTIME_ROLES      = new Set(["contracts", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
 const CODE_CATEGORIES    = new Set(["imports", "declarations", "functions", "calls", "control-flow", "expressions", "members", "collections"]);
 const LANGUAGE_STAGES    = new Set(["02_parse", "03_detect", "04_plan", "06_verify"]);
-const ADAPTER_CATEGORIES = new Map(PUBLIC_LANGUAGES.map(language => [language, new Set(language === "typescript" || language === "python" ? LANGUAGE_STAGES : [])]));
+const ADAPTER_CATEGORIES = new Map(PUBLIC_LANGUAGES.map(language => [language, new Set(language === "typescript" || language === "python" || language === "java" ? LANGUAGE_STAGES : [])]));
 const PIPELINE_MODULES   = ["01_load.ts", "02_parse.ts", "03_detect.ts", "04_plan.ts", "05_approve.ts", "06_verify.ts", "07_apply.ts", "08_report.ts", "languages.ts", "run.ts", "options.ts"];
 const NUMBERED_FOLDERS: ReadonlyMap<string, readonly [number, number]> = new Map([
 	["typescript", [0, 10]],
@@ -197,7 +197,7 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 		if ((folder === "json" || folder === "yaml") && entry.name === "02_parse.ts") continue;
 		if (folder === "css" && entry.name === "04_plan.ts") continue;
 		if (folder === "python/02_parse" && entry.name === "analyze.py") continue;
-		if (adapter && stage && LANGUAGE_STAGES.has(stage) && (adapter === "typescript" || adapter === "python") && !nested && (!category || (stage === "03_detect" && CODE_CATEGORIES.has(category)))) {
+		if (adapter && stage && ADAPTER_CATEGORIES.get(adapter as typeof PUBLIC_LANGUAGES[number])?.has(stage) && !nested && (!category || (stage === "03_detect" && CODE_CATEGORIES.has(category)))) {
 			if (!named) failures.push(`${label}: expected a named .ts check module`);
 		} else failures.push(`${label}: expected adapter.ts at the adapter root or a named language implementation`);
 	}

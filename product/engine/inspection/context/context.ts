@@ -95,6 +95,7 @@ function runtimeInputs(): InspectionIdentityInputs {
 				"engine/operations",
 				"engine/rules",
 				"packages/cli",
+				dirname(require.resolve("java-parser")),
 			].map(area => resolve(dirname(engineModule), "../../..", area)),
 		} : {}),
 	};

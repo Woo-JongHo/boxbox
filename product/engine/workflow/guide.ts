@@ -4,6 +4,7 @@ import      {
               authoringGuide       ,
               columnSetGuide       ,
               cssColumnSetGuide    ,
+              javaColumnSetGuide   ,
               pythonColumnSetGuide
                                      } from "@/engine/rules/registry/authoring-guide.ts"                              ;
 import      { resolveConfig           } from "@/engine/operations/config.ts"                                   ;
@@ -42,6 +43,7 @@ export async function guideFile(parsed: FileWorkflowRequest, root: string) {
 		)
 			: parsed.language === "python" ? pythonColumnSetGuide(approvedKeys)
 			: parsed.language === "css" ? cssColumnSetGuide(approvedKeys)
+			: parsed.language === "java" ? javaColumnSetGuide(approvedKeys)
 			: { columnSets: [], axisNotes: {} };
 		const output = {
 			schemaVersion: 1, tool: "boxbox", command: "guide", basis: "authoring" as const, ok: advice.rules.length > 0,

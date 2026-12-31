@@ -33,6 +33,21 @@ For Check, stop after step 1 and report the findings. Continue only for an autho
    missing coverage alongside the remaining `misaligned` count. Zero detected groups
    or zero misalignment does not prove that unsupported code follows the requested style. Report only validations actually run.
 
+## Java declarations and statements
+
+For `.java`, Check uses `java-parser` to group at least three consecutive rows with the same owner, context and
+indentation. Each row must occupy its own line. Comments break groups. The prefix after indentation and before
+the alignment gap must be printable ASCII.
+
+- `equals` aligns `=` in initialized fields, initialized locals, named annotation arguments or simple assignments.
+- `name` aligns method or constructor parameter names, record component names or names in simple method signatures.
+- `open-paren` aligns `(` in enum constants with arguments, call statements or fluent chain steps.
+- `arrow` aligns `->` in switch rules.
+
+Report each context separately. Align changes only horizontal whitespace before the indicated token. The minimum
+gap is zero spaces before `(` and one space elsewhere. Require project approval for the exact context, kind and
+axis. The default preset contains no Java rule.
+
 ## JSON, YAML and CSS coverage
 
 - Structured Check accepts `.json`, `.yaml` and `.yml`. It considers only runs of at least three adjacent,

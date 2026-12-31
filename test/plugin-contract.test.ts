@@ -15,7 +15,7 @@ import      {
 const ROOT                    = resolve(import.meta.dir, "..");
 const read                    = (path: string): string => readFileSync(resolve(ROOT, path), "utf8");
 const parseJson               = (path: string): Record<string, unknown> => JSON.parse(read(path)) as Record<string, unknown>;
-const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, JSON, YAML, and CSS";
+const LANGUAGE_DISCOVERY_TEXT = "TypeScript, Python, Java, JSON, YAML, and CSS";
 
 describe("plugin distribution contract", () => {
 	test("marketplace version stamping preserves authored JSON layout and unrelated content", () => {
@@ -97,7 +97,7 @@ describe("plugin distribution contract", () => {
 			String((parseJson(".claude-plugin/marketplace.json").plugins as Array<Record<string, unknown>>)[0]!.description),
 			read("plugin/skills/boxbox/SKILL.md").split("---", 3)[1] ?? "",
 		];
-		for (const description of published) for (const language of ["TypeScript", "Python", "JSON", "YAML", "CSS"]) expect(description).toContain(language);
+		for (const description of published) for (const language of ["TypeScript", "Python", "Java", "JSON", "YAML", "CSS"]) expect(description).toContain(language);
 	});
 
 	test("first use separates default alignment, session diagnosis and usage reports", () => {

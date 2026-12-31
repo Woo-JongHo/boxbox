@@ -107,7 +107,7 @@ function regularSource(root: string, file: string): string | null {
 function protectedFingerprint(text: string, file: string): string | null {
 	try {
 		const extension   = extname(file).toLowerCase()                             ;
-		if (extension === ".tsx") return null;
+		if (extension === ".tsx" || extension === ".java") return null;
 		const indentation = text.split("\n").map(line => /^[ \t]*/u.exec(line)![0]) ;
 		let tokens: unknown                                                         ;
 		if (extension === ".py") return null;

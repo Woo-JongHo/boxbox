@@ -98,10 +98,10 @@ describe("project target selection", () => {
 
 	test("recognizes the same public extensions as the single-file CLI", () => {
 		const root = workspace();
-		for (const extension of [".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml", ".css"]) file(root, `src/input${extension}`);
+		for (const extension of [".ts", ".tsx", ".mts", ".cts", ".py", ".json", ".yaml", ".yml", ".css", ".java"]) file(root, `src/input${extension}`);
 
 		expect(selectProjectTargets(root, ["src"]).map(target => target.language)).toEqual([
-			"css", "typescript", "json", "typescript", "python", "typescript", "typescript", "yaml", "yaml",
+			"css", "typescript", "java", "json", "typescript", "python", "typescript", "typescript", "yaml", "yaml",
 		]);
 	});
 

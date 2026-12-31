@@ -25,6 +25,7 @@ const LANGUAGES: readonly (readonly [RegExp, string])[] = [
 	[/\.[cm]?ts$/u, "typescript"],
 	[/\.py$/u     , "python"    ],
 	[/\.css$/u    , "css"       ],
+	[/\.java$/u   , "java"      ],
 ];
 
 /** Whether the hook should look at it: a write tool, a first-scope language, and not a .d.ts file or a file inside .boxbox. */

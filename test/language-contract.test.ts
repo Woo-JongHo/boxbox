@@ -22,6 +22,7 @@ const fixtures = {
 	json       : { extension: "json", source: '{\n  "a": 1,\n  "longer": 22,\n  "mid": 333\n}\n', aligned: '{\n  "a"     : 1,\n  "longer": 22,\n  "mid"   : 333\n}\n', invalid: '{"a": 1,}\n', key: "v1|json|object|mapping|key-colon>value", kind: "mapping", startLine: 2, approved: false }                                             ,
 	yaml       : { extension: "yaml", source: "a: 1\nlonger: 22\nmid: 333\n", aligned: "a     : 1\nlonger: 22\nmid   : 333\n", invalid: "a: one\na: two\n", key: "v1|yaml|block-map|mapping|key-colon>value", kind: "mapping", startLine: 1, approved: false }                                                                             ,
 	css        : { extension: "css", source: ".a {\n  color: red;\n  background: blue;\n  display: block;\n}\n", aligned: ".a {\n  color      : red;\n  background : blue;\n  display    : block;\n}\n", invalid: ".a { color: red;\n", key: "v1|css|rule|css-declaration|colon", kind: "css-declaration", startLine: 2, approved: false } ,
+	java       : { extension: "java", source: "class A {\n  int a=1;\n  int longer=22;\n  int mid=333;\n}\n", aligned: "class A {\n  int a      =1;\n  int longer =22;\n  int mid    =333;\n}\n", invalid: "class A { int a = ; }", key: "v1|java|field|java-declaration|equals", kind: "java-declaration", startLine: 2, approved: false } ,
 } satisfies Record<PublicLanguage, Fixture>;
 
 function fixtureFor(language: string, available: Readonly<Record<string, Fixture>> = fixtures): Fixture {

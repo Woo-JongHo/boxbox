@@ -2,7 +2,7 @@
 	"name"       : "boxbox",
 	"displayName": "BoxBox",
 	"version"    : "@BOXBOX_VERSION@",
-	"description": "Check TypeScript, Python, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
+	"description": "Check TypeScript, Python, Java, JSON, YAML and CSS. Write and refactor TypeScript and Python. Default alignment covers selected TypeScript declarations and Python assignments.",
 	"author": {
 		"name": "Woo-JongHo"
 	},
@@ -10,6 +10,7 @@
 		"readability",
 		"typescript",
 		"python",
+		"java",
 		"code-style",
 		"align",
 		"json",

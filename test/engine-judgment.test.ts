@@ -128,6 +128,22 @@ describe("CLI", () => {
 		expect(python.value.axisNotes                                                                                                   ).toHaveProperty ("name"                                                                                                                          ) ;
 	});
 
+	test("Java guide exposes all supported columns without granting a default write", () => {
+		const java = invoke(workspace(), ["guide", "--file", "Demo.java", "--language", "java", "--authoring", "--json"]);
+		expect(java.value).toMatchObject({ language: "java", writeAuthorized: false });
+		expect(java.value.columnSets).toEqual([
+			["java-declaration", "equals"],
+			["java-parameter", "name"],
+			["java-component", "name"],
+			["java-annotation", "equals"],
+			["java-enum", "open-paren"],
+			["java-call", "open-paren"],
+			["java-switch", "arrow"],
+			["java-assignment", "equals"],
+			["java-method", "name"],
+		].map(([kind, axis]) => ({ kind, columns: [axis], approved: false, approvedKeys: [] })));
+	});
+
 	test("check --expect-axis reports coverage and does not change the exit status", () => {
 		const root = workspace();
 		writeFileSync(join(root, "calls.ts"), "const short = make(1);\nconst muchLonger = make(22);\nconst middle = make(333);\n");

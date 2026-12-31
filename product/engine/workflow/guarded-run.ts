@@ -29,7 +29,7 @@ import type { FileResult             } from "@/engine/contracts/file-result.ts" 
 import      { acquireProcessLock     } from "@/engine/changes/process-lock.ts"                  ;
 
 const excluded = new Set([".git", ".boxbox", "node_modules", ".venv", "venv", "__pycache__", "dist", "build"]);
-const code     = new Set([...sessionExtensions, ".js", ".jsx", ".mjs", ".cjs", ".java", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".swift", ".kt", ".yaml", ".yml", ".sh"]);
+const code     = new Set([...sessionExtensions, ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs", ".c", ".h", ".cpp", ".hpp", ".swift", ".kt", ".yaml", ".yml", ".sh"]);
 
 export type Snapshot   = Record<string, string>                              ;
 export type Inspection = (root: string, file: string) => Promise<FileResult> ;

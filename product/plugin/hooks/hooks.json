@@ -1,5 +1,5 @@
 {
-	"description": "boxbox: inspects TypeScript, Python, JSON, YAML, and CSS changes in target projects around matched file-edit and shell tools. During authoring, Auto may align horizontal whitespace in approved groups changed by a direct edit and recheck the result. Auto only inspects when a formatter is detected. Explicit align mode covers the edited file. Quiet, Check and Stop never change source. Receipts stay in host plugin data; mode and update-cache state use user configuration. SessionStart may check GitHub tags once per day; BOXBOX_UPDATE_CHECK=0 disables that probe.",
+	"description": "boxbox: inspects TypeScript, Python, Java, JSON, YAML, and CSS changes in target projects around matched file-edit and shell tools. During authoring, Auto may align horizontal whitespace in approved groups changed by a direct edit and recheck the result. Auto only inspects when a formatter is detected. Explicit align mode covers the edited file. Quiet, Check and Stop never change source. Receipts stay in host plugin data; mode and update-cache state use user configuration. SessionStart may check GitHub tags once per day; BOXBOX_UPDATE_CHECK=0 disables that probe.",
 	"hooks": {
 		"SessionStart": [
 			{ "hooks": [ { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}\"/scripts/boxbox hook session --dynamic", "timeout": 120 } ] }

@@ -353,22 +353,23 @@ test("project-local plugin data excludes only BoxBox's owned receipt namespace",
 	expect(unrelatedChecked.map(entry => entry.file)).toContain("plugin-data/hooks/unrelated-project/receipt.json");
 }, 60_000);
 
-test("hooks inspect all four supported language boundaries without changing source bytes", () => {
+test("hooks inspect all five session languages without changing source bytes", () => {
 	const root = project();
-	hook(root, "session", { session_id: "four-languages" });
+	hook(root, "session", { session_id: "five-languages" });
 	const sources = new Map([
 		["sample.ts"  , "const a = 1;\nconst longer = 22;\nconst mid = 333;\n"],
 		["sample.py"  , "a = 1\nlonger = 22\nmid = 333\n"],
 		["sample.json", "{\n  \"a\": 1,\n  \"longer\": 22,\n  \"mid\": 333\n}\n"],
+		["Sample.java", "class Sample {\n  int a=1;\n  int longer=22;\n  int mid=333;\n}\n"],
 		["sample.yaml", "a: 1\nlonger: 22\nmid: 333\n"],
 	]);
 	for (const [file, source] of sources) writeFileSync(join(root, file), source);
 
-	hook(root, "post", { session_id: "four-languages", tool_name: "Write" });
-	const receipt = latestReceipt(root, "four-languages") ;
+	hook(root, "post", { session_id: "five-languages", tool_name: "Write" });
+	const receipt = latestReceipt(root, "five-languages") ;
 	const checked = receipt.checked                       ;
-	expect(checked.map(item => item.result.language).sort()).toEqual(["json", "python", "typescript", "yaml"]);
-	expect(receipt.coverage).toMatchObject({ changedFiles: 4, checkedFiles: 4, unsupportedFiles: 0 });
+	expect(checked.map(item => item.result.language).sort()).toEqual(["java", "json", "python", "typescript", "yaml"]);
+	expect(receipt.coverage).toMatchObject({ changedFiles: 5, checkedFiles: 5, unsupportedFiles: 0 });
 	for (const [file, source] of sources) expect(readFileSync(join(root, file), "utf8")).toBe(source);
 }, 60_000);
 

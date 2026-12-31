@@ -314,6 +314,7 @@ test.each([
 	["table.py", "python", "table", "a=1\nlonger=2\nmid=3\n"],
 	["table.json", "json", "mapping", '{\n  "a": 1,\n  "longer": 2,\n  "mid": 3\n}\n'],
 	["table.yaml", "yaml", "mapping", "a: 1\nlonger: 2\nmid: 3\n"],
+	["Table.java", "java", "java-declaration", "class Table {\n  int a=1;\n  int longer=2;\n  int mid=3;\n}\n"],
 	["table.css", "css", "css-declaration", "a {\n  color: red;\n  width: 1px;\n  background: green;\n}\n"],
 ] as const)("the public source Check returns a structured alignment diagnosis for %s", async (file, language, kind, source) => {
 	const root    = workspace()                   ;

@@ -1,6 +1,6 @@
 import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts";
 
-export const PUBLIC_LANGUAGES = ["typescript", "python", "json", "yaml", "css"] as const;
+export const PUBLIC_LANGUAGES = ["typescript", "python", "json", "yaml", "css", "java"] as const;
 
 export type PublicLanguage = typeof PUBLIC_LANGUAGES[number];
 

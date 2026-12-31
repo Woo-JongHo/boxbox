@@ -8,6 +8,7 @@ import      { pythonAdapter        } from "@/engine/languages/python/adapter.ts"
 import      { jsonAdapter          } from "@/engine/languages/json/adapter.ts"             ;
 import      { yamlAdapter          } from "@/engine/languages/yaml/adapter.ts"             ;
 import      { cssAdapter           } from "@/engine/languages/css/adapter.ts"              ;
+import      { javaAdapter          } from "@/engine/languages/java/adapter.ts"             ;
 
 interface Adapter extends LanguageAdapter {
 	writeStage(root: string, file: string, display: string, before: string, analysis: Analysis): void | Promise<void>;
@@ -37,4 +38,5 @@ export const adapters: Readonly<Record<PublicLanguage, Adapter>> = {
 	json       : documentWriter(jsonAdapter)                                ,
 	yaml       : documentWriter(yamlAdapter)                                ,
 	css        : documentWriter(cssAdapter)                                 ,
+	java       : documentWriter(javaAdapter)                                ,
 };
