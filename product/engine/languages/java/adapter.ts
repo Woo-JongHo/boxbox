@@ -1,6 +1,6 @@
 /** @file Connect Java inspection to the shared document pipeline. */
 
-import      { documentAdapter            } from "@/engine/inspection/planning/document.ts"          ;
+import      { documentAdapter            } from "@/engine/languages/shared/document.ts"             ;
 import      { JAVA_TOOL, javaDiagnostics } from "@/engine/languages/java/02_parse/source.ts"        ;
 import      { analyzeJava                } from "@/engine/languages/java/04_plan/alignment.ts"      ;
 import      { preservesJava              } from "@/engine/languages/java/06_verify/preservation.ts" ;

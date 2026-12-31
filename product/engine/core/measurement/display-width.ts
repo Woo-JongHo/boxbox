@@ -1,6 +1,9 @@
+/** @file Measure display columns independently of source offsets and encodings. */
+
 /** Hangul, Han and Kana. Terminals and editors render them at different widths, so no column may be placed after them. */
 const WIDE = /[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 
+/** True when the default policy cannot safely place a later column. */
 export function hasWideCharacters(value: string): boolean {
 	return WIDE.test(value);
 }
@@ -12,6 +15,7 @@ export function hasWideCharacters(value: string): boolean {
  */
 const AMBIGUOUS = /[\p{M}\p{Extended_Pictographic}\u1160-\u11FF\uD7B0-\uD7FF\u200B-\u200F\u202A-\u202E\u2060-\u206F\u2E80-\u303F\u3200-\u33FF\uFE10-\uFE6F\uFF00-\uFFEF]/u;
 
+/** True when the East Asian width policy cannot safely place a later column. */
 export function hasAmbiguousWidth(value: string): boolean {
 	return AMBIGUOUS.test(value);
 }

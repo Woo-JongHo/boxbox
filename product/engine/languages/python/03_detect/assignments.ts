@@ -1,4 +1,4 @@
-import type { PythonRow        } from "@/engine/languages/python/02_parse/types.ts"  ;
+import type { PythonRow        } from "@/engine/languages/python/02_parse/types.ts" ;
 import      {
               GAP            ,
               INDENT         ,
@@ -8,7 +8,7 @@ import      {
               isAnnotation   ,
               slotAt
                                } from "@/engine/languages/python/03_detect/rows.ts" ;
-import type { RowProfile, Slot } from "@/engine/inspection/planning/table-engine.ts" ;
+import type { RowProfile, Slot } from "@/engine/contracts/plan.ts"                  ;
 
 const ANNOTATED = new RegExp(`^${INDENT}${NAME}${GAP}:${GAP}${TYPE}${GAP}=${GAP}${VALUE}${GAP}$`, "du");
 

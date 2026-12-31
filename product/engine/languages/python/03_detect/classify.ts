@@ -24,7 +24,7 @@
  * Its distinct assignment-value axis never inherits approval for the detailed value axis.
  * Refusal is safe; misrecognition is dangerous.
  */
-import type { RowProfile, Slot                   } from "@/engine/inspection/planning/table-engine.ts" ;
+import type { RowProfile, Slot                   } from "@/engine/contracts/plan.ts"                   ;
 import      { assignedCallProfile, bundleProfile } from "@/engine/languages/python/03_detect/calls.ts" ;
 import      { annotatedAssignmentProfile, assignmentProfile } from "@/engine/languages/python/03_detect/assignments.ts" ;
 import      {

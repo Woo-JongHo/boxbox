@@ -1,0 +1,30 @@
+/** @file Check physical layout and language-specific token preservation together. */
+import      { PipelineSafetyError } from "@/engine/results/recovery.ts"   ;
+import type { PreservationCheck   } from "@/engine/contracts/language.ts" ;
+
+/** Align changes only spaces and tabs between existing tokens, never the file's physical layout. */
+export function verifyAlignment(before: Buffer, after: Buffer, verify: PreservationCheck): void {
+	const original  = before.toString("utf8");
+	const candidate = after.toString("utf8");
+	const refuse    = (): never => { throw new PipelineSafetyError("alignment-only refusal: candidate changes more than horizontal whitespace between tokens"); };
+
+	// Decoding invalid UTF-8 must not hide a byte change behind replacement characters.
+	if (!Buffer.from(original).equals(before) || !Buffer.from(candidate).equals(after)) refuse();
+	const left  = original.split (/(\r\n|[\r\n\u2028\u2029])/u) ;
+	const right = candidate.split(/(\r\n|[\r\n\u2028\u2029])/u) ;
+
+	if (left.length !== right.length) refuse();
+	for (let index = 0; index < left.length; index += 1) {
+		const source = left[index]!  ;
+		const output = right[index]! ;
+		if (index % 2 === 1) {
+			if (source !== output) refuse();
+			continue;
+		}
+		if (source.replace(/[ \t]/gu, "") !== output.replace(/[ \t]/gu, "")) refuse();
+		if (source.match(/^\uFEFF?[ \t]*/u)![0] !== output.match(/^\uFEFF?[ \t]*/u)![0]) refuse();
+		if (source.match(/[ \t]*$/u)![0] !== output.match(/[ \t]*$/u)![0]) refuse();
+	}
+	// The layout check cannot distinguish code gaps from spaces inside strings, regexes or comments.
+	if (!verify(original, candidate)) refuse();
+}

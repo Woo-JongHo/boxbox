@@ -2,6 +2,9 @@ import      { readFileSync, realpathSync } from "node:fs"                       
 import      { relative, resolve          } from "node:path"                           ;
 import      { escapesRoot                } from "@/engine/rules/registry/registry.ts" ;
 import      { PipelineSafetyError        } from "@/engine/results/recovery.ts"        ;
+import      { decodeUtf8                 } from "@/engine/verification/source.ts"     ;
+
+export { decodeUtf8 };
 
 export function targetOf(root: string, file: string): { readonly absolute: string; readonly display: string } {
 	const absoluteRoot = realpathSync(resolve(root));
@@ -15,10 +18,4 @@ export function targetOf(root: string, file: string): { readonly absolute: strin
 
 export function readUtf8(file: string): string {
 	return decodeUtf8(readFileSync(file));
-}
-
-export function decodeUtf8(raw: Buffer, message = "input is not valid UTF-8"): string {
-	const text = raw.toString("utf8") ;
-	if (!Buffer.from(text, "utf8").equals(raw)) throw new PipelineSafetyError(message);
-	return text;
 }

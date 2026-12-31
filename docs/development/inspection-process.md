@@ -138,7 +138,8 @@ and contents, mode, effective project roots with their config and approval proof
 parser and environment. The TypeScript parser records the filesystem values it actually observes.
 The hook checks these dependencies and the context again before publishing a result. A valid hit preserves
 the existing cache entry. An uncertain fingerprint, corrupt entry or unavailable parser triggers inspection.
-Python files receive a fresh inspection. Stop freshly inspects all supported session changes and never writes
+Python and Java files receive a fresh inspection. Source execution includes host, core and verification
+modules in the cache identity. Bundled installations fingerprint the built engine. Stop freshly inspects all supported session changes and never writes
 source. Receipt sidecars ending in `.json.inspection` record fresh inspections, cache hits, misses and elapsed
 inspection time. The receipt's checked-file count includes reused results.
 

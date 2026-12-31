@@ -87,6 +87,9 @@ function runtimeInputs(): InspectionIdentityInputs {
 			yaml: dirname(require.resolve("yaml/package.json")),
 			entryModules: [
 				"engine/contracts",
+				"engine/core",
+				"engine/verification",
+				"host",
 				"engine/languages",
 				"engine/pipeline",
 				"engine/workflow",

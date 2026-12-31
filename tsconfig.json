@@ -19,6 +19,7 @@
 	"include": [
 		"product/**/*.ts",
 		"test/**/*.ts",
+		"development/benchmarks/**/*.ts",
 		"development/harness/**/*.ts",
 		"development/tools/**/*.ts"
 	],

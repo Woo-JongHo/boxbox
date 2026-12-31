@@ -2,9 +2,9 @@ import      {
               displayWidth          ,
               hasAmbiguousWidth     ,
               hasWideCharacters
-                                      } from "@/engine/inspection/measurement/display-width.ts" ;
-import      { summarize               } from "@/engine/contracts/file-result.ts"                ;
-import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"                ;
+                                      } from "@/engine/core/measurement/display-width.ts" ;
+import      { summarize               } from "@/engine/contracts/file-result.ts"   ;
+import type { FileResult, ResultGroup } from "@/engine/contracts/file-result.ts"   ;
 
 import type {
               StructuredLanguage    ,
@@ -12,8 +12,8 @@ import type {
               Row                   ,
               StructuredRefusal
                                       } from "@/engine/contracts/mapping.ts"                    ;
-import      { parseJson               } from "@/engine/languages/json/02_parse.ts"              ;
-import      { parseYaml               } from "@/engine/languages/yaml/02_parse.ts"              ;
+import      { parseJson               } from "@/engine/languages/json/02_parse.ts" ;
+import      { parseYaml               } from "@/engine/languages/yaml/02_parse.ts" ;
 export type { StructuredLanguage, StructuredRefusal } from "@/engine/contracts/mapping.ts";
 
 interface Run {

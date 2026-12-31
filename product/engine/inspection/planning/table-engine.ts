@@ -12,36 +12,25 @@
  * 4. The candidate output is compared with the source by changedLines (preservation.ts). A table whose edits change
  *    anything but horizontal whitespace between tokens is refused as a whole and reported in `refused`.
  */
-import      { changedLines                    } from "@/engine/changes/preservation/preservation.ts"    ;
+import      { changedLines                                } from "@/engine/changes/preservation/preservation.ts" ;
 import      {
               displayWidth                  ,
-              displayWidthAt                ,
               hasAmbiguousWidth             ,
               hasWideCharacters
-                                              } from "@/engine/inspection/measurement/display-width.ts" ;
-import      { maskSource                      } from "@/engine/inspection/grouping/code-text.ts"        ;
-import type { CodeSyntax                      } from "@/engine/inspection/grouping/code-text.ts"        ;
-import type { AssignmentCoverage, ResultGroup } from "@/engine/contracts/file-result.ts"                ;
+                                              } from "@/engine/core/measurement/display-width.ts" ;
+import      { maskSource                                  } from "@/engine/inspection/grouping/code-text.ts"     ;
+import type { CodeSyntax                                  } from "@/engine/inspection/grouping/code-text.ts"     ;
+import type { AssignmentCoverage, ResultGroup             } from "@/engine/contracts/file-result.ts"             ;
+
+import type { AcceptedRow, LeadingColumns, PlanPolicy, RowProfile         } from "@/engine/contracts/plan.ts"                    ;
+import      { contiguousRuns, longestProfile, signatureOf } from "@/engine/core/grouping/runs.ts"                ;
+import      { columnWidths, planRun                       } from "@/engine/core/planning/plan-run.ts"            ;
+import      { rebuildCode                                 } from "@/engine/core/rendering/line.ts"               ;
+
+export type { AcceptedRow, LeadingColumns, RowProfile, Slot } from "@/engine/contracts/plan.ts";
 
 /** Re-exported so profilers can import CodeSyntax directly from table-engine. */
 export type { CodeSyntax };
-
-export interface Slot {
-	/** Cell role, defined per language by the profiler (name, type, value, colon, equal, semicolon, comma, ...). */
-	readonly axis      : string;
-	/** Cell content sliced verbatim from the source (no surrounding spaces). */
-	readonly text      : string;
-	/** The actual gap before this cell in the source. Used only for lossless verification; reassembly uses the canonical gap. */
-	readonly gapBefore : string;
-}
-
-export interface RowProfile {
-	/** This terminal may be absent only when both profiles declare it. Omit this property for strict terminal matching. */
-	readonly optionalTerminalAxis?: string;
-
-	readonly indent : string;
-	readonly slots  : readonly Slot[];
-}
 
 /** A source-confirmed row and an internal region identity; the identity never enters approval keys. */
 export interface PreparedRow {
@@ -84,16 +73,12 @@ export interface PreparedSource {
 	sharesLeadingColumns?(index: number, code: string): boolean;
 }
 
-export interface LineProfiler {
+export interface LineProfiler extends PlanPolicy {
 	/** Prepare one source document; absent for legacy profilers. */
 	prepareSource?(source: string): PreparedSource;
 	planLeadingColumns?(tables: readonly AcceptedRow[][], projections: readonly AcceptedRow[], minimumRows: number): LeadingColumns;
 	readonly language: string;
 	readonly syntax: CodeSyntax;
-	/** Cells on these axes are right-padded to the column width (compared columns). */
-	readonly columnAxes: readonly string[];
-	/** Canonical gap per axis used for reassembly. Axes not listed use " ". */
-	readonly canonicalGaps: Readonly<Record<string, string>>;
 	/** Returns the decomposition if the line is a table row, otherwise null. code is the source with the trailing comment cut; masked is the mask at the same coordinates. */
 	profile(code: string, masked: string): RowProfile | null;
 	/**
@@ -179,43 +164,6 @@ export interface PlannedMeasurement {
 	readonly reason?: string;
 }
 
-const canonicalGap = (aligner: LineProfiler, axis: string): string => aligner.canonicalGaps[axis] ?? " ";
-
-function signatureOf(profile: RowProfile): string {
-	return `${profile.indent}|${profile.slots.map(slot => slot.axis).join(">")}`;
-}
-
-function rebuildCode(aligner: LineProfiler, profile: RowProfile, widths: readonly number[] | null): string {
-	const parts: string[] = [profile.indent]             ;
-	const lastIndex       = profile.slots.length - 1     ;
-	let column            = displayWidth(profile.indent) ;
-	profile.slots.forEach((slot, position) => {
-		if (position > 0) {
-			const gap = canonicalGap(aligner, slot.axis);
-			parts.push(gap);
-			column += displayWidthAt(gap, column);
-		}
-		const width = displayWidthAt(slot.text, column);
-		// The last cell of a row has nothing after it to align, so it is not padded — never create trailing whitespace.
-		if (widths !== null && aligner.columnAxes.includes(slot.axis) && position !== lastIndex) {
-			const pad = widths[position] - width;
-			parts.push(pad > 0 ? slot.text + " ".repeat(pad) : slot.text);
-			column += Math.max(0, pad);
-		} else {
-			parts.push(slot.text);
-		}
-		column += width;
-	});
-	return parts.join("");
-}
-
-export interface AcceptedRow {
-	readonly index   : number        ;
-	readonly profile : RowProfile    ;
-	readonly comment : string | null ;
-	readonly region  : string | null ;
-}
-
 /** Both primary and projected rows must reconstruct the same original code with whitespace-only gaps. */
 function losslessProfile(profile: RowProfile, code: string): boolean {
 	return   /^[ \t]*$/u.test(profile.indent)
@@ -223,114 +171,11 @@ function losslessProfile(profile: RowProfile, code: string): boolean {
           && profile.indent + profile.slots.map((slot, position) => position === 0 ? slot.text : slot.gapBefore + slot.text).join("") === code;
 }
 
-/** The row without its terminal cell when that cell's axis is listed as terminal. */
-function withoutTerminal(profile: RowProfile, terminalAxes: readonly string[]): RowProfile {
-	const last = profile.slots.at(-1);
-	return last && terminalAxes.includes(last.axis) ? { indent: profile.indent, slots: profile.slots.slice(0, -1) } : profile;
-}
-
-/** A terminal cell matches on both rows unless both explicitly admit that axis as optional. */
-function prefixRelated(left: RowProfile, right: RowProfile, terminalAxes: readonly string[]): boolean {
-	if (left.indent !== right.indent) return false;
-	const leftEnd  = left.slots.at(-1)?.axis ?? "";
-	const rightEnd = right.slots.at(-1)?.axis ?? "";
-	const terminal = terminalAxes.includes(leftEnd) || terminalAxes.includes(rightEnd);
-	if (terminal && leftEnd !== rightEnd) {
-		const optional = left.optionalTerminalAxis;
-		if (optional === undefined || optional !== right.optionalTerminalAxis) return false;
-		if (!terminalAxes.includes(optional)                                 ) return false;
-		if (leftEnd !== optional && rightEnd !== optional                    ) return false;
-		if (terminalAxes.includes(leftEnd) && terminalAxes.includes(rightEnd)) return false;
-	}
-	const bodies         = [withoutTerminal(left, terminalAxes), withoutTerminal(right, terminalAxes)] ;
-	const [short, long]  = bodies[0].slots.length <= bodies[1].slots.length ? bodies : [bodies[1], bodies[0]] ;
-	return short.slots.every((slot, position) => slot.axis === long.slots[position].axis);
-}
-
-/** True when only transparent marker lines sit between two rows. */
-function adjacent(previous: AcceptedRow, next: AcceptedRow, transparent: ReadonlyMap<number, string | null>): boolean {
-	for (let index = previous.index + 1; index < next.index; index += 1) if (!transparent.has(index) || transparent.get(index) !== previous.region) return false;
-	return true;
-}
-
-/** The row with the most slots; a prefix run is judged and reported by it. */
-function longestProfile(run: readonly AcceptedRow[]): RowProfile {
-	return run.reduce((longest, row) => row.profile.slots.length > longest.slots.length ? row.profile : longest, run[0].profile);
-}
-
-function contiguousRuns(rows: readonly AcceptedRow[], prefixRuns: boolean, terminalAxes: readonly string[], transparent: ReadonlyMap<number, string | null>): AcceptedRow[][] {
-	const runs  : AcceptedRow[][] = [] ;
-	let current : AcceptedRow[]   = [] ;
-	const flush = (): void => {
-		if (current.length >= 2) runs.push(current);
-		current = [];
-	};
-
-	for (const row of rows) {
-		const previous   = current.at(-1);
-		const contiguous = !previous || adjacent(previous, row, transparent) && previous.region === row.region;
-		const sameShape  = previous && (prefixRuns
-			? prefixRelated(longestProfile(current), row.profile, terminalAxes)
-			: signatureOf(previous.profile) === signatureOf(row.profile));
-		if (contiguous && sameShape) current.push(row);
-		else { flush(); current = [row]; }
-	}
-	flush();
-
-	return runs;
-}
-
-/**
- * Rebuilds a run's code. Rows of one length align cell by cell. A prefix run whose rows all end with the same terminal
- * cell aligns without it and places it in its own column after the longest row (the canonical gap attaches it there).
- */
-function alignRun(aligner: LineProfiler, run: readonly AcceptedRow[], terminalAxes: readonly string[], measure: readonly AcceptedRow[] = run): string[] {
-	const lengths  = new Set(run.map(row => row.profile.slots.length));
-	const terminal = run[0].profile.slots.at(-1)?.axis ?? "";
-	const shared   = terminalAxes.includes(terminal) && run.every(row => row.profile.slots.at(-1)?.axis === terminal);
-	if (lengths.size === 1 || !shared) {
-		const widths = columnWidths(aligner, measure);
-		return run.map(row => rebuildCode(aligner, row.profile, widths));
-	}
-	const strip    = (row: AcceptedRow): AcceptedRow => ({ ...row, profile: withoutTerminal(row.profile, terminalAxes) });
-	const widths   = columnWidths(aligner, measure.map(strip));
-	const codes    = run.map     (row => rebuildCode(aligner, strip(row).profile, widths));
-	const measured = measure.map (row => displayWidth(rebuildCode(aligner, strip(row).profile, widths)));
-	const column   = Math.max    (...measured);
-	return codes.map((code, position) => {
-		const cell = run[position].profile.slots.at(-1)!;
-		return code + " ".repeat(column - displayWidth(code)) + canonicalGap(aligner, cell.axis) + cell.text;
-	});
-}
-
 /** A row's cells before its last one, and every cell when a trailing comment follows, decide later columns. */
 function columnsFollowWideText(row: AcceptedRow, policy: AlignOptions["wideCharacters"]): boolean {
 	const last    = row.profile.slots.length - 1;
 	const refuses = policy === "east-asian-width" ? hasAmbiguousWidth : hasWideCharacters;
 	return row.profile.slots.some((slot, position) => (position < last || row.comment !== null) && refuses(slot.text));
-}
-
-/** A column is as wide as its longest cell among rows that continue past it; a row's last cell is never padded. */
-function columnWidths(aligner: LineProfiler, run: readonly AcceptedRow[]): number[] {
-	const columns = run.map(row => displayWidth(row.profile.indent));
-	return longestProfile(run).slots.map((_, position) => {
-		const cellWidths = run.map((row, index) => {
-			const slot = row.profile.slots[position];
-			if (!slot) return 0;
-			if (position > 0) columns[index] += displayWidthAt(canonicalGap(aligner, slot.axis), columns[index]);
-			return displayWidthAt(slot.text, columns[index]);
-		});
-		const continuing = run.some(row => position < row.profile.slots.length - 1                                                                ) ;
-		const width      = Math.max(...cellWidths.map((value, index) => continuing && position >= run[index].profile.slots.length - 1 ? 0 : value)) ;
-		run.forEach((row, index) => {
-			const slot = row.profile.slots[position];
-			if (!slot) return;
-			columns[index] += aligner.columnAxes.includes(slot.axis) && position < row.profile.slots.length - 1
-				? Math.max(width, cellWidths[index])
-				: cellWidths[index];
-		});
-		return width;
-	});
 }
 
 /**
@@ -353,15 +198,6 @@ function regionMeasures(runs: readonly AcceptedRow[][], minRows: number, prepare
 		for (const run of family) if (run.length >= minRows) measures.set(run, family.flat());
 	}
 	return measures;
-}
-
-export interface LeadingColumns {
-	/** Extra rows for measuring shared leading columns. */
-	readonly measures : ReadonlyMap<readonly AcceptedRow[], readonly AcceptedRow[]> ;
-	/** Envelope rows outside every table, aligned on the outer projection, with the envelope's leading rows. */
-	readonly leftovers : readonly { readonly rows: readonly AcceptedRow[]; readonly lead: readonly AcceptedRow[] }[] ;
-	/** Rows an envelope owns, so their pair suggestions are not reported twice. */
-	readonly claimed  : ReadonlySet<number>                                         ;
 }
 
 /** Select one owner per row. A primary table remains reserved even if the preservation gate later refuses it. */
@@ -503,8 +339,7 @@ function planSourceRuns(detected: DetectedRuns, aligner: LineProfiler, options: 
 			continue;
 		}
 		const measure      = [...measures.get(run) ?? run, ...envelope?.measures.get(run) ?? []];
-		const widths       = columnWidths(aligner, measure                    );
-		const alignedCodes = alignRun    (aligner, run, terminalAxes, measure );
+		const { widths, alignedCodes } = planRun(aligner, run, terminalAxes, measure);
 		const commentRows  = run.map     (row => row.comment !== null);
 		const commentColumn = Math.max(
 			0,

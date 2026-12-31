@@ -11,7 +11,7 @@ import      {
               writeFileSync                              ,
                                                            } from "node:fs"                              ;
 import      { tmpdir                  } from "node:os"                                 ;
-import      { join, resolve           } from "node:path"                               ;
+import      { dirname, join, resolve  } from "node:path"                               ;
 import      {
               engineStructureViolations                  ,
               containedRelative                          ,
@@ -247,7 +247,7 @@ test("product rules hold data and engine rules own its runtime implementation", 
 	]);
 });
 
-test("the engine owns eight steps, five adapters and dedicated responsibility folders", () => {
+test("the engine owns eight steps, six adapters and dedicated responsibility folders", () => {
 	expect(engineStructureViolations()).toEqual([]);
 	const root = workspace();
 	mkdirSync(join(root, "product/engine/inspection/languages"), { recursive: true });
@@ -333,4 +333,54 @@ test("Python language implementations cannot write source files", () => {
 	mkdirSync(resolve(path, ".."), { recursive: true });
 	writeFileSync(path, 'with open("target.py", "w") as target: target.write("changed")\n');
 	expect(layoutViolations(root)).toEqual(["product/engine/languages/python/02_parse/analyze.py: language implementation writes to the filesystem"]);
+});
+
+test("the pure core has no adapter, host, filesystem or verification dependencies", () => {
+	const root = workspace()                                     ;
+	const core = join     (root, "product/engine/core/planning") ;
+	mkdirSync(core, { recursive: true });
+	for (const file of ["engine/languages/java/adapter.ts", "host/cli/commands.ts", "engine/verification/source.ts"]) {
+		const path = join(root, "product", file);
+		mkdirSync(dirname(path), { recursive: true });
+		writeFileSync(path, "export {};\n");
+		writeFileSync(join(core, "plan.ts"), `import type { Context } from "@/${file}";`);
+		expect(layoutViolations(root)).toEqual([`product/engine/core/planning/plan.ts: core depends on another runtime role: @/${file}`]);
+	}
+	for (const specifier of ["node:fs", "yaml"]) {
+		writeFileSync(join(core, "plan.ts"), `import "${specifier}";`);
+		expect(layoutViolations(root)).toEqual([`product/engine/core/planning/plan.ts: external dependency in core: ${specifier}`]);
+	}
+});
+
+test("host and writer imports cannot enter the engine through shared roles", () => {
+	const root = workspace();
+	for (const folder of ["host/cli", "engine/verification", "engine/changes/writing", "engine/workflow", "engine/languages/shared", "engine/languages/python"]) {
+		mkdirSync(join(root, "product", folder), { recursive: true });
+	}
+	const put = (path: string, source: string) => writeFileSync(join(root, "product", path), source);
+	put("host/cli/commands.ts", "export {};");
+	put("engine/changes/writing/atomic-write.ts", "export {};");
+	put("engine/languages/python/adapter.ts", 'import "@/engine/languages/shared/document.ts";');
+	put("engine/languages/shared/document.ts", 'import "@/engine/languages/python/adapter.ts";');
+	put("engine/workflow/request.ts", 'import "@/host/cli/commands.ts";');
+	put("engine/verification/unsafe.ts", 'import "@/engine/changes/writing/atomic-write.ts";');
+
+	expect(layoutViolations(root).filter(item => !item.startsWith("engine dependency cycle:")).sort()).toEqual([
+		"product/engine/languages/shared/document.ts: language depends on a sibling language: @/engine/languages/python/adapter.ts",
+		"product/engine/verification/unsafe.ts: verification depends on an execution path: @/engine/changes/writing/atomic-write.ts",
+		"product/engine/workflow/request.ts: runtime module depends on an entry adapter: @/host/cli/commands.ts",
+	]);
+});
+
+test("verification may read snapshots but cannot import filesystem writes", () => {
+	const root   = workspace()                                    ;
+	const folder = join     (root, "product/engine/verification") ;
+	const path   = join     (folder, "verify.ts"                ) ;
+	mkdirSync(folder, { recursive: true });
+
+	writeFileSync(path, 'import { readFileSync } from "node:fs";');
+	expect(layoutViolations(root)).toEqual([]);
+
+	writeFileSync(path, 'import { writeFileSync as persist } from "node:fs";');
+	expect(layoutViolations(root)).toEqual(["product/engine/verification/verify.ts: verification writes to the filesystem"]);
 });

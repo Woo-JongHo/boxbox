@@ -1,11 +1,11 @@
-import      { spawnSync         } from "node:child_process"                               ;
-import      { readFileSync      } from "node:fs"                                          ;
-import      { isAbsolute        } from "node:path"                                        ;
-import      { installShim       } from "@/engine/operations/statusline-shim.ts"           ;
-import      { displayWidth      } from "@/engine/inspection/measurement/display-width.ts" ;
-import      { colorEnabled      } from "@/engine/operations/mode.ts"                      ;
-import      { resolveMode       } from "@/engine/operations/mode.ts"                      ;
-import type { Mode              } from "@/engine/operations/mode.ts"                      ;
+import      { spawnSync    } from "node:child_process"                         ;
+import      { readFileSync } from "node:fs"                                    ;
+import      { isAbsolute   } from "node:path"                                  ;
+import      { installShim  } from "@/engine/operations/statusline-shim.ts"     ;
+import      { displayWidth } from "@/engine/core/measurement/display-width.ts" ;
+import      { colorEnabled } from "@/engine/operations/mode.ts"                ;
+import      { resolveMode  } from "@/engine/operations/mode.ts"                ;
+import type { Mode         } from "@/engine/operations/mode.ts"                ;
 import      {
               compareVersions ,
               readUpdateCache

@@ -1,7 +1,7 @@
 /** Compare argument widths and render only the outliers selected by the call layer. */
-import type { Node, SourceFile } from "typescript/unstable/ast"                          ;
-import type { DetectedRow      } from "@/engine/languages/typescript/03_detect/rows.ts"  ;
-import      { displayWidth     } from "@/engine/inspection/measurement/display-width.ts" ;
+import type { Node, SourceFile } from "typescript/unstable/ast"                         ;
+import type { DetectedRow      } from "@/engine/languages/typescript/03_detect/rows.ts" ;
+import      { displayWidth     } from "@/engine/core/measurement/display-width.ts"      ;
 
 /** An argument cell this much wider than the second widest in its column is an outlier (import rule B); the layer is not applied. */
 export const OUTLIER_GAP = 20;

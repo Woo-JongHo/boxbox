@@ -1,4 +1,4 @@
-import { documentAdapter } from "@/engine/inspection/planning/document.ts";
+import { documentAdapter } from "@/engine/languages/shared/document.ts";
 import { analyzeCss, cssDiagnostics, preservesCss } from "@/engine/languages/css/04_plan.ts";
 
 export const cssAdapter = documentAdapter({

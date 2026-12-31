@@ -18,7 +18,7 @@ Java is outside the published 0.3.1 package.
 ## Interface
 
 The [CLI entry point](../../product/packages/cli/entry.ts) routes commands to the
-[command dispatcher](../../product/packages/cli/cli.ts). The [extension map](../../product/engine/contracts/language-metadata.ts)
+[command dispatcher](../../product/host/cli/commands.ts). The [extension map](../../product/engine/contracts/language-metadata.ts)
 selects a language for each target. Check inspects source, Guide resolves writing guidance and Align
 applies approved horizontal spacing. Format can also run a configured formatter. Write and Refactor
 run in the host agent and need their own behavior checks. See [workflow selection](../user/modes.md)
@@ -67,7 +67,9 @@ is configured. Align and Format share the guarded working-copy pipeline.
 
 | Module | Responsibility | Canonical source |
 | --- | --- | --- |
-| CLI | Command arguments, hook input/output, stdout and exit codes | [cli.ts](../../product/packages/cli/cli.ts), [hooks.ts](../../product/packages/cli/hooks.ts) |
+| Host | Command arguments, hook transport, approval MCP, stdout and exit codes | [host/](../../product/host/) |
+| Core | Group membership, column widths and rendered lines | [core/](../../product/engine/core/) |
+| Verification | Syntax, preservation, byte identity and fixed point | [verification/](../../product/engine/verification/) |
 | Connection | SessionStart feedback and optional update notice | [connection.ts](../../product/engine/workflow/connection.ts) |
 | Workflow | Requests, targets, session changes, Check, Guide and approval replies | [workflow/](../../product/engine/workflow/) |
 | Pipeline | Numbered processing steps and the [language registry](../../product/engine/pipeline/languages.ts) | [pipeline/](../../product/engine/pipeline/) |
@@ -82,6 +84,65 @@ is configured. Align and Format share the guarded working-copy pipeline.
 | Advisory pattern catalog | Nine-family design inventory and rebuildable development SQLite index; never runtime approval | [patterns/catalog.json](../../product/rules/patterns/catalog.json), [pattern-catalog.ts](../../development/tools/pattern-catalog.ts) |
 | Distribution | Host templates, launcher and installer | [product/plugin/](../../product/plugin/), [product/installer/](../../product/installer/) |
 | Development | Corpus learning, builds, tests and release evidence | [development/](../../development/) |
+
+## Source tree
+
+```text
+product/
+  packages/cli/               public entry, version and compatibility exports
+  host/
+    cli/                      dispatch, diagnostics and output
+    hooks/                    lifecycle transport
+    mcp/                      approval protocol and workspace resolution
+  engine/
+    contracts/                shared data and interfaces
+    pipeline/                 01_load through 08_report, registry and orchestration
+    languages/
+      typescript/             TypeScript AST and multi-pass planning
+      python/                 CPython analysis and line profiles
+      java/                   context-specific Java token gaps
+      json/  yaml/  css/      document-specific parsers and layouts
+      shared/                 document adapter and original line offsets
+    inspection/               context, source detection, selection and edit assembly
+    core/
+      grouping/runs.ts        contiguous groups, prefixes and terminal membership
+      measurement/            display columns and tab stops
+      planning/plan-run.ts    report widths and aligned lines
+      rendering/line.ts       reconstruction from measured widths
+    verification/             source, preservation, fixed point and freshness
+    changes/writing/          staging, formatters, locks and atomic replacement
+    changes/preservation/     syntax-aware content comparisons
+    workflow/                 requests, session, Guide and review
+    rules/                    registry, proof and conventions
+    operations/               setup, configuration and diagnostics
+    results/                  reports, recovery and feedback
+    tools/                    development commands
+  rules/                      data, references and presets
+  plugin/                     host templates
+  installer/                  distribution and launcher
+```
+
+### Planning boundary
+
+[PlanPolicy and PlanResult](../../product/engine/contracts/plan.ts) describe padding rules and a
+pair of results. Python supplies accepted lines and an ordered list of all measurement peers.
+[planRun](../../product/engine/core/planning/plan-run.ts) measures a column once and uses each
+cell's width to update display positions and build the edited lines. Short rows do not widen an
+earlier column with their last cell. The final column still contributes its width to the report.
+Tab widths depend on the current display column, including preceding gaps and padding.
+
+A later run in a shared region can have earlier measurement peers. If the output rows are not
+the same objects at the start of the measurement list, rendering uses the separately measured
+widths in output order. Unequal rows with a shared terminal token need a separate body plan,
+while the report retains the unstripped widths. The caller still owns comments, line endings,
+minimum rows, wide-character refusals, preservation and the selection of edits.
+[Regression tests](../../test/differential/plan-run.test.ts) exercise the contract.
+The [benchmark](../../development/benchmarks/README.md) measures planning and full CLI checks separately.
+
+This core does not choose parsers or carry credentials, file paths or write callbacks. Java keeps
+its token and context policy. JavaScript string offsets and display columns have different units.
+JSON and YAML keep their common structured planner. No native library is required. The
+[migration experiment](../../development/experiments/migration/README.md) is outside the build.
 
 ## Reading the engine
 

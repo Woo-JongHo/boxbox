@@ -5,7 +5,7 @@ import      { SyntaxKind       } from "typescript/unstable/ast"                 
 import      { createScanner    } from "typescript/unstable/ast/scanner"            ;
 
 const ROOT               = resolve(import.meta.dir, "../..");
-const RUNTIME_ROLES      = new Set(["contracts", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
+const RUNTIME_ROLES      = new Set(["contracts", "core", "verification", "languages", "tools", "workflow", "pipeline", "inspection", "results", "changes", "rules", "operations"]);
 const CODE_CATEGORIES    = new Set(["imports", "declarations", "functions", "calls", "control-flow", "expressions", "members", "collections"]);
 const LANGUAGE_STAGES    = new Set(["02_parse", "03_detect", "04_plan", "06_verify"]);
 const ADAPTER_CATEGORIES = new Map(PUBLIC_LANGUAGES.map(language => [language, new Set(language === "typescript" || language === "python" || language === "java" ? LANGUAGE_STAGES : [])]));
@@ -87,17 +87,21 @@ export function layoutViolations(root = ROOT): readonly string[] {
 			beforePrevious = previous;
 			previous = kind;
 		}
-		if (role === "languages") {
+		if (role === "languages" || role === "verification" || role === "core") {
 			// Reject write-capable fs imports (including aliases), namespace calls and Bun writes.
-			const writeAPI = /\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|rename(?:Sync)?|copyFile(?:Sync)?|mkdir(?:Sync)?|rm(?:Sync)?|unlink(?:Sync)?|truncate(?:Sync)?|chmod(?:Sync)?|open(?:Sync)?)\b/u;
+			const violation = role === "languages" ? "language implementation" : role;
+			const writeAPI  = /\b(?:writeFile(?:Sync)?|appendFile(?:Sync)?|createWriteStream|rename(?:Sync)?|copyFile(?:Sync)?|mkdir(?:Sync)?|rm(?:Sync)?|unlink(?:Sync)?|truncate(?:Sync)?|chmod(?:Sync)?|open(?:Sync)?)\b/u;
 			for (const binding of text.matchAll(/import\s+([^;]*?)\s+from\s*["'](?:node:)?fs(?:\/promises)?["']/gu)) {
-				if (writeAPI.test(binding[1]!)) failures.push(`${label}: language implementation writes to the filesystem`);
+				if (writeAPI.test(binding[1]!)) failures.push(`${label}: ${violation} writes to the filesystem`);
 			}
-			if (/\bBun\s*\.\s*write\s*\(/u.test(text) || /\.\s*(?:writeFile|appendFile|createWriteStream|rename|copyFile|mkdir|rm|unlink|truncate)(?:Sync)?\s*\(/u.test(text)) failures.push(`${label}: language implementation writes to the filesystem`);
+			if (/\bBun\s*\.\s*write\s*\(/u.test(text) || /\.\s*(?:writeFile|appendFile|createWriteStream|rename|copyFile|mkdir|rm|unlink|truncate)(?:Sync)?\s*\(/u.test(text)) failures.push(`${label}: ${violation} writes to the filesystem`);
 		}
 		function check(specifier: string): void {
 			const alias = specifier.startsWith("@/");
-			if (!alias && !specifier.startsWith(".") && !isAbsolute(specifier)) return;
+			if (!alias && !specifier.startsWith(".") && !isAbsolute(specifier)) {
+				if (role === "core" || role === "contracts") failures.push(`${label}: external dependency in ${role}: ${specifier}`);
+				return;
+			}
 
 			const destination = alias ? aliasDestination(specifier) : resolve(dirname(path), specifier);
 			if (!destination) {
@@ -110,16 +114,24 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				return;
 			}
 			if (area !== "engine") return;
-			if (target.startsWith("engine/")                                                                                     ) {
+			if (target.startsWith("engine/")                                                                                                                                       ) {
 				const imports = edges.get(importer) ?? new Set<string>();
 				imports.add(target);
 				edges.set(importer, imports);
 			}
-			if (role === "contracts" && !target.startsWith("engine/contracts/")                                                  ) {
+			if (role === "contracts" && !target.startsWith("engine/contracts/")                                                                                                    ) {
 				failures.push(`${label}: contract depends on runtime implementation: ${specifier}`);
 				return;
 			}
-			if (role === "languages" && target.startsWith("engine/languages/") && importer.split("/")[2] !== target.split("/")[2]) {
+			if (role === "core" && !target.startsWith("engine/core/") && !target.startsWith("engine/contracts/")                                                                   ) {
+				failures.push(`${label}: core depends on another runtime role: ${specifier}`);
+				return;
+			}
+			if (role === "verification" && !/^engine\/(?:contracts|verification|results)\//u.test(target)                                                                          ) {
+				failures.push(`${label}: verification depends on an execution path: ${specifier}`);
+				return;
+			}
+			if (role === "languages" && target.startsWith("engine/languages/") && !target.startsWith("engine/languages/shared/") && importer.split("/")[2] !== target.split("/")[2]) {
 				failures.push(`${label}: language depends on a sibling language: ${specifier}`);
 				return;
 			}
@@ -128,7 +140,7 @@ export function layoutViolations(root = ROOT): readonly string[] {
 				failures.push(`${label}: inspection depends on a writer or tool: ${specifier}`);
 				return;
 			}
-			if (target.startsWith("packages/cli/") || target === "engine/workflow/connection.ts"                                                                                                   ) {
+			if (target.startsWith("host/") || target.startsWith("packages/cli/") || target === "engine/workflow/connection.ts"                                                                     ) {
 				failures.push(`${label}: runtime module depends on an entry adapter: ${specifier}`);
 				return;
 			}
@@ -186,6 +198,7 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 		const folder = relative(languages, entry.parentPath).replaceAll("\\", "/");
 		const [adapter, stage, category, nested] = folder.split("/");
 		if (entry.isDirectory()) {
+			if (!folder && entry.name === "shared") continue;
 			if (!folder && PUBLIC_LANGUAGES.includes(entry.name as typeof PUBLIC_LANGUAGES[number])) {
 				if (!existsSync(resolve(path, "adapter.ts"))) failures.push(`${label}: missing adapter.ts`);
 			} else if (!(adapter && !stage && ADAPTER_CATEGORIES.get(adapter as typeof PUBLIC_LANGUAGES[number])?.has(entry.name)) && !(adapter && stage === "03_detect" && !category && (adapter === "typescript" || adapter === "python") && CODE_CATEGORIES.has(entry.name))) failures.push(`${label}: unexpected language directory`);
@@ -193,6 +206,7 @@ export function languageNamingViolations(root = ROOT): readonly string[] {
 		}
 		if (!entry.isFile()) continue;
 		const named = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\.ts$/u.test(entry.name);
+		if (folder === "shared" && named && entry.name !== "adapter.ts") continue;
 		if (ADAPTER_CATEGORIES.has(folder as typeof PUBLIC_LANGUAGES[number]) && (entry.name === "adapter.ts" || entry.name === "types.ts")) continue;
 		if ((folder === "json" || folder === "yaml") && entry.name === "02_parse.ts") continue;
 		if (folder === "css" && entry.name === "04_plan.ts") continue;
@@ -239,7 +253,9 @@ export function engineStructureViolations(root = ROOT): readonly string[] {
 	const expected = [
 		...PIPELINE_MODULES.map(file => "pipeline/" + file),
 		"contracts/language.ts", "contracts/file-result.ts",
-		"contracts/alignment.ts",
+		"contracts/alignment.ts", "contracts/plan.ts",
+		"languages/shared/document.ts", "languages/shared/plan.ts",
+		"verification/freshness.ts", "verification/fixed-point.ts", "verification/preservation.ts", "verification/source.ts",
 		"languages/python/02_parse/analyze.py",
 		...Array.from(ADAPTER_CATEGORIES.keys(), language => "languages/" + language + "/adapter.ts"),
 	];
@@ -249,9 +265,10 @@ export function engineStructureViolations(root = ROOT): readonly string[] {
 		if (!PIPELINE_MODULES.includes(entry)) failures.push("unexpected engine path: pipeline/" + entry);
 	}
 	for (const [role, folders] of Object.entries({
-		inspection : ["context", "grouping", "measurement", "planning"] ,
-		changes    : ["preservation", "writing"]                        ,
-		rules      : ["registry", "approval", "conventions"]            ,
+		core       : ["grouping", "measurement", "planning", "rendering"] ,
+		inspection : ["context", "grouping", "measurement", "planning"]   ,
+		changes    : ["preservation", "writing"]                          ,
+		rules      : ["registry", "approval", "conventions"]              ,
 	})) {
 		const directory = resolve(engine, role);
 		const entries   = existsSync(directory) ? readdirSync(directory, { withFileTypes: true }) : [];

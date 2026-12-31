@@ -22,7 +22,7 @@ import      {
                                         } from "@/engine/languages/typescript/03_detect/grid-tokens.ts" ;
 import      { callLayer, callSignature } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
 import type { RowBoundary, RowKind     } from "@/engine/languages/typescript/03_detect/grid-kinds.ts" ;
-import      { displayWidth             } from "@/engine/inspection/measurement/display-width.ts"      ;
+import      { displayWidth             } from "@/engine/core/measurement/display-width.ts"            ;
 import type { ResultGroup              } from "@/engine/contracts/file-result.ts"                     ;
 
 /** Only JSX content counts. Moving text or inserting whitespace can change rendering. */

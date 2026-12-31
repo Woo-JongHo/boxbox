@@ -6,7 +6,7 @@
  */
 import type { Node, SourceFile        } from "typescript/unstable/ast"                                               ;
 
-import      { displayWidth            } from "@/engine/inspection/measurement/display-width.ts"                      ;
+import      { displayWidth            } from "@/engine/core/measurement/display-width.ts"                            ;
 import      { updateFileAtomically    } from "@/engine/pipeline/07_apply.ts"                                         ;
 import      { ifDisjunctionOperands   } from "@/engine/languages/typescript/03_detect/expressions/logical-chains.ts" ;
 import      { syntaxKindName          } from "@/engine/languages/typescript/03_detect/grid-tokens.ts"                ;

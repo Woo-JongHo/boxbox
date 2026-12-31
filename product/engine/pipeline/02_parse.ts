@@ -1,6 +1,7 @@
-import      { resolve  } from "node:path"                      ;
-import      { readUtf8 } from "@/engine/pipeline/01_load.ts"   ;
-import      { adapters } from "@/engine/pipeline/languages.ts" ;
+import      { resolve     } from "node:path"                       ;
+import      { readUtf8    } from "@/engine/pipeline/01_load.ts"    ;
+import      { adapters    } from "@/engine/pipeline/languages.ts"  ;
+import      { checkSyntax } from "@/engine/verification/source.ts" ;
 import type { PublicLanguage, SyntaxValidation } from "@/engine/contracts/language.ts";
 export type { SyntaxValidation, SyntaxValidationStatus } from "@/engine/contracts/language.ts";
 
@@ -14,20 +15,11 @@ export interface SyntaxValidationDependencies {
 	readonly diagnose?: (root: string, file: string, source: string) => Promise<readonly string[]>;
 }
 
-const messageOf = (value: unknown): string => value instanceof Error ? value.message : String(value);
-
-/** Capture exactly the text handed to the parser. Faults never produce an inspectable source. */
+/** Resolve the project path and select the parser for this language. */
 export async function parseSource(input: SyntaxValidationInput, dependencies: SyntaxValidationDependencies = {}): Promise<{ syntax: SyntaxValidation; source?: string }> {
 	const absolute = resolve(input.root, input.file);
 	const { tool, parse } = adapters[input.language];
-	try {
-		const source      = readUtf8(absolute);
-		const diagnostics = await (dependencies.diagnose ?? parse)(input.root, absolute, source);
-		if (diagnostics.length) return { syntax: { status: "invalid", tool, diagnostics } };
-		return { syntax: { status: "valid", tool, diagnostics }, source };
-	} catch (error) {
-		return { syntax: { status: "error", tool, diagnostics: [messageOf(error)] } };
-	}
+	return checkSyntax(input.root, absolute, tool, dependencies.diagnose ?? parse, readUtf8);
 }
 
 export async function validateSyntax(input: SyntaxValidationInput, dependencies: SyntaxValidationDependencies = {}): Promise<SyntaxValidation> {

@@ -9,7 +9,7 @@ import      { tmpdir                            } from "node:os"                
 import      { join, relative, resolve           } from "node:path"                                                     ;
 
 import type { ResultEnvelope, ResultGroup       } from "@/engine/contracts/file-result.ts"                             ;
-import      { displayWidth                      } from "@/engine/inspection/measurement/display-width.ts"              ;
+import      { displayWidth                      } from "@/engine/core/measurement/display-width.ts"                    ;
 import      { alignRows                         } from "@/engine/languages/typescript/04_plan/align.ts"                ;
 import type { DetectedRow                       } from "@/engine/languages/typescript/03_detect/grid-kinds.ts"         ;
 import      { loadSourceFile                    } from "@/engine/languages/typescript/02_parse/load-source-file.ts"    ;

@@ -17,7 +17,7 @@ that token can change. Java is outside 0.3.1.
 Use the [architecture map](architecture.md#reading-the-engine) to trace the shared pipeline or the
 [language matrix](inspection-process.md#language-matrix) to check parser and write limits.
 
-`init`, `doctor` and `check` in [packages/cli/cli.ts](../../product/packages/cli/cli.ts)
+`init`, `doctor` and `check` in [host/cli/commands.ts](../../product/host/cli/commands.ts)
 were verified on a Node-only isolated install. Config is Base → recommended Preset → User → Project, and
 schema 1 is interpreted as schema 2 without changing the original. Optional formatter commands are given explicitly per language; absence selects standalone approved alignment.
 
@@ -48,11 +48,12 @@ for the supported setup and [release contract](release-contract.md) for verifica
 | Skill contract | work order, per-language commands, rules for human judgment | [`SKILL.md`](../../development/skills/boxbox/SKILL.md), [`references/`](../../product/rules/references/readability-contract.md) |
 | TypeScript engine | AST sibling groups, per-kind axes, token gate, TS re-parse | [`tools/typescript/07_align-tables.ts`](../../product/engine/tools/typescript/07_align-tables.ts), [`grid-kinds.ts`](../../product/engine/languages/typescript/03_detect/grid-kinds.ts) |
 | Line engine | masking, row decomposition, consecutive runs, minimum-width alignment | [`inspection/planning/table-engine.ts`](../../product/engine/inspection/planning/table-engine.ts), [`inspection/grouping/code-text.ts`](../../product/engine/inspection/grouping/code-text.ts) |
+| Column plan | group and measure accepted rows, then return widths and lines | [plan-run.ts](../../product/engine/core/planning/plan-run.ts) |
 | Language profiles | the small patterns and slots each language allows | [`python/04_plan/profile.ts`](../../product/engine/languages/python/04_plan/profile.ts) and the supported structured adapters |
 | Safety boundary | code/string/comment preservation and external parser diagnostic comparison | [`preservation.ts`](../../product/engine/changes/preservation/preservation.ts), [`diagnostics.ts`](../../product/engine/languages/python/02_parse/diagnostics.ts) |
 | Result contract | shared Result JSON schema and summary | [`file-result.ts`](../../product/engine/contracts/file-result.ts) |
 | Report and DB | S1–S4, alarms, exact pattern lookup | [`01_report.ts`](../../product/engine/01_report.ts), [`conventions.ts`](../../product/engine/rules/conventions/conventions.ts) |
-| Observation hooks | pre-edit baseline, new alarms after the edit, usage records | [`02_hook.ts`](../../product/engine/02_hook.ts), [`hooks.json`](../../development/hooks/hooks.json); release: [`packages/cli/hooks.ts`](../../product/packages/cli/hooks.ts), [`plugin/hooks/hooks.json`](../../plugin/hooks/hooks.json) |
+| Observation hooks | pre-edit baseline, new alarms after the edit, usage records | [`02_hook.ts`](../../product/engine/02_hook.ts), [`hooks.json`](../../development/hooks/hooks.json); release: [`host/hooks/lifecycle.ts`](../../product/host/hooks/lifecycle.ts), [`plugin/hooks/hooks.json`](../../plugin/hooks/hooks.json) |
 | Learning tools | verdicts and regression fixtures from the public corpus | [`development/tools/corpus-signatures.ts`](../../development/tools/corpus-signatures.ts), [`development/tools/corpus-promote.ts`](../../development/tools/corpus-promote.ts) |
 
 The [adapter registry](../../product/engine/pipeline/languages.ts) pairs read-only language analysis
@@ -254,7 +255,7 @@ post compares the report with the baseline, deletes the baseline and records to 
 These hooks only notify. `BOXBOX_HOOKS=off` and internal errors never block the edit. Tests simulate host JSON to check
 the baseline and output contract, but whether real Claude Code accepts the output was not measured.
 Also [`development/install.sh`](../../development/install.sh) does not install hook settings, so hooks cannot be considered active on a manual install path
-that is not a marketplace declaration. The release plugin's hooks (`plugin/hooks/hooks.json` → `product/packages/cli/hooks.ts`) write
+that is not a marketplace declaration. The release plugin's hooks (`plugin/hooks/hooks.json` → `product/host/hooks/lifecycle.ts`) write
 records to the host's plugin data folder instead of the project (2026-10-07).
 
 ## 6. Corpus learning and evaluation path

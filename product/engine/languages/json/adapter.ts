@@ -1,6 +1,6 @@
-import      { documentAdapter   } from "@/engine/inspection/planning/document.ts" ;
+import      { documentAdapter   } from "@/engine/languages/shared/document.ts" ;
 import { analyzeStructured, preservesStructured, structuredDiagnostics } from "@/engine/inspection/planning/structured.ts";
-import      { structuredOptions } from "@/engine/operations/config.ts"            ;
+import      { structuredOptions } from "@/engine/operations/config.ts"         ;
 
 export const jsonAdapter = documentAdapter({
 	tool    : "JSON.parse"                                                                             ,

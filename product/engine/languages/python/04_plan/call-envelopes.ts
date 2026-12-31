@@ -1,4 +1,4 @@
-import type { AcceptedRow, LeadingColumns } from "@/engine/inspection/planning/table-engine.ts";
+import type { AcceptedRow, LeadingColumns } from "@/engine/contracts/plan.ts";
 
 /**
  * Consecutive call-valued assignments of one block share their `name =` columns although their callees differ

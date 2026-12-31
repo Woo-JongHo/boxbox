@@ -1,4 +1,4 @@
-import type { RowProfile } from "@/engine/inspection/planning/table-engine.ts";
+import type { RowProfile } from "@/engine/contracts/plan.ts";
 
 const KEYWORDS = new Set([
 	"False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def",

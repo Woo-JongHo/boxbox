@@ -20,7 +20,15 @@ import {
 import      { parserFileSystem, repositoryFile } from "@/engine/languages/typescript/02_parse/load-source-file.ts" ;
 
 /** Adding a directory opts its current and future TypeScript sources into the CI check. */
-const managed = ["product/engine/languages/java", "development/tools/check-comments.ts"];
+const managed = [
+	"product/engine/languages/java",
+	"product/engine/languages/shared",
+	"product/engine/contracts/plan.ts",
+	"product/engine/changes/writing/atomic-write.ts",
+	"product/engine/core",
+	"product/engine/verification",
+	"development/tools/check-comments.ts",
+];
 
 /** Reject empty summaries, placeholder text and tag-only documentation. */
 function hasSummary(text: string) {

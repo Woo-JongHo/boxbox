@@ -1,5 +1,5 @@
-import      { describe, expect, test                  } from "bun:test"                                         ;
-import      { spawnSync                               } from "node:child_process"                               ;
+import      { describe, expect, test                  } from "bun:test"                                   ;
+import      { spawnSync                               } from "node:child_process"                         ;
 import      {
               chmodSync                             ,
               mkdtempSync                           ,
@@ -7,17 +7,17 @@ import      {
               rmSync                                ,
               writeFileSync
                                                       } from "node:fs"                                          ;
-import      { tmpdir                                  } from "node:os"                                          ;
-import      { join                                    } from "node:path"                                        ;
-import      { displayWidth                            } from "@/engine/inspection/measurement/display-width.ts" ;
-import      { loadConventions                         } from "@/engine/rules/conventions/conventions.ts"        ;
+import      { tmpdir                                  } from "node:os"                                    ;
+import      { join                                    } from "node:path"                                  ;
+import      { displayWidth                            } from "@/engine/core/measurement/display-width.ts" ;
+import      { loadConventions                         } from "@/engine/rules/conventions/conventions.ts"  ;
 import      {
               buildReport                           ,
               compareAlarms                         ,
               DEFAULT_LIMITS                        ,
               renderReport
                                                       } from "@/engine/results/inspection-report.ts"                   ;
-import type { FileResult, ResultEnvelope, ResultGroup } from "@/engine/contracts/file-result.ts"                ;
+import type { FileResult, ResultEnvelope, ResultGroup } from "@/engine/contracts/file-result.ts"          ;
 
 const ROOT = join(import.meta.dir, "..");
 

@@ -1,7 +1,9 @@
-import type { FileResult      } from "@/engine/contracts/file-result.ts"    ;
-import type { LanguageAdapter } from "@/engine/contracts/language.ts"       ;
-import      { linePlans       } from "@/engine/inspection/planning/plan.ts" ;
+/** @file Adapt whole-document analysis to the common read-only language contract. */
+import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
+import type { LanguageAdapter } from "@/engine/contracts/language.ts"    ;
+import      { linePlans       } from "@/engine/languages/shared/plan.ts" ;
 
+/** Adapters own syntax, preservation and their original analysis result. */
 interface DocumentSpec extends Pick<LanguageAdapter, "tool" | "parse" | "verify"> {
 	analyze(root: string, file: string, source: string): { readonly result: FileResult; readonly output: string };
 }

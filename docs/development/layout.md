@@ -11,6 +11,9 @@ the installer does not make a source file, test or development tool unnecessary 
 
 | Area | Owner | Included in the public installer |
 |---|---|---|
+| `product/host/` | CLI dispatch, hook transport and approval MCP | Bundled through the package entry |
+| `product/engine/core/` | Pure grouping, display width, row planning and rendering | Public CLI dependencies |
+| `product/engine/verification/` | Encoding, syntax, preservation, fixed point and source freshness | Public CLI dependencies |
 | `product/engine/workflow/connection.ts` | SessionStart readiness and startup feedback | Bundled from the public CLI entry |
 | `product/engine/workflow/` | Requests, approvals, session baseline, event policy, target selection and file commands | Public CLI dependencies |
 | `product/engine/pipeline/` | Numbered processing steps shared by file commands | Public CLI and development tools |
@@ -26,7 +29,7 @@ the installer does not make a source file, test or development tool unnecessary 
 | `product/rules/` | Shared rules, surface data and public preset | Four reference documents and validated public preset records |
 | `product/plugin/` | Hand-authored host templates | Projected into each supported host payload |
 | `product/installer/` | Installer and permanent local launcher | Explicit installer file list |
-| `product/packages/` | CLI commands, host hook transport and package metadata | Selected package metadata and bundled code |
+| `product/packages/` | Package entry points, compatibility exports and metadata | Selected package metadata and bundled code |
 | `development/` | Tools, corpus, experiments, host definitions and evidence | Excluded |
 | `test/` | Tests and synthetic fixtures | Excluded |
 | `product/installer/README.md` | Canonical installation guide | Shipped in the installer package |
@@ -71,7 +74,7 @@ marketplace installations need files in the repository. The npm builder synchron
 
 ```text
 product/plugin + product/rules/references -> sync:plugin -> plugin/
-public CLI entry + product/engine modules + product/rules/presets
+public CLI entry + product/host + product/engine + product/rules/presets
                                          -> pack:cli    -> dist/boxbox-<version>.tgz
 product/installer + plugin/ + engine     -> pack:installer -> dist/installer/boxbox-plugin-<version>.tgz
 ```
@@ -86,10 +89,18 @@ Development link installs use product sources from the checkout. Copy installs r
 `@/` imports from an isolated copy with pinned dependencies. Development tools run with Bun and public installs
 use the Node CLI. Keep both paths working when moving a module or changing an asset lookup.
 
+The source skill links `host`, `engine`, `packages` and `rules` to their product counterparts.
+A copy must include all four trees. The isolated CLI version probe in
+[alias-portability.test.ts](../../test/alias-portability.test.ts) exercises the copied dispatcher.
+
 Each language has an `adapter.ts` for inspection and planning. The pipeline binds registered adapters to
 working-copy writers in [languages.ts](../../product/engine/pipeline/languages.ts). Language and inspection modules
 cannot import the pipeline, writers or development commands. The layout check also rejects dependency cycles
-including type-only edges. Shared data contracts belong in `engine/contracts/`.
+including type-only edges. Shared data contracts belong in `engine/contracts/`. The core may
+import only contracts and other core modules. Language adapters may use `languages/shared/` but
+cannot import another adapter. Shared helpers cannot import any individual language. Verification
+can use contracts and result errors, while the write primitives live in `changes/writing/`.
+The engine never imports the host. See the [source tree](architecture.md#source-tree).
 
 Align and Format share [run.ts](../../product/engine/pipeline/run.ts). Align only applies approved
 horizontal edits and never runs an external formatter. Format verifies the formatter output before

@@ -1,5 +1,5 @@
-import type { RowProfile, Slot } from "@/engine/inspection/planning/table-engine.ts" ;
-import      { slotAt           } from "@/engine/languages/python/03_detect/rows.ts"  ;
+import type { RowProfile, Slot } from "@/engine/contracts/plan.ts"                  ;
+import      { slotAt           } from "@/engine/languages/python/03_detect/rows.ts" ;
 
 /** Bundle rows `[ cell , cell ... ] trailer` and `( cell , cell ... ) trailer` — trailer holds the following `,` verbatim. */
 const BUNDLED       = /^([ \t]*)([[(])(.*)([\])])(,?)[ \t]*$/du                                         ;

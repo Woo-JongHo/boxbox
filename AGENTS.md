@@ -54,8 +54,11 @@ Supported languages:
 
 ```text
 product/                         canonical product sources
+  host/                          CLI dispatch, lifecycle hooks and MCP transport
   engine/                        runtime roles and development tool entry points
     contracts/                   shared language, file result, mapping and plan contracts
+    core/                        pure table grouping, measurement, planning and line rendering
+    verification/                encoding, syntax, preservation, fixed point and file identity
     pipeline/                    eight stages from 01_load to 08_report and the adapter registry
     languages/                   read-only adapters for TypeScript, Python, Java, JSON, YAML and CSS
     tools/                       numbered TypeScript and Python development entry points
@@ -73,11 +76,12 @@ product/                         canonical product sources
     presets/recommended/         public approved-rule DB (10 conventions, 20 examples, 10 decisions)
   plugin/                        hand-authored plugin templates; edit here
   installer/                     npm installer, permanent launcher and host installation
-  packages/cli/                  public CLI entry, host hook transport and package metadata
+  packages/cli/                  public entry, compatibility exports and package metadata
   packages/node/                 private internal-runner package metadata
 
 development/                     authoring, research and verification only
   tools/                         builds, sync, corpus tools, evaluation and layout checks
+  benchmarks/                    planner and CLI comparisons
   corpus/                        pinned sources, verdicts and syntax-case inventory
   harness/                       release-stage orchestration and recorded evidence
   skills/boxbox/                 development SKILL.md and metadata; product source links support development runs
@@ -96,7 +100,7 @@ dist/                            generated engine packages and npm installer; gi
 
 ## How the pieces fit
 
-- **Single source.** Edit CLI and host hook transport in `product/packages/cli`, SessionStart readiness in `product/engine/workflow/connection.ts`, session state in `product/engine/workflow/session`, analysis in `product/engine/inspection`, outcomes in `product/engine/results`, and source changes in `product/engine/changes`. Keep rule logic in `product/engine/rules`, rule data in `product/rules`, and plugin templates in `product/plugin`. `bun run sync:plugin` regenerates the complete `plugin/` payload. The marketplaces keep their `./plugin` discovery path. See [layout.md](docs/development/layout.md) for the dependency and generation contracts.
+- **Single source.** Edit CLI and host hook transport in `product/host`, package entries in `product/packages/cli`, SessionStart readiness in `product/engine/workflow/connection.ts`, session state in `product/engine/workflow/session`, analysis in `product/engine/inspection`, pure planning in `product/engine/core`, validation in `product/engine/verification`, outcomes in `product/engine/results`, and source changes in `product/engine/changes`. Keep rule logic in `product/engine/rules`, rule data in `product/rules`, and plugin templates in `product/plugin`. `bun run sync:plugin` regenerates the complete `plugin/` payload. The marketplaces keep their `./plugin` discovery path. See [layout.md](docs/development/layout.md) for the dependency and generation contracts.
 - **There are two release artifacts.** The engine CLI package (`development/tools/build-cli-artifact.ts` → `product/packages/cli` → `dist/boxbox-<version>.tgz`) and the thin agent plugin (`plugin/`: `SKILL.md`, read-only inspector, manifests, hook adapter) share one set of engine and rule data. The public CLI bundle does not include the raw write runners or auxiliary writers (`docs/development/release-contract.md`).
 - **Host adapters are thin.** Only discovery location and manifest differ per host (see `docs/development/agent-portability.md`).
 - **Model and effort.** `product/models.json` is the only place a model or effort for the plugin's agent roles is written; `bun run sync:plugin` stamps the Claude and Codex agent definitions from it (`development/tools/model-assignments.ts`). Never hand-edit those fields, and never assign the `author` role. Values are `unevaluated-default` until an evaluation selects them ([proposal](docs/development/proposals/2026-10-22-model-effort-assignment.md)).

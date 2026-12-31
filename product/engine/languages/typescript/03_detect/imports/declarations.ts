@@ -10,7 +10,7 @@ import type {
               SourceFile
                                     } from "typescript/unstable/ast"                                                ;
 
-import      { displayWidth    } from "@/engine/inspection/measurement/display-width.ts"              ;
+import      { displayWidth    } from "@/engine/core/measurement/display-width.ts"                    ;
 import      { preservesTokens } from "@/engine/languages/typescript/06_verify/token-preservation.ts" ;
 import type { ResultGroup     } from "@/engine/contracts/file-result.ts"                             ;
 import type { TableGroup      } from "@/engine/languages/typescript/03_detect/rows.ts"               ;

@@ -22,8 +22,8 @@ type Check = {
 	formatReadiness : { fixableGroups: number; approvedFixableGroups: number } ;
 };
 
-const directories = ["product/engine/operations", "product/engine/workflow", "product/packages/cli"] ;
-const digest      = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex")  ;
+const directories = ["product/engine/operations", "product/engine/workflow", "product/host"]        ;
+const digest      = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex") ;
 
 function copySources(source: string, target: string, folder: string, files: string[]) {
 	const directory = join(source, folder);
@@ -42,8 +42,8 @@ function copySources(source: string, target: string, folder: string, files: stri
 }
 
 function coverage(source: string, cli: string, scratch: string) {
-	const cwd = join(scratch, "project")                                                               ;
-	const env = { ...process.env, XDG_CONFIG_HOME: join(scratch, "config"), BOXBOX_UPDATE_CHECK: "0" } ;
+	const cwd = join(scratch, "project");
+	const env = { ...process.env, XDG_CONFIG_HOME: join(scratch, "config"), BOXBOX_UPDATE_CHECK: "0" };
 
 	const files: string[] = [];
 
@@ -63,9 +63,9 @@ function coverage(source: string, cli: string, scratch: string) {
 	function check(file: string) {
 		const result: Check = JSON.parse(run(["check", "--source", "--file", file, "--json"], [0, 1]));
 		if (result.syntax.status !== "valid" || result.results.length !== 1) throw new Error("Unverified source syntax.");
-		const groups   = result.results[0]!.groups                         ;
-		const fixable  = groups.filter(group => group.state === "FIXABLE") ;
-		const approved = result.formatReadiness.approvedFixableGroups      ;
+		const groups   = result.results[0]!.groups;
+		const fixable  = groups.filter(group => group.state === "FIXABLE");
+		const approved = result.formatReadiness.approvedFixableGroups;
 		if (fixable.length !== result.formatReadiness.fixableGroups
 			|| !Number.isInteger(approved)
 			|| approved < 0
@@ -75,9 +75,9 @@ function coverage(source: string, cli: string, scratch: string) {
 		return { groups, fixable, approved };
 	}
 
-	const version = run(["--version"])                                                                        ;
-	const totals  = { files: files.length, fixable: 0, approved: 0, verified: 0, changedFiles: 0, errors: 0 } ;
-	const reports = []                                                                                        ;
+	const version = run(["--version"]);
+	const totals  = { files: files.length, fixable: 0, approved: 0, verified: 0, changedFiles: 0, errors: 0 };
+	const reports = [];
 
 	for (const file of files) {
 		const path   = join  (cwd, file) ;

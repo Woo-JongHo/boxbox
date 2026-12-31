@@ -46,14 +46,43 @@ test("a copied development skill resolves product aliases and both language tool
 		'import { version } from "typescript";',
 		'import { parse } from "yaml";',
 		'import postcss from "postcss";',
-		'import { displayWidth } from "@/engine/inspection/measurement/display-width.ts";',
+		'import { displayWidth } from "@/engine/core/measurement/display-width.ts";',
 		'console.log(JSON.stringify({ version, width: displayWidth("가a"), yaml: parse("ready: true").ready, css: postcss.parse("a { color: red }").type }));', // cjk-test-data
 	].join("\n") + "\n");
+	const version = Bun.spawnSync(["bun", join(skill, "packages/cli/entry.ts"), "--version"], { cwd: home });
+	expect(version.exitCode).toBe(0);
+	expect(version.stdout.toString().trim()).toBe(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
+
 	const alias = Bun.spawnSync(["bun", join(skill, "engine/alias-portability-probe.ts")], { cwd: home });
 	expect(alias.exitCode                                                                            ).toBe   (0                                                                      ) ;
 	expect(JSON.parse(alias.stdout.toString())                                                       ).toEqual({ version: dependencies.typescript, width: 3, yaml: true, css: "root" }) ;
 	expect(JSON.parse(readFileSync(join(skill, "node_modules/yaml/package.json"), "utf8")).version   ).toBe   (dependencies.yaml                                                      ) ;
 	expect(JSON.parse(readFileSync(join(skill, "node_modules/postcss/package.json"), "utf8")).version).toBe   (dependencies.postcss                                                   ) ;
+	// A copied installation must invalidate cached inspections when runtime roles change.
+	const identityProbe = join(skill, "identity-probe.ts");
+	writeFileSync(identityProbe, [
+		'import { inspectionRuntimeIdentity } from "@/engine/inspection/context/context.ts";',
+		'console.log(inspectionRuntimeIdentity());',
+	].join("\n"));
+	const identity = () => {
+		const probe = Bun.spawnSync(["bun", identityProbe], { cwd: home });
+		expect(probe.exitCode).toBe(0);
+		const value = probe.stdout.toString().trim();
+		expect(value).toMatch(/^sha256:[a-f0-9]{64}$/u);
+		return value;
+	};
+	const initial = identity();
+	expect(identity()).toBe(initial);
+
+	for (const module of ["host/cli/commands.ts", "engine/core/planning/plan-run.ts", "engine/verification/freshness.ts"]) {
+		const path   = join        (skill, module) ;
+		const source = readFileSync(path, "utf8" ) ;
+		writeFileSync(path, source + "\n");
+		expect(identity()).not.toBe(initial);
+		writeFileSync(path, source);
+	}
+	expect(identity()).toBe(initial);
+
 	const project = workspace();
 	writeFileSync(join(project, "tsconfig.json"), '{"compilerOptions":{"target":"esnext"}}\n');
 	writeFileSync(join(project, "sample.ts"), "const alpha = 1;\nconst beta = 2;\n");

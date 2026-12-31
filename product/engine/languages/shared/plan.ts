@@ -1,6 +1,8 @@
+/** @file Translate line-based adapter results into offset-addressed edit plans. */
 import type { FileResult      } from "@/engine/contracts/file-result.ts" ;
 import type { Edit, TablePlan } from "@/engine/contracts/language.ts"    ;
 
+/** Record UTF-16 offsets in the original text, including one LF between lines. */
 function lineOffsets(lines: readonly string[]): number[] {
 	let start = 0;
 	return lines.map(line => {
@@ -10,6 +12,7 @@ function lineOffsets(lines: readonly string[]): number[] {
 	});
 }
 
+/** Address one line without consuming its following LF. */
 export function lineEditor(lines: readonly string[]) {
 	const offsets = lineOffsets(lines);
 	return (index: number, text: string): Edit => ({
@@ -19,7 +22,7 @@ export function lineEditor(lines: readonly string[]) {
 	});
 }
 
-/** CSS and structured documents emit whole lines with unchanged line counts. */
+/** Document adapters emit whole lines with unchanged line counts. */
 export function linePlans(source: string, { result, output }: { result: FileResult; output: string }): readonly TablePlan[] {
 	const lines     = source.split("\n"                                                                                     ) ;
 	const editAt    = lineEditor  (lines                                                                                    ) ;

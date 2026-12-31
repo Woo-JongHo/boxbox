@@ -5,7 +5,7 @@ import      { syntaxDiagnostics                           } from "@/engine/langu
 import      { changedLines                                } from "@/engine/changes/preservation/preservation.ts"     ;
 import      { inspectLineFile, toTableGroup, toFileResult } from "@/engine/languages/python/03_detect/inspection.ts" ;
 import      { alignSource, materializeLines               } from "@/engine/inspection/planning/table-engine.ts"      ;
-import      { lineEditor                                  } from "@/engine/inspection/planning/plan.ts"              ;
+import      { lineEditor                                  } from "@/engine/languages/shared/plan.ts"                 ;
 import      { structuredOptions                           } from "@/engine/operations/config.ts"                     ;
 import      { PYTHON_ALIGNER, PYTHON_SYNTAX               } from "@/engine/languages/python/04_plan/profile.ts"      ;
 import type { FileResult                                  } from "@/engine/contracts/file-result.ts"                 ;

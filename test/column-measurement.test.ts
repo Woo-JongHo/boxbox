@@ -1,4 +1,4 @@
-import      { afterEach, expect, test } from "bun:test"                                         ;
+import      { afterEach, expect, test } from "bun:test"                                     ;
 import      {
               chmodSync             ,
               mkdirSync             ,
@@ -7,11 +7,11 @@ import      {
               rmSync                ,
               writeFileSync
                                       } from "node:fs"                                          ;
-import      { tmpdir                  } from "node:os"                                          ;
-import      { join, resolve           } from "node:path"                                        ;
-import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts"     ;
-import      { PYTHON_ALIGNER          } from "@/engine/languages/python/04_plan/profile.ts"     ;
-import      { displayWidthAt          } from "@/engine/inspection/measurement/display-width.ts" ;
+import      { tmpdir                  } from "node:os"                                      ;
+import      { join, resolve           } from "node:path"                                    ;
+import      { alignSource             } from "@/engine/inspection/planning/table-engine.ts" ;
+import      { PYTHON_ALIGNER          } from "@/engine/languages/python/04_plan/profile.ts" ;
+import      { displayWidthAt          } from "@/engine/core/measurement/display-width.ts"   ;
 
 const root                 = resolve(import.meta.dir, "..");
 const workspaces: string[] = [];
