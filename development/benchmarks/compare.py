@@ -18,8 +18,8 @@ def sample(command, destination):
     """Measure only the CLI child. A check with findings exits 1."""
     with destination.open("wb") as output:
         actions = [(os.POSIX_SPAWN_DUP2, output.fileno(), 1)]
-        start = time.perf_counter_ns()
-        pid = os.posix_spawn(command[0], command, os.environ, file_actions=actions)
+        start   = time.perf_counter_ns()
+        pid     = os.posix_spawn(command[0], command, os.environ, file_actions=actions)
         _, status, usage = os.wait4(pid, 0)
         elapsed = (time.perf_counter_ns() - start) / 1e6
     if os.waitstatus_to_exitcode(status) != 1:
@@ -32,9 +32,9 @@ def check(folder, name, source, commands, count):
     """Alternate launch order and require identical reports and untouched source bytes."""
     target = folder / name
     target.write_bytes(source)
-    output = folder / "report"
+    output    = folder / "report"
     reference = None
-    results = {label: [] for label in commands}
+    results   = {label: [] for label in commands}
     for index in range(count):
         order = list(commands)
         for label in order if index % 2 == 0 else reversed(order):

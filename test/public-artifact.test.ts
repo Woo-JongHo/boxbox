@@ -114,9 +114,9 @@ describe("public CLI local package artifact", () => {
 		]) {
 			expect(notices).toContain(identity);
 		}
-		expect(existsSync(join(installed, "node_modules/yaml"))).toBe(false);
-		expect(existsSync(join(installed, "node_modules/postcss"))).toBe(false);
-		expect(existsSync(join(installed, "node_modules/java-parser"))).toBe(false);
+		expect(existsSync(join(installed, "node_modules/yaml")       )).toBe(false) ;
+		expect(existsSync(join(installed, "node_modules/postcss")    )).toBe(false) ;
+		expect(existsSync(join(installed, "node_modules/java-parser"))).toBe(false) ;
 		for (const [name, rows] of [["conventions.jsonl", 10], ["examples.jsonl", 20], ["decisions.jsonl", 10]] as const) {
 			const records = readFileSync(join(installed, "rules/presets/recommended", name), "utf8").trim().split("\n").map(line => JSON.parse(line));
 			expect(records).toHaveLength(rows);
@@ -255,8 +255,8 @@ describe("public CLI local package artifact", () => {
 			const checked = run(executable, ["check", "--file", sample.file, "--json"], { cwd: project, env: runtimeEnv });
 			expectStatus(checked, 1);
 			expect(JSON.parse(checked.stdout)).toMatchObject({
-				syntax          : { status: "valid", tool: sample.tool }                        ,
-				formatReadiness : { approvalEligible: false }                                  ,
+				syntax          : { status: "valid", tool: sample.tool }                                      ,
+				formatReadiness : { approvalEligible: false }                                                 ,
 				results         : [{ language: sample.language, summary: { misaligned: sample.misaligned } }] ,
 			});
 

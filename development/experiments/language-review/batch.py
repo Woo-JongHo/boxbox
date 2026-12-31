@@ -33,8 +33,8 @@ def compare(project):
                 wall, result = invoke(files)
                 batch = {item["file"]: item["result"]["results"][0] for item in result}
             else:
-                runs = [invoke([file]) for file in files]
-                wall = sum(ms for ms, _ in runs)
+                runs     = [invoke([file]) for file in files]
+                wall     = sum(ms for ms, _ in runs)
                 separate = {rows[0]["file"]: rows[0] for _, rows in runs}
             samples[mode].append(wall)
         if batch != separate or set(batch) != set(files):

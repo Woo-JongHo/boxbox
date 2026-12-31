@@ -10,23 +10,23 @@ import subprocess as sp
 import sys
 from statistics import median
 
-here = Path(__file__).resolve().parent
+here   = Path(__file__).resolve().parent
 sample = runpy.run_path(str(here.parent / "rust-alignment/bench.py"))["sample"]
-dest = Path(sys.argv[1]).resolve()
+dest   = Path(sys.argv[1]).resolve()
 dest.mkdir(exist_ok=True)
-zig = os.getenv("ZIG", "zig")
+zig  = os.getenv("ZIG", "zig")
 node = shutil.which("node")
-bun = shutil.which("bun")
+bun  = shutil.which("bun")
 sp.run([bun, "development/experiments/rust-alignment/prepare.mjs", dest], cwd=here.parents[2], check=True)
 sp.run([bun, "pack.mjs", dest], check=True)
 with (dest/"align.mjs").open("wb") as output:
     sp.run([node, "-e", 'process.stdout.write(require("node:module").stripTypeScriptTypes(require("fs").readFileSync("align.ts","utf8")))'], stdout=output, check=True)
 
 builds = {
-    "C": ["clang","-std=c17","-O3","align.c","-o"],
-    "C++": ["clang++","-std=c++20","-O3","align.cpp","-o"],
-    "Go": ["go","build","-o"],
-    "Rust": ["rustc","--edition=2024","-C","opt-level=3","align.rs","-o"],
+    "C"    : ["clang","-std=c17","-O3","align.c","-o"]                    ,
+    "C++"  : ["clang++","-std=c++20","-O3","align.cpp","-o"]              ,
+    "Go"   : ["go","build","-o"]                                          ,
+    "Rust" : ["rustc","--edition=2024","-C","opt-level=3","align.rs","-o"],
 }
 commands = {}
 for name, args in builds.items():
@@ -44,14 +44,14 @@ versions = {Path(tool).name:sp.check_output([tool,option],text=True).splitlines(
 report = dict(host=platform.platform(),cpu=sp.check_output(["sysctl","-n","machdep.cpu.brand_string"],text=True).strip(),
               versions=versions)
 for name,count,reps in [("fixtures",5000,120),("stress",80,3)]:
-    src = dest/(name+".bin")
+    src      = dest/(name+".bin")
     expected = (dest/(name+".out")).read_bytes()
-    digest = 2166136261
+    digest   = 2166136261
     for byte in expected:
         digest = ((digest ^ byte)*16777619) & 0xffffffff
-    data = {key:dict(warm_ms=[],wall_ms=[],rss_mib=[]) for key in commands}
+    data   = {key:dict(warm_ms=[],wall_ms=[],rss_mib=[]) for key in commands}
     target = dest/"sample.txt"
-    order = list(commands)
+    order  = list(commands)
     for trial in range(len(order)):
         for key in order:
             command = commands[key]+[str(src)]

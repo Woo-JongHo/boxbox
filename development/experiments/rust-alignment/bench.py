@@ -20,8 +20,8 @@ def sample(command, destination):
     """Collect a single child's elapsed time and peak RSS without counting the Python driver."""
     with destination.open("wb") as output:
         actions = [(os.POSIX_SPAWN_DUP2, output.fileno(), 1)]
-        start = time.perf_counter_ns()
-        pid = os.posix_spawn(command[0], command, os.environ, file_actions=actions)
+        start   = time.perf_counter_ns()
+        pid     = os.posix_spawn(command[0], command, os.environ, file_actions=actions)
         _, status, usage = os.wait4(pid, 0)
         elapsed = (time.perf_counter_ns() - start) / 1e6
     if status:
@@ -32,11 +32,11 @@ def sample(command, destination):
 
 def measure(folder, dataset, iterations, commands):
     """Rotate launch order and compare every one-shot output before summarizing measurements."""
-    source = folder / (dataset + ".json")
-    output = folder / "output"
+    source    = folder / (dataset + ".json")
+    output    = folder / "output"
     reference = (folder / "original.json").read_bytes() if dataset == "fixtures" else None
-    results = {name: [] for name in commands}
-    names = list(commands)
+    results   = {name: [] for name in commands}
+    names     = list(commands)
     for index in range(SAMPLES):
         for name in names:
             command = commands[name] + [str(source)]

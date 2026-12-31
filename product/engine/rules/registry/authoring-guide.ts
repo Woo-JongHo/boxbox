@@ -12,7 +12,7 @@ import      {
               PYTHON_AXIS_NOTES                ,
               PYTHON_UNSUPPORTED_KINDS
                                                  } from "@/engine/languages/python/03_detect/vocabulary.ts" ;
-import { JAVA_SHAPES } from "@/engine/languages/java/types.ts";
+import      { JAVA_SHAPES                        } from "@/engine/languages/java/types.ts"                  ;
 import cssLayout from "@/rules/base/css-layout.json" with { type: "json" };
 
 /** Pre-authoring examples are scoped advice, never proof about a file's contents or permission to write it. */
@@ -127,10 +127,10 @@ export function javaColumnSetGuide(approvedKeys: readonly string[]) {
 	const kinds  = Object.fromEntries(shapes.map(([, { kind, axis }]) => [kind, { gap: [axis], insert: [] }]));
 	const keys   = new Set(shapes.map(([context, { kind, axis }]) => lookupKeyOf("java", context, kind, [axis])));
 	const notes  = {
-		equals       : "Align the '=' of declarations, assignments or named annotation arguments.",
-		name         : "Align the name after its type or method result.",
-		"open-paren" : "Align the opening parenthesis of calls or enum constants.",
-		arrow        : "Align the arrow of sibling switch rules.",
+		equals       : "Align the '=' of declarations, assignments or named annotation arguments." ,
+		name         : "Align the name after its type or method result."                           ,
+		"open-paren" : "Align the opening parenthesis of calls or enum constants."                 ,
+		arrow        : "Align the arrow of sibling switch rules."                                  ,
 	};
 
 	return columnSetGuide(kinds, notes, approvedKeys.filter(key => keys.has(key)));

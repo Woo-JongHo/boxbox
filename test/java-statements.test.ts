@@ -1,6 +1,6 @@
-import { expect, test } from "bun:test";
+import      { expect, test             } from "bun:test"                           ;
 
-import { analyzeJava, javaAdapter } from "@/engine/languages/java/adapter.ts";
+import      { analyzeJava, javaAdapter } from "@/engine/languages/java/adapter.ts" ;
 
 const examples = [
 	{
@@ -42,12 +42,12 @@ for (const { kind, context, axis, open, close, before, after } of examples) {
 		const target  = program(after);
 		const { result, output } = analyzeJava(source);
 
-		expect(result.groups).toMatchObject([{ kind, context, axes: [axis], state: "FIXABLE", startLine: 2, endLine: 4 }]);
-		expect(output).toBe(target);
-		expect(javaAdapter.verify(source, output)).toBe(true);
-		expect(javaAdapter.verify(source, output.replace("  ", " "))).toBe(false);
-		expect(analyzeJava(output).output).toBe(target);
-		expect(analyzeJava(output).result.groups[0]?.state).toBe("PASS");
+		expect(result.groups                                        ).toMatchObject([{ kind, context, axes: [axis], state: "FIXABLE", startLine: 2, endLine: 4 }]) ;
+		expect(output                                               ).toBe         (target                                                                       ) ;
+		expect(javaAdapter.verify(source, output)                   ).toBe         (true                                                                         ) ;
+		expect(javaAdapter.verify(source, output.replace("  ", " "))).toBe         (false                                                                        ) ;
+		expect(analyzeJava(output).output                           ).toBe         (target                                                                       ) ;
+		expect(analyzeJava(output).result.groups[0]?.state          ).toBe         ("PASS"                                                                       ) ;
 	});
 }
 
@@ -58,9 +58,9 @@ test("Java assignments cannot bridge different receivers, operators, control flo
 		const source = ["class A { void f() {", "  a=1;", "  longer=2;", "  " + middle, "  c=3;", "  more=4;", "} }"].join("\n");
 		const { result, output } = analyzeJava(source);
 
-		expect(result.summary.refused).toBe(0);
-		expect(result.groups).toEqual([]);
-		expect(output).toBe(source);
+		expect(result.summary.refused).toBe   (0     ) ;
+		expect(result.groups         ).toEqual([]    ) ;
+		expect(output                ).toBe   (source) ;
 	}
 });
 
@@ -69,9 +69,9 @@ test("Java method signatures separate static, instance, abstract and annotated m
 		const source = ["abstract class A {", "  int a() { return 1; }", "  String b() { return null; }", "  " + middle, "  long z() { return 3L; }", "}"].join("\n");
 		const { result, output } = analyzeJava(source);
 
-		expect(result.summary.refused).toBe(0);
-		expect(result.groups).toEqual([]);
-		expect(output).toBe(source);
+		expect(result.summary.refused).toBe   (0     ) ;
+		expect(result.groups         ).toEqual([]    ) ;
+		expect(output                ).toBe   (source) ;
 	}
 });
 
@@ -83,7 +83,7 @@ test("Java switch ignores colon labels, multiline arms and arrows inside strings
 	].join("\n");
 	const { result, output } = analyzeJava(source);
 
-	expect(result.summary.refused).toBe(0);
-	expect(result.groups).toEqual([]);
-	expect(output).toBe(source);
+	expect(result.summary.refused).toBe   (0     ) ;
+	expect(result.groups         ).toEqual([]    ) ;
+	expect(output                ).toBe   (source) ;
 });

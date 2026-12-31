@@ -1,13 +1,13 @@
-import { afterEach, expect, test } from "bun:test";
+import      { afterEach, expect, test } from "bun:test"                               ;
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import      { tmpdir                  } from "node:os"                                ;
+import      { join, resolve           } from "node:path"                              ;
 
-import { checkComments } from "../development/tools/check-comments.ts";
+import      { checkComments           } from "../development/tools/check-comments.ts" ;
 
-const tool = resolve(import.meta.dir, "../development/tools/check-comments.ts");
+const tool            = resolve(import.meta.dir, "../development/tools/check-comments.ts");
 const roots: string[] = [];
-const header = "/** @file Exercise documentation boundaries. */\n\n";
+const header          = "/** @file Exercise documentation boundaries. */\n\n";
 
 function fixture(text: string) {
 	const root = mkdtempSync(join(tmpdir(), "boxbox-comments-"));
@@ -61,8 +61,8 @@ test("missing, detached, tag-only and placeholder summaries identify the exact s
 
 test("a file description cannot double as a declaration summary and the CLI leaves input untouched", () => {
 	const source = header + "export function uncovered() {}\n";
-	const root = fixture(source);
-	const run = Bun.spawnSync([process.execPath, tool, "--json", "src"], { cwd: root });
+	const root   = fixture(source);
+	const run    = Bun.spawnSync([process.execPath, tool, "--json", "src"], { cwd: root });
 	expect(run.exitCode).toBe(1);
 	expect(JSON.parse(run.stdout.toString()).findings).toEqual([
 		{ file: "src/example.ts", line: 3, symbol: "uncovered", rule: "declaration-summary" },

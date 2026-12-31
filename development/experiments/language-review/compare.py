@@ -13,12 +13,12 @@ import tempfile
 from pathlib import Path
 from statistics import median
 
-HERE = Path(__file__).resolve().parent
-PRIOR = HERE.parent / "rust-alignment"
+HERE   = Path(__file__).resolve().parent
+PRIOR  = HERE.parent / "rust-alignment"
 sample = runpy.run_path(str(PRIOR / "bench.py"))["sample"]
 PREFIX = Path(os.environ.get("HOMEBREW_PREFIX", "/opt/homebrew"))
-LIB = Path(os.environ.get("GRADLE_LIB", PREFIX / "opt/gradle/libexec/lib"))
-GSON = LIB / "gson-2.13.1.jar"
+LIB    = Path(os.environ.get("GRADLE_LIB", PREFIX / "opt/gradle/libexec/lib"))
+GSON   = LIB / "gson-2.13.1.jar"
 STDLIB = LIB / "kotlin-stdlib-2.3.20.jar"
 
 
@@ -40,32 +40,32 @@ def build(tmp):
     run("java", "-cp", LIB / "*", "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", "-no-stdlib", "-no-reflect",
         "-cp", f"{STDLIB}:{GSON}", "-d", tmp / "kt", HERE / "Align.kt")
     cmds = {
-        "Node": ["node", PRIOR / "baseline.mjs"],
-        "Bun": ["bun", PRIOR / "baseline.mjs"],
-        "Rust": [tmp / "rust/release/boxbox-alignment-trial"],
-        "Go": [tmp / "go"],
-        "Swift": [tmp / "swift"],
-        "Dart": [tmp / "dart"],
-        "C++": [tmp / "cpp"],
-        "C": [tmp / "c"],
-        "Java": ["java", "-cp", f"{tmp}:{GSON}", "Align"],
-        "Kotlin": ["java", "-cp", f"{tmp}/kt:{STDLIB}:{GSON}", "AlignKt"],
-        "Python": [sys.executable, HERE / "align.py"],
-        "Ruby": ["ruby", HERE / "align.rb"],
+        "Node"   : ["node", PRIOR / "baseline.mjs"]                       ,
+        "Bun"    : ["bun", PRIOR / "baseline.mjs"]                        ,
+        "Rust"   : [tmp / "rust/release/boxbox-alignment-trial"]          ,
+        "Go"     : [tmp / "go"]                                           ,
+        "Swift"  : [tmp / "swift"]                                        ,
+        "Dart"   : [tmp / "dart"]                                         ,
+        "C++"    : [tmp / "cpp"]                                          ,
+        "C"      : [tmp / "c"]                                            ,
+        "Java"   : ["java", "-cp", f"{tmp}:{GSON}", "Align"]              ,
+        "Kotlin" : ["java", "-cp", f"{tmp}/kt:{STDLIB}:{GSON}", "AlignKt"],
+        "Python" : [sys.executable, HERE / "align.py"]                    ,
+        "Ruby"   : ["ruby", HERE / "align.rb"]                            ,
     }
     return {key: [shutil.which(str(args[0])), *map(str, args[1:])] for key, args in cmds.items()}
 
 
 def compare(tmp, commands, name, count):
     """Gate timing on byte equality, then shuffle process order for each round."""
-    path = tmp / (name + ".json")
-    output = tmp / "result"
+    path      = tmp / (name + ".json")
+    output    = tmp / "result"
     reference = subprocess.check_output(commands["Node"] + [str(path), "0"])
     if name == "fixtures" and reference != (tmp / "original.json").read_bytes():
         raise ValueError("Node differs from original fixture output")
     samples = {key: [] for key in commands}
-    order = list(commands)
-    rng = random.Random(37)
+    order   = list(commands)
+    rng     = random.Random(37)
     for turn in range(7):
         rng.shuffle(order)
         for key in order:

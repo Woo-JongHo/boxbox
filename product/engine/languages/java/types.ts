@@ -23,11 +23,11 @@ export interface Candidate {
 	readonly context  : keyof typeof JAVA_SHAPES ;
 	readonly owner    : CstNode                  ;
 	/** Further splits peers by receiver or declaration form. Omit when owner and context suffice. */
-	readonly family?  : string                   ;
-	readonly start    : number                   ;
-	readonly end      : number                   ;
-	readonly gapStart : number                   ;
-	readonly gapEnd   : number                   ;
+	readonly family?  : string ;
+	readonly start    : number ;
+	readonly end      : number ;
+	readonly gapStart : number ;
+	readonly gapEnd   : number ;
 }
 
 /** A single physical line split into two unchanged slices around the verified gap. */

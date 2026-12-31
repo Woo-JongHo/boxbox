@@ -10,9 +10,9 @@
     "kernel_ms"
   ],
   "fixtures": {
-    "sha256": "e7e23da1cad7eb717bb7390dec5f1709ac72bf7d326d4fc0118c7f46fb3d5773",
-    "groups": 41,
-    "rows": 144,
+    "sha256"    : "e7e23da1cad7eb717bb7390dec5f1709ac72bf7d326d4fc0118c7f46fb3d5773",
+    "groups"    : 41,
+    "rows"      : 144,
     "iterations": 400,
     "median": {
       "Node": [
@@ -525,9 +525,9 @@
     "input_sha256": "8e38b3ed859d2b7dfb6484a8872bae3632353cb9109943d120b8d01ea200956a"
   },
   "stress": {
-    "sha256": "404b036c4acb6fba2032eb6d45156d35dac664b511e13bcf1f5713cf4e7d3a34",
-    "groups": 1000,
-    "rows": 10105,
+    "sha256"    : "404b036c4acb6fba2032eb6d45156d35dac664b511e13bcf1f5713cf4e7d3a34",
+    "groups"    : 1000,
+    "rows"      : 10105,
     "iterations": 10,
     "median": {
       "Node": [
@@ -1040,20 +1040,20 @@
     "input_sha256": "cb20db110182e61ef8adc91b745be4918848198f616074daa6865c52873d8cb6"
   },
   "environment": {
-    "cpu": "Apple M1",
-    "node": "22.22.3",
-    "bun": "1.4.0",
-    "rustc": "1.99.1",
-    "go": "1.26.5",
-    "clang": "Apple 21.0.0",
+    "cpu"   : "Apple M1",
+    "node"  : "22.22.3",
+    "bun"   : "1.4.0",
+    "rustc" : "1.99.1",
+    "go"    : "1.26.5",
+    "clang" : "Apple 21.0.0",
     "json-c": "0.19",
-    "swift": "6.3.3",
-    "dart": "3.11.5",
-    "java": "Temurin 23.0.2",
+    "swift" : "6.3.3",
+    "dart"  : "3.11.5",
+    "java"  : "Temurin 23.0.2",
     "kotlin": "2.3.20",
-    "gson": "2.13.1",
+    "gson"  : "2.13.1",
     "python": "3.14.2",
-    "ruby": "2.6.10p210"
+    "ruby"  : "2.6.10p210"
   },
   "cli": {
     "sha256": "d9373c48a8e0941abb2f7b9e24f2169ceec1221ffdccb1d8d7adc541c37c3aec",

@@ -1,5 +1,5 @@
-import      { afterEach, expect, test                            } from "bun:test"                     ;
-import      { createHash                                         } from "node:crypto"                  ;
+import      { afterEach, expect, test   } from "bun:test"                           ;
+import      { createHash                } from "node:crypto"                        ;
 import      { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync } from "node:fs"                      ;
 import      {
               lstatSync                                        ,
@@ -9,15 +9,15 @@ import      {
               unlinkSync                                       ,
               writeFileSync
                                                                  } from "node:fs"                      ;
-import      { dirname, join                                      } from "node:path"                    ;
-import      { spawn, spawnSync                                   } from "node:child_process"           ;
-import      { pathToFileURL                                      } from "node:url"                     ;
-import      { readLifecycleReceipt                               } from "@/engine/results/receipts.ts" ;
-import      { baselinePath, sessionRoot                          } from "@/engine/workflow/session/state.ts" ;
+import      { dirname, join             } from "node:path"                          ;
+import      { spawn, spawnSync          } from "node:child_process"                 ;
+import      { pathToFileURL             } from "node:url"                           ;
+import      { readLifecycleReceipt      } from "@/engine/results/receipts.ts"       ;
+import      { baselinePath, sessionRoot } from "@/engine/workflow/session/state.ts" ;
 
-const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts")                     ;
-const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href ;
-const workspaces : string[] = []                                                                            ;
+const CLI                   = join(import.meta.dir, "../product/packages/cli/entry.ts");
+const LIFECYCLE_MODULE      = pathToFileURL(join(import.meta.dir, "../product/packages/cli/hooks.ts")).href;
+const workspaces : string[] = [];
 
 afterEach(() => {
 	for (const root of workspaces.splice(0)) rmSync(root, { recursive: true, force: true });
@@ -36,8 +36,8 @@ function isolatedEnvironment(root: string): NodeJS.ProcessEnv {
 
 /** With data, calls it like a plugin: no --root, a cwd input and CLAUDE_PLUGIN_DATA. */
 function hook(root: string, mode: "session" | "post" | "stop", input: Record<string, unknown>, data?: string, projectRoot = ""): Record<string, unknown> {
-	const args = data ? [CLI, "hook", mode] : [CLI, "hook", mode, "--root", root]                                                                                                                                                                                ;
-	const run  = spawnSync(process.execPath, args, { input: JSON.stringify(data ? { ...input, cwd: root } : input), encoding: "utf8", env: { ...isolatedEnvironment(root), CLAUDE_PLUGIN_DATA: data ?? "", PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: projectRoot } }) ;
+	const args = data ? [CLI, "hook", mode] : [CLI, "hook", mode, "--root", root];
+	const run  = spawnSync(process.execPath, args, { input: JSON.stringify(data ? { ...input, cwd: root } : input), encoding: "utf8", env: { ...isolatedEnvironment(root), CLAUDE_PLUGIN_DATA: data ?? "", PLUGIN_DATA: "", CLAUDE_PROJECT_DIR: projectRoot } });
 	expect(run.status).toBe(0);
 	return JSON.parse(run.stdout);
 }
@@ -51,8 +51,8 @@ function pluginDataHook(root: string, mode: "session" | "post" | "stop", input: 
 }
 
 function receiptPaths(root: string, session: string, data = ""): string[] {
-	const id        = createHash("sha256").update(session).digest("hex")                         ;
-	const directory = dirname(baselinePath(sessionRoot(realpathSync(root), id, data), id, data)) ;
+	const id        = createHash("sha256").update(session).digest("hex");
+	const directory = dirname(baselinePath(sessionRoot(realpathSync(root), id, data), id, data));
 	return readdirSync(directory)
 		.filter(name => /^\d+-[a-f0-9-]+\.json$/u.test(name))
 		.sort()
@@ -72,9 +72,9 @@ function latestInspection(root: string, session: string) {
 
 function concurrentHook(root: string, mode: "post" | "stop", input: Record<string, unknown>): Promise<Record<string, unknown>> {
 	return new Promise((resolveRun, reject) => {
-		const child = spawn(process.execPath, [CLI, "hook", mode, "--root", root], { stdio: ["pipe", "pipe", "pipe"], env: { ...isolatedEnvironment(root), CLAUDE_PLUGIN_DATA: "", PLUGIN_DATA: "" } }) ;
-		let stdout  = ""                                                                                                                                                                                ;
-		let stderr  = ""                                                                                                                                                                                ;
+		const child = spawn(process.execPath, [CLI, "hook", mode, "--root", root], { stdio: ["pipe", "pipe", "pipe"], env: { ...isolatedEnvironment(root), CLAUDE_PLUGIN_DATA: "", PLUGIN_DATA: "" } });
+		let stdout  = "";
+		let stderr  = "";
 		child.stdout.setEncoding("utf8");
 		child.stderr.setEncoding("utf8");
 		child.stdout.on("data", chunk => { stdout += chunk; });
@@ -129,12 +129,12 @@ test("plugin hooks use the cwd input and write records to the plugin data folder
 }, 60_000);
 
 test("the session project root keeps nested repository edits on one baseline when cwd changes", () => {
-	const outer   = project()                      ;
-	const root    = join(outer, "team")            ;
-	const nested  = join(root, "nested")           ;
-	const data    = project()                      ;
-	const session = "nested-project-root"          ;
-	const source  = "def answer():\n\treturn 42\n" ;
+	const outer   = project();
+	const root    = join(outer, "team");
+	const nested  = join(root, "nested");
+	const data    = project();
+	const session = "nested-project-root";
+	const source  = "def answer():\n\treturn 42\n";
 	mkdirSync(nested, { recursive: true });
 	for (const path of [outer, nested]) expect(spawnSync("git", ["init", "-q", path]).status).toBe(0);
 
@@ -167,12 +167,12 @@ test("a host project that moves below the session root keeps the session baselin
 }, 60_000);
 
 test("outside-project edits stay quiet without creating another project baseline", () => {
-	const root    = project()                         ;
-	const outside = project()                         ;
-	const data    = project()                         ;
-	const session = "outside-project-root"            ;
-	const file    = join(outside, "scratch.py")       ;
-	const source  = "a = 1\nlonger = 22\nmid = 333\n" ;
+	const root    = project();
+	const outside = project();
+	const data    = project();
+	const session = "outside-project-root";
+	const file    = join(outside, "scratch.py");
+	const source  = "a = 1\nlonger = 22\nmid = 333\n";
 	hook(root, "session", { session_id: session }, data, root);
 	const namespaces = readdirSync(join(data, "hooks"));
 	writeFileSync(file, source);
@@ -234,11 +234,11 @@ test("the host project does not replace a missing SessionStart or bypass receipt
 
 test("fresh Codex and Claude plugin-data paths create every missing ancestor without project receipts", () => {
 	for (const variable of ["PLUGIN_DATA", "CLAUDE_PLUGIN_DATA"] as const) {
-		const root      = project()                                                                ;
-		const container = project()                                                                ;
-		const data      = join(container, "fresh", "plugins", "data", "boxbox-boxbox-plugins")     ;
-		const session   = `fresh-${variable}`                                                      ;
-		const started   = pluginDataHook(root, "session", { session_id: session }, data, variable) ;
+		const root      = project();
+		const container = project();
+		const data      = join(container, "fresh", "plugins", "data", "boxbox-boxbox-plugins");
+		const session   = `fresh-${variable}`;
+		const started   = pluginDataHook(root, "session", { session_id: session }, data, variable);
 		expect(JSON.stringify(started)).not.toContain("hook error");
 		writeFileSync(join(root, "sample.py"), "def answer():\n\treturn 42\n");
 		pluginDataHook(root, "post", { session_id: session, tool_name: "Write" }, data, variable);
@@ -306,11 +306,11 @@ test("a symbolic project root remains a legitimate source root while owned names
 }, 60_000);
 
 test("a symbolic project root excludes canonical plugin data stored inside the real project", () => {
-	const real      = project()                          ;
-	const container = project()                          ;
-	const linked    = join   (container, "linked"      ) ;
-	const data      = join   (real     , "custom-data" ) ;
-	const source    = "def answer():\n\treturn 42\n"     ;
+	const real      = project();
+	const container = project();
+	const linked    = join   (container, "linked"      );
+	const data      = join   (real     , "custom-data" );
+	const source    = "def answer():\n\treturn 42\n";
 	symlinkSync(real, linked, "dir");
 
 	pluginDataHook(linked, "session", { session_id: "canonical-exclusion" }, data, "PLUGIN_DATA");
@@ -338,8 +338,8 @@ test("project-local plugin data excludes only BoxBox's owned receipt namespace",
 
 	writeFileSync(join(data, "user.json"), "{}\n");
 	hook(root, "post", { session_id: "local-data", tool_name: "Write" }, data);
-	const userChange  = latestReceipt(root, "local-data", data) ;
-	const userChecked = userChange.checked                      ;
+	const userChange  = latestReceipt(root, "local-data", data);
+	const userChecked = userChange.checked;
 	expect(userChange.state).toBe("NO_GROUPS");
 	expect(userChecked.map(entry => entry.file)).toContain("plugin-data/user.json");
 
@@ -366,8 +366,8 @@ test("hooks inspect all five session languages without changing source bytes", (
 	for (const [file, source] of sources) writeFileSync(join(root, file), source);
 
 	hook(root, "post", { session_id: "five-languages", tool_name: "Write" });
-	const receipt = latestReceipt(root, "five-languages") ;
-	const checked = receipt.checked                       ;
+	const receipt = latestReceipt(root, "five-languages");
+	const checked = receipt.checked;
 	expect(checked.map(item => item.result.language).sort()).toEqual(["java", "json", "python", "typescript", "yaml"]);
 	expect(receipt.coverage).toMatchObject({ changedFiles: 5, checkedFiles: 5, unsupportedFiles: 0 });
 	for (const [file, source] of sources) expect(readFileSync(join(root, file), "utf8")).toBe(source);
@@ -411,8 +411,8 @@ test("real two-row suggestions stay nonblocking while an aligned three-row table
 	expect(suggestedReceipt.state).toBe("SUGGEST");
 	expect(readFileSync(join(suggestedRoot, "sample.py"), "utf8")).toBe(suggestedSource);
 
-	const passingRoot   = project()                              ;
-	const passingSource = "a      = 1\nlonger = 2\nmid    = 3\n" ;
+	const passingRoot   = project();
+	const passingSource = "a      = 1\nlonger = 2\nmid    = 3\n";
 	hook(passingRoot, "session", { session_id: "three-row-pass" });
 	writeFileSync(join(passingRoot, "sample.py"), passingSource);
 	const passingOutput  = hook         (passingRoot, "post", { session_id: "three-row-pass", tool_name: "Write" }) ;
@@ -441,9 +441,9 @@ test("real invalid syntax produces a refused FAIL receipt with a legal parse sta
 	hook(root, "session", { session_id: "refused-result" });
 	writeFileSync(join(root, "invalid.ts"), "const = ;\n");
 
-	const output  = hook     (root, "post", { session_id: "refused-result", tool_name: "Write" }) ;
-	const receipt = latestReceipt(root, "refused-result")                                         ;
-	const checked = receipt.checked                                                               ;
+	const output  = hook     (root, "post", { session_id: "refused-result", tool_name: "Write" });
+	const receipt = latestReceipt(root, "refused-result");
+	const checked = receipt.checked;
 	expect(output.decision                        ).toBeUndefined();
 	expect(receipt.state                          ).toBe     ("FAIL"                         ) ;
 	expect(checked[0]?.result.summary.refused     ).toBe     (1                              ) ;

@@ -33,8 +33,8 @@ function writeConfig(path: string, value: unknown): void {
 	writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-const prettier = { command: "prettier", args: ["--write", "{file}"] }                       ;
-const black    = { command: "python3", args: ["-m", "black", "{file}"], timeoutMs: 15_000 } ;
+const prettier = { command: "prettier", args: ["--write", "{file}"] };
+const black    = { command: "python3", args: ["-m", "black", "{file}"], timeoutMs: 15_000 };
 
 describe("config layers", () => {
 	test("replaces arrays and per-language formatters in Base → Preset → User → Project order", () => {

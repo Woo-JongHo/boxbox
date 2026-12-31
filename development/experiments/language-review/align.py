@@ -28,8 +28,8 @@ class Aligner:
     def widths(self, measure, strip):
         """A row's final cell cannot widen a column that other rows continue past."""
         columns = [self.advance(row["indent"], 0) for row in measure]
-        cells = [self.cells(row, strip) for row in measure]
-        widths = []
+        cells   = [self.cells(row, strip) for row in measure]
+        widths  = []
         for i in range(max(map(len, cells))):
             width = 0
             continuing = []
@@ -54,9 +54,9 @@ class Aligner:
         return slots[:-1] if strip and slots[-1]["axis"] in self.terminals else slots
 
     def rebuild(self, row, strip, widths):
-        parts = [row["indent"]]
+        parts  = [row["indent"]]
         column = self.advance(parts[0], 0)
-        slots = self.cells(row, strip)
+        slots  = self.cells(row, strip)
         for i, slot in enumerate(slots):
             axis = slot["axis"]
             if i:
@@ -73,9 +73,9 @@ class Aligner:
         return "".join(parts), column
 
     def align(self, group):
-        rows = group["rows"]
-        measure = group.get("measure") or rows
-        first = rows[0]["slots"]
+        rows     = group["rows"]
+        measure  = group.get("measure") or rows
+        first    = rows[0]["slots"]
         terminal = first[-1]["axis"]
         strip = (terminal in self.terminals
                  and any(len(row["slots"]) != len(first) for row in rows)

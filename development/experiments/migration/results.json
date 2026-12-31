@@ -2,122 +2,122 @@
   "node": "v22.22.3",
   "checks": [
     {
-      "name": "bounded-import-guards.py",
+      "name" : "bounded-import-guards.py",
       "apply": false,
       "calls": 2
     },
     {
-      "name": "bounded-import-guards.py",
+      "name" : "bounded-import-guards.py",
       "apply": true,
       "calls": 2
     },
     {
-      "name": "column-layout-playground.py",
+      "name" : "column-layout-playground.py",
       "apply": false,
       "calls": 19
     },
     {
-      "name": "column-layout-playground.py",
+      "name" : "column-layout-playground.py",
       "apply": true,
       "calls": 19
     },
     {
-      "name": "coverage-gaps.py",
+      "name" : "coverage-gaps.py",
       "apply": false,
       "calls": 1
     },
     {
-      "name": "coverage-gaps.py",
+      "name" : "coverage-gaps.py",
       "apply": true,
       "calls": 1
     },
     {
-      "name": "kinds.py",
+      "name" : "kinds.py",
       "apply": false,
       "calls": 10
     },
     {
-      "name": "kinds.py",
+      "name" : "kinds.py",
       "apply": true,
       "calls": 10
     },
     {
-      "name": "review-visibility.py",
+      "name" : "review-visibility.py",
       "apply": false,
       "calls": 0
     },
     {
-      "name": "review-visibility.py",
+      "name" : "review-visibility.py",
       "apply": true,
       "calls": 0
     },
     {
-      "name": "tables.aligned.py",
+      "name" : "tables.aligned.py",
       "apply": false,
       "calls": 9
     },
     {
-      "name": "tables.aligned.py",
+      "name" : "tables.aligned.py",
       "apply": true,
       "calls": 9
     },
     {
-      "name": "tables.py",
+      "name" : "tables.py",
       "apply": false,
       "calls": 9
     },
     {
-      "name": "tables.py",
+      "name" : "tables.py",
       "apply": true,
       "calls": 9
     },
     {
-      "name": "tricky.py",
+      "name" : "tricky.py",
       "apply": false,
       "calls": 0
     },
     {
-      "name": "tricky.py",
+      "name" : "tricky.py",
       "apply": true,
       "calls": 0
     },
     {
-      "name": "crlf",
+      "name" : "crlf",
       "apply": false,
       "calls": 9
     },
     {
-      "name": "crlf",
+      "name" : "crlf",
       "apply": true,
       "calls": 9
     },
     {
-      "name": "empty",
+      "name" : "empty",
       "apply": false,
       "calls": 0
     },
     {
-      "name": "empty",
+      "name" : "empty",
       "apply": true,
       "calls": 0
     },
     {
-      "name": "wide",
+      "name" : "wide",
       "apply": false,
       "calls": 0
     },
     {
-      "name": "wide",
+      "name" : "wide",
       "apply": true,
       "calls": 0
     }
   ],
   "samples": {
     "fixtures": {
-      "files": 6,
+      "files" : 6,
       "groups": 50,
-      "rows": 173,
-      "reps": 100,
+      "rows"  : 173,
+      "reps"  : 100,
       "samples": {
         "current": [
           0.47999125000000276,
@@ -234,10 +234,10 @@
       }
     },
     "stress": {
-      "files": 1,
+      "files" : 1,
       "groups": 1000,
-      "rows": 10105,
-      "reps": 2,
+      "rows"  : 10105,
+      "reps"  : 2,
       "samples": {
         "current": [
           27.0853960000004,
@@ -354,10 +354,10 @@
       }
     },
     "unique": {
-      "files": 1,
+      "files" : 1,
       "groups": 1000,
-      "rows": 10105,
-      "reps": 2,
+      "rows"  : 10105,
+      "reps"  : 2,
       "samples": {
         "current": [
           34.43412499999977,

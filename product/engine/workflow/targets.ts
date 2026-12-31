@@ -1,5 +1,5 @@
-import { languageForExtension } from "@/engine/contracts/language-metadata.ts";
-import      { existsSync, lstatSync, realpathSync } from "node:fs"                            ;
+import      { languageForExtension                } from "@/engine/contracts/language-metadata.ts" ;
+import      { existsSync, lstatSync, realpathSync } from "node:fs"                                 ;
 import      {
               dirname                           ,
               extname                           ,
@@ -9,9 +9,9 @@ import      {
               resolve                           ,
               sep
                                                   } from "node:path"                          ;
-import      { projectPath                         } from "@/engine/workflow/project-files.ts" ;
-import type { PublicLanguage                      } from "@/engine/contracts/language.ts"     ;
-import      { CommandError                        } from "@/engine/workflow/file-request.ts"  ;
+import      { projectPath                         } from "@/engine/workflow/project-files.ts"      ;
+import type { PublicLanguage                      } from "@/engine/contracts/language.ts"          ;
+import      { CommandError                        } from "@/engine/workflow/file-request.ts"       ;
 
 export function assertRoot(root: string): string {
 	const absolute = resolve(root);
@@ -99,8 +99,8 @@ export function insideRoot(root: string, file: string, allowMissing = false): st
 export function resolveFileTarget(root: string, file: string, language?: PublicLanguage, allowMissing = false) {
 	if (file === "" || file.startsWith("--")) throw new CommandError("MISSING_VALUE", "--file requires a value");
 	if (sep === "/" && file.includes("\\")) throw new CommandError("UNSUPPORTED_FILE_PATH", `POSIX paths containing literal backslashes are unsupported: ${file}`);
-	const absolute = insideRoot      (root, file, allowMissing) ;
-	const inferred = languageForExtension(extname(absolute)) ;
+	const absolute = insideRoot          (root, file, allowMissing) ;
+	const inferred = languageForExtension(extname(absolute)       ) ;
 	if (!inferred) throw new CommandError("UNSUPPORTED_LANGUAGE", `cannot infer a supported language from: ${file}`);
 	if (language && language !== inferred) throw new CommandError("LANGUAGE_MISMATCH", `--language ${language} does not match ${file}`);
 	return { file: relative(root, absolute), language: language ?? inferred };

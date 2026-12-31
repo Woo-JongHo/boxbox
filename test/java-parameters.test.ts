@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import      { describe, expect, test   } from "bun:test"                           ;
 
-import { analyzeJava, javaAdapter } from "@/engine/languages/java/adapter.ts";
+import      { analyzeJava, javaAdapter } from "@/engine/languages/java/adapter.ts" ;
 
 const cases = [
 	{
@@ -34,16 +34,16 @@ describe("Java list boundaries", () => {
 		const wrap = (rows: string[]) => [open, ...rows.map(row => "    " + row), close].join("\r\n");
 
 		test(`${context} rows use exact parser boundaries and preserve all other bytes`, () => {
-			const source   = wrap(before);
-			const expected = wrap(after);
-			const analysis = analyzeJava(source);
+			const source   = wrap       (before) ;
+			const expected = wrap       (after ) ;
+			const analysis = analyzeJava(source) ;
 
-			expect(analysis.result.groups).toMatchObject([{ kind, context, axes: [axis], state: "FIXABLE", rows: 3 }]);
-			expect(analysis.output).toBe(expected);
-			expect(javaAdapter.verify(source, expected)).toBe(true);
-			expect(javaAdapter.verify(source, expected.replace(after[1], after[1].replace(",", " ,")))).toBe(false);
-			expect(analyzeJava(expected).output).toBe(expected);
-			expect(analyzeJava(expected).result.groups.map(group => group.state)).toEqual(["PASS"]);
+			expect(analysis.result.groups                                                             ).toMatchObject([{ kind, context, axes: [axis], state: "FIXABLE", rows: 3 }]) ;
+			expect(analysis.output                                                                    ).toBe         (expected                                                    ) ;
+			expect(javaAdapter.verify(source, expected)                                               ).toBe         (true                                                        ) ;
+			expect(javaAdapter.verify(source, expected.replace(after[1], after[1].replace(",", " ,")))).toBe         (false                                                       ) ;
+			expect(analyzeJava(expected).output                                                       ).toBe         (expected                                                    ) ;
+			expect(analyzeJava(expected).result.groups.map(group => group.state)                      ).toEqual      (["PASS"]                                                    ) ;
 		});
 
 		test(`${context} refuses split, packed and comment-bearing lists`, () => {

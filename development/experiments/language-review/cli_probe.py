@@ -12,13 +12,13 @@ from statistics import median
 
 ROOT = Path(__file__).resolve().parents[3]
 CASES = {
-    "a.ts": "const a=1;\nconst longer=2;\nconst mid=3;\n",
-    "a.py": "a=1\nlonger=2\nmid=3\n",
-    "a.json": '{\n  "a":1,\n  "longer":2,\n  "mid":3\n}\n',
-    "a.yaml": "a: 1\nlonger: 2\nmid: 3\n",
-    "a.css": ".a {\n  color:red;\n  background:blue;\n  margin:0;\n}\n",
-    "A.java": "class A {\n  int a=1;\n  int longer=2;\n  int mid=3;\n}\n",
-    "tables.py": (ROOT / "test/fixtures/python/tables.py").read_text(),
+    "a.ts"      : "const a=1;\nconst longer=2;\nconst mid=3;\n"              ,
+    "a.py"      : "a=1\nlonger=2\nmid=3\n"                                   ,
+    "a.json"    : '{\n  "a":1,\n  "longer":2,\n  "mid":3\n}\n'               ,
+    "a.yaml"    : "a: 1\nlonger: 2\nmid: 3\n"                                ,
+    "a.css"     : ".a {\n  color:red;\n  background:blue;\n  margin:0;\n}\n" ,
+    "A.java"    : "class A {\n  int a=1;\n  int longer=2;\n  int mid=3;\n}\n",
+    "tables.py" : (ROOT / "test/fixtures/python/tables.py").read_text()      ,
 }
 
 

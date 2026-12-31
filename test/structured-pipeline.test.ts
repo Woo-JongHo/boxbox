@@ -25,8 +25,8 @@ afterEach(() => {
 });
 
 function workspace(language: StructuredLanguage | "java", source: string) {
-	const root = mkdtempSync(join(tmpdir(), "boxbox-structured-pipeline-")) ;
-	const file = `document.${language}`        ;
+	const root = mkdtempSync(join(tmpdir(), "boxbox-structured-pipeline-"));
+	const file = `document.${language}`;
 	mkdirSync(join(root, "docs"));
 	writeFileSync(join(root, file), source);
 	writeFileSync(join(root, "docs/rules.md"), "# Rules\n\n## Structured mapping\nSynthetic structured alignment approval.\n");
@@ -46,9 +46,9 @@ function registry(root: string, language: StructuredLanguage | "java", javaKey =
 	const exampleIds = examples.map(example => example.id              ) ;
 	const document   = readFileSync(join(root, "docs/rules.md"), "utf8") ;
 	return {
-		conventions : [{ schemaVersion: 1, id, key, pattern: "DEFINE", status: "approved", scope: `**/*.${language}`, examples: exampleIds, versions: APPROVAL_VERSIONS, approvedBy: "synthetic-test-approver", date: "2026-10-21", layer: "project" }] ,
-		examples    : new Map(examples.map(example => [example.id, example]))                                                                                                                                                                                                                                                                                                  ,
-		decisions   : new Map([[id, { schemaVersion: 1, id, kind: "rule", layer: "convention", ref: "docs/rules.md#Structured mapping", docHash: sectionHash(document, "Structured mapping"), examples: exampleIds, approvedBy: "synthetic-test-approver", date: "2026-10-21" }]])                                                                                             ,
+		conventions : [{ schemaVersion: 1, id, key, pattern: "DEFINE", status: "approved", scope: `**/*.${language}`, examples: exampleIds, versions: APPROVAL_VERSIONS, approvedBy: "synthetic-test-approver", date: "2026-10-21", layer: "project" }]                            ,
+		examples    : new Map(examples.map(example => [example.id, example]))                                                                                                                                                                                                      ,
+		decisions   : new Map([[id, { schemaVersion: 1, id, kind: "rule", layer: "convention", ref: "docs/rules.md#Structured mapping", docHash: sectionHash(document, "Structured mapping"), examples: exampleIds, approvedBy: "synthetic-test-approver", date: "2026-10-21" }]]) ,
 	};
 }
 
@@ -135,9 +135,9 @@ test("Java field approval never changes local declarations in the same file", as
 	expect(preview.skippedGroups?.map(group => group.key)).toEqual(["v1|java|local|java-declaration|equals"]);
 	expect(readFileSync(fixture.target, "utf8")).toBe(fields + locals);
 
-	expect((await runFormatPipeline(options)).written).toBe(true);
-	expect(readFileSync(fixture.target, "utf8")).toBe(aligned + locals);
-	expect((await runFormatPipeline(options)).written).toBe(false);
+	expect((await runFormatPipeline(options)).written).toBe(true            ) ;
+	expect(readFileSync(fixture.target, "utf8")      ).toBe(aligned + locals) ;
+	expect((await runFormatPipeline(options)).written).toBe(false           ) ;
 });
 
 const javaCases = [
@@ -168,9 +168,9 @@ for (const [context, kind, axis, line] of javaCases) test(`Java ${context} appro
 	expected.splice(line - 1, 3, ...after.slice(line - 1, line + 2));
 
 	const preview = await runFormatPipeline({ ...options, dryRun: true });
-	expect(preview.skippedGroups).toHaveLength(javaCases.length - 1);
-	expect(readFileSync(target.target, "utf8")).toBe(before);
-	expect((await runFormatPipeline(options)).written).toBe(true);
-	expect(readFileSync(target.target, "utf8")).toBe(expected.join("\n"));
-	expect((await runFormatPipeline(options)).written).toBe(false);
+	expect(preview.skippedGroups                     ).toHaveLength(javaCases.length - 1) ;
+	expect(readFileSync(target.target, "utf8")       ).toBe        (before              ) ;
+	expect((await runFormatPipeline(options)).written).toBe        (true                ) ;
+	expect(readFileSync(target.target, "utf8")       ).toBe        (expected.join("\n") ) ;
+	expect((await runFormatPipeline(options)).written).toBe        (false               ) ;
 });

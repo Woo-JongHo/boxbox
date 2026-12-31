@@ -2,21 +2,21 @@
   "host": "macOS-26.2-arm64-arm-64bit-Mach-O",
   "cpu": "Apple M1",
   "versions": {
-    "node": "v22.22.3",
-    "bun": "1.4.0",
+    "node" : "v22.22.3",
+    "bun"  : "1.4.0",
     "clang": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
-    "go": "go version go1.26.5 darwin/arm64",
+    "go"   : "go version go1.26.5 darwin/arm64",
     "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-    "zig": "0.14.1"
+    "zig"  : "0.14.1"
   },
   "fixtures": {
-    "iterations": 5000,
+    "iterations"   : 5000,
     "pipeline_reps": 120,
-    "packed_bytes": 33066,
+    "packed_bytes" : 33066,
     "packed_sha256": "0e3d09e601f6fa6f61484610b10b48243c1488014601e093110efadd49708fb6",
-    "output_bytes": 5479,
+    "output_bytes" : 5479,
     "output_sha256": "091f4a5562b1f157ef9c36400aee857c93c8fcc0114ff0f5c4d6b08bf24701bd",
-    "fnv": 1936112568,
+    "fnv"          : 1936112568,
     "samples": {
       "C": {
         "warm_ms": [
@@ -495,13 +495,13 @@
     }
   },
   "stress": {
-    "iterations": 80,
+    "iterations"   : 80,
     "pipeline_reps": 3,
-    "packed_bytes": 1818578,
+    "packed_bytes" : 1818578,
     "packed_sha256": "75655a54a6c8eff8b45a586c010337267bcabce861385e86205aa869a4acea86",
-    "output_bytes": 302209,
+    "output_bytes" : 302209,
     "output_sha256": "d38bdeeeccf0a68991adb545c4b882c05c7a5ca3dc02c8875a9b7675cd7c365c",
-    "fnv": 3614055400,
+    "fnv"          : 3614055400,
     "samples": {
       "C": {
         "warm_ms": [
